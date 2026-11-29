@@ -1,5 +1,6 @@
 import { Gamepad2 } from "lucide-react";
 import { Loader } from "lucide-react";
+import { AdminSelect } from "../admin-select";
 
 interface ActivityHeaderProps {
   selectedAgeGroupId: string;
@@ -21,18 +22,23 @@ export function ActivityHeader({
   return (
     <div className="flex justify-between items-center mb-6">
       <div className="flex items-center gap-2">
-        <label className="text-sm font-medium text-green-950">Franja:</label>
-        <select
-          value={selectedAgeGroupId}
-          onChange={(e) => onAgeGroupChange(e.target.value)}
-          disabled={!!isEditMode}
-          className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white disabled:bg-slate-50"
-        >
-          <option value="">Todas</option>
-          {ageGroupsData?.map((ag) => (
-            <option key={ag.id} value={ag.id}>{ag.nombre}</option>
-          ))}
-        </select>
+        <span className="text-sm font-medium text-green-950">Franja:</span>
+        <div className="min-w-[160px]">
+          <AdminSelect
+            variant="filter"
+            ariaLabel="Filtrar por franja"
+            disabled={!!isEditMode}
+            value={selectedAgeGroupId}
+            onChange={onAgeGroupChange}
+            options={[
+              { value: "", label: "Todas" },
+              ...(ageGroupsData ?? []).map((ag) => ({
+                value: ag.id,
+                label: ag.nombre ?? "Franja",
+              })),
+            ]}
+          />
+        </div>
       </div>
       {!isEditMode && (
         <button

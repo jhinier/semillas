@@ -197,6 +197,129 @@ export type CampoPendientePaso1 = {
   mensajeToast: string;
 };
 
+export type DestinoErrorTema = {
+  paso: 1 | 2 | 3 | 4;
+  tab?: "general" | "portada";
+  campo?: string;
+  grupoEdadId?: string;
+  pasoCodigo?: string;
+  actividadId?: string;
+  form?: "nueva" | "editar";
+  etiquetaAccion: string;
+};
+
+/** Resuelve a qué paso y campo/sección exacto debe llevar el clic sobre un error o criterio incompleto. */
+export function resolverDestinoErrorTema(params: {
+  criterioCodigo?: string | null;
+  errorCodigo?: string | null;
+  detalle?: string | null;
+  entidadId?: string | null;
+  franjas?: Array<{
+    grupo_edad_id: string;
+    momentos_completos: number;
+    momentos_total: number;
+    actividades: number;
+  }> | null;
+}): DestinoErrorTema {
+  const err = (params.errorCodigo ?? "").trim().toUpperCase();
+  const crit = (params.criterioCodigo ?? "").trim().toLowerCase();
+  const det = (params.detalle ?? "").toLowerCase();
+  const franjas = params.franjas ?? [];
+
+  const franjaSinCrecer = franjas.find((f) => f.momentos_completos < f.momentos_total);
+  const franjaSinActividad = franjas.find((f) => f.actividades <= 0);
+
+  if (err === "VERSICULO_REQUERIDO" || err === "REFERENCIA_BIBLICA_REQUERIDA") {
+    return {
+      paso: 1,
+      tab: "general",
+      campo: "seccion-versiculo",
+      etiquetaAccion: "Ir al versículo (Paso 1)",
+    };
+  }
+  if (err === "TITULO_REQUERIDO") {
+    return { paso: 1, tab: "general", campo: "tema-titulo", etiquetaAccion: "Ir al título (Paso 1)" };
+  }
+  if (err === "OBJETIVO_REQUERIDO") {
+    return { paso: 1, tab: "general", campo: "tema-objetivo", etiquetaAccion: "Ir al objetivo (Paso 1)" };
+  }
+  if (err === "SENDA_REQUERIDA") {
+    return { paso: 1, tab: "general", campo: "tema-sendas", etiquetaAccion: "Ir a sendas (Paso 1)" };
+  }
+  if (err === "FRANJA_REQUERIDA" || crit === "publico") {
+    return { paso: 1, tab: "general", campo: "tema-edades", etiquetaAccion: "Ir a franjas (Paso 1)" };
+  }
+  if (err === "VERSION_BIBLICA_REQUERIDA" || crit === "configuracion") {
+    return { paso: 1, tab: "general", campo: "tema-version", etiquetaAccion: "Ir a configuración (Paso 1)" };
+  }
+  if (err === "PORTADA_REQUERIDA" || err === "ALT_REQUERIDO" || crit === "portada") {
+    return { paso: 2, tab: "portada", etiquetaAccion: "Ir a Portada (Paso 2)" };
+  }
+  if (err.startsWith("CRECER_") || crit === "crecer" || crit === "contenido_crecer") {
+    return {
+      paso: 3,
+      grupoEdadId: franjaSinCrecer?.grupo_edad_id,
+      etiquetaAccion: "Ir a CRECER (Paso 3)",
+    };
+  }
+  if (
+    err === "ACTIVIDAD_TITULO_REQUERIDO" ||
+    err === "ACTIVIDAD_CONSIGNA_REQUERIDA" ||
+    err === "RESPUESTA_CORRECTA_REQUERIDA" ||
+    err === "MEDIA_INVALIDA" ||
+    err === "CONFIGURACION_ACTIVIDAD_INVALIDA"
+  ) {
+    return {
+      paso: 4,
+      form: params.entidadId ? "editar" : undefined,
+      actividadId: params.entidadId ?? undefined,
+      etiquetaAccion: "Revisar actividad (Paso 4)",
+    };
+  }
+  if (err === "ACTIVIDAD_REQUERIDA" || crit === "actividades") {
+    return {
+      paso: 4,
+      form: franjaSinActividad || !params.entidadId ? "nueva" : undefined,
+      grupoEdadId: franjaSinActividad?.grupo_edad_id,
+      etiquetaAccion: "Ir a Actividades (Paso 4)",
+    };
+  }
+
+  if (crit === "informacion" || crit === "ficha_base") {
+    if (det.includes("versículo") || det.includes("versiculo") || det.includes("cita")) {
+      return {
+        paso: 1,
+        tab: "general",
+        campo: "seccion-versiculo",
+        etiquetaAccion: "Ir al versículo (Paso 1)",
+      };
+    }
+    return { paso: 1, tab: "general", campo: "seccion-general", etiquetaAccion: "Ir a Datos base (Paso 1)" };
+  }
+
+  if (crit === "publicacion") {
+    if (det.includes("versículo") || det.includes("versiculo") || det.includes("cita")) {
+      return { paso: 1, tab: "general", campo: "seccion-versiculo", etiquetaAccion: "Ir al versículo (Paso 1)" };
+    }
+    if (det.includes("portada")) {
+      return { paso: 2, tab: "portada", etiquetaAccion: "Ir a Portada (Paso 2)" };
+    }
+    if (det.includes("crecer") || det.includes("momento")) {
+      return { paso: 3, grupoEdadId: franjaSinCrecer?.grupo_edad_id, etiquetaAccion: "Ir a CRECER (Paso 3)" };
+    }
+    if (det.includes("actividad") || det.includes("respuesta")) {
+      return {
+        paso: 4,
+        form: franjaSinActividad ? "nueva" : undefined,
+        grupoEdadId: franjaSinActividad?.grupo_edad_id,
+        etiquetaAccion: "Ir a Actividades (Paso 4)",
+      };
+    }
+  }
+
+  return { paso: 1, tab: "general", campo: "seccion-general", etiquetaAccion: "Ir al Paso 1" };
+}
+
 /** Evalúa qué campos obligatorios del Paso 1 faltan completar al entrar o editar. */
 export function validarCamposObligatoriosPaso1(input: {
   titulo: string;

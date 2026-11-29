@@ -41,6 +41,8 @@ export { CrecerReuseDialog } from './crecer-reuse-dialog';
 export { CrecerStepSelector } from './crecer-step-selector';
 export { CrecerMatrixStatus } from './crecer-matrix-status';
 export type { CrecerMatrixAgeGroup, CrecerMatrixCell, CrecerMatrixCellStatus, CrecerMatrixStep } from './crecer-matrix-status';
+export { MethodologyActivitiesPanel } from './methodology-activities-panel';
+export type { AddMethodologyActivityParams, MethodologyActivityTypeItem, MethodologyStepItem } from './methodology-activities-panel';
 export { CrecerStepsCard } from './crecer-steps-card';
 export { CrecerStepsList } from './crecer-steps-list';
 export { EditThemeActionsPanel } from './edit-theme-actions-panel';
@@ -82,9 +84,11 @@ export {
   formatearFechaTema,
   obtenerAccionesPendientesPublicacion,
   obtenerEstadoTema,
+  resolverDestinoErrorTema,
   resolverFranjasDelTema,
   validarCamposObligatoriosPaso1,
 } from './theme-view.utils';
+export type { DestinoErrorTema } from './theme-view.utils';
 export type { Opcion, ActividadParaEditar } from './use-activity-form-state';
 export { useActivityFormState } from './use-activity-form-state';
 export { usePortadaHandlers } from './use-portada-handlers';

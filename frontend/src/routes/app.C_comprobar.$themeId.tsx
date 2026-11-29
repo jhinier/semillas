@@ -29,7 +29,7 @@ function CComprobarPage() {
       isSavingProgress={fase.isSavingProgress}
       progressError={fase.progressError}
       onCompleteStep={fase.completeStep}
-      emptyMessage="Esta fase necesita al menos una actividad para comprobar lo aprendido."
+      emptyMessage="Repasa lo aprendido en este momento y continúa cuando estés listo."
       botonesAccion={{
         siguiente: { to: "/app/E_experimentar/$themeId", themeId, label: "Continuar" },
         regresar: { to: "/app/E_ensenar/$themeId", themeId, label: "Anterior" },

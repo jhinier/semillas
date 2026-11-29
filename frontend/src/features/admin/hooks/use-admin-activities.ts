@@ -19,7 +19,7 @@ export function useAdminActivities() {
   const [selectedTypeCode, setSelectedTypeCode] = useState("");
   const [activeStatus, setActiveStatus] = useState<ActivityLibraryStatus>("todas");
   const [paginaActual, setPaginaActual] = useState(1);
-  const [porPagina, setPorPagina] = useState(10);
+  const [porPagina, setPorPagina] = useState(12);
 
   const activitiesQuery = useQuery({
     queryKey: ["admin", "activities", "library"],
@@ -134,6 +134,7 @@ export function useAdminActivities() {
       activityTypesQuery.isLoading,
     isError: activitiesQuery.isError,
     activities: paginatedActivities,
+    allActivities,
     allFilteredActivities: filteredActivities,
     filteredTotal: filteredActivities.length,
     totalPages,

@@ -21,6 +21,13 @@ interface ConfiguracionVideo {
   recurso_id?: string;
 }
 
+function extraerYoutubeId(url: string): string | null {
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+  );
+  return match?.[1] ?? null;
+}
+
 export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
   const [completed, setCompleted] = useState(false);
   const [seleccion, setSeleccion] = useState<number | null>(null);
@@ -43,11 +50,16 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
   }, [configuracion.opciones, actividad.opciones]);
 
   const respuestaCorrecta = useMemo(() => {
-    if (typeof configuracion.respuesta_correcta === "number") {
+    const idxExplicita = opcionesNormalizadas.findIndex((o) => o.correcta);
+    if (idxExplicita >= 0) return idxExplicita;
+    if (
+      typeof configuracion.respuesta_correcta === "number" &&
+      configuracion.respuesta_correcta >= 0 &&
+      configuracion.respuesta_correcta < opcionesNormalizadas.length
+    ) {
       return configuracion.respuesta_correcta;
     }
-    const idx = opcionesNormalizadas.findIndex((o) => o.correcta);
-    return idx >= 0 ? idx : 0;
+    return 0;
   }, [configuracion.respuesta_correcta, opcionesNormalizadas]);
 
   const videoRecursoId = configuracion.video_recurso_id || configuracion.recurso_id || null;
@@ -62,14 +74,10 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
     rawUrl = "https://youtu.be/0wkVnoI_yPU";
   }
 
-  let embedUrl = rawUrl;
-  if (rawUrl.includes("youtube.com") || rawUrl.includes("youtu.be")) {
-    const videoId =
-      rawUrl.split("v=")[1]?.split("&")[0] || rawUrl.split("youtu.be/")[1]?.split("?")[0];
-    if (videoId) {
-      embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&showinfo=0&modestbranding=1`;
-    }
-  }
+  const youtubeId = extraerYoutubeId(rawUrl);
+  const embedUrl = youtubeId
+    ? `https://www.youtube.com/embed/${youtubeId}?rel=0&modestbranding=1`
+    : rawUrl;
 
   const completarDirecto = () => {
     if (completed) return;
@@ -85,8 +93,7 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
     if (completed) return;
 
     setSeleccion(index);
-    const esCorrecta =
-      index === respuestaCorrecta || Boolean(opcionesNormalizadas[index]?.correcta);
+    const esCorrecta = index === respuestaCorrecta;
 
     if (esCorrecta) {
       void playSound("acertado");
@@ -106,10 +113,10 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
   return (
     <div className="flex flex-col gap-8 items-center w-full max-w-4xl mx-auto py-4 animate-in fade-in zoom-in-95">
       {!completed ? (
-        <div className="w-full bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+        <div className="w-full bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden flex flex-col">
           {/* Reproductor de Video */}
           <div className="w-full aspect-video bg-slate-900 relative">
-            {embedUrl.includes("youtube.com") || embedUrl.includes("youtu.be") ? (
+            {Boolean(youtubeId) ? (
               <iframe
                 src={embedUrl}
                 title="Reproductor de Video"
@@ -135,7 +142,7 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
           <div className="p-5 md:p-10 flex flex-col gap-6 items-center text-center">
             {opcionesNormalizadas.length > 0 ? (
               <>
-                <h3 className="text-xl md:text-2xl font-black text-slate-800">{pregunta}</h3>
+                <h3 className="text-xl md:text-2xl font-black text-slate-800 dark:text-slate-100">{pregunta}</h3>
 
                 <div className="flex flex-col gap-4 w-full max-w-lg mt-2">
                   {opcionesNormalizadas.map((opcion, index) => {
@@ -143,15 +150,15 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
                     const isError = errorIndex === index;
 
                     let baseClasses =
-                      "px-5 py-4 rounded-2xl border-2 font-bold text-base md:text-lg transition-all flex items-center justify-between ";
+                      "px-5 py-4 rounded-2xl border-2 font-bold text-base md:text-lg text-left transition-all flex items-center justify-between gap-3 ";
 
                     if (isError) {
-                      baseClasses += "border-rose-400 bg-rose-50 text-rose-700 animate-shake";
+                      baseClasses += "border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-950/75 dark:border-rose-500 dark:text-rose-200 animate-shake";
                     } else if (isSelected && completed) {
                       baseClasses += "border-emerald-500 bg-emerald-500 text-white";
                     } else {
                       baseClasses +=
-                        "border-slate-200 bg-white text-slate-700 hover:border-violet-400 hover:text-violet-700 hover:-translate-y-1 hover:shadow-md cursor-pointer";
+                        "border-slate-200 bg-white text-slate-700 hover:border-violet-400 hover:text-violet-700 hover:-translate-y-1 hover:shadow-md cursor-pointer dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-100 dark:hover:border-violet-400 dark:hover:text-violet-300";
                     }
 
                     return (

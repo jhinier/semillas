@@ -1,3 +1,5 @@
+import { AdminSelect } from "../admin-select";
+
 export type AdminActivitiesTabCounts = {
   todos: number;
   quiz: number;
@@ -15,16 +17,22 @@ export type AdminActivitiesTabsProps = {
 
 export function AdminActivitiesTabs({ activeTab, onTabChange, tabCounts }: AdminActivitiesTabsProps) {
   return (
-    <label className="activity-type-filter">
+    <div className="activity-type-filter">
       <span>Tipo de actividad</span>
-      <select value={activeTab} onChange={(event) => onTabChange(event.target.value)}>
-        <option value="todos">Todas las actividades ({tabCounts.todos})</option>
-        <option value="quiz">Quiz ({tabCounts.quiz})</option>
-        <option value="flashcard">Flashcards ({tabCounts.flashcards})</option>
-        <option value="completar">Completar versículo ({tabCounts.completar})</option>
-        <option value="verdadero-falso">Verdadero o falso ({tabCounts.verdaderoFalso})</option>
-        <option value="sopa">Sopa de letras ({tabCounts.sopa})</option>
-      </select>
-    </label>
+      <AdminSelect
+        variant="filter"
+        ariaLabel="Tipo de actividad"
+        value={activeTab}
+        onChange={onTabChange}
+        options={[
+          { value: "todos", label: "Todas las actividades", count: tabCounts.todos },
+          { value: "quiz", label: "Quiz", count: tabCounts.quiz },
+          { value: "flashcard", label: "Flashcards", count: tabCounts.flashcards },
+          { value: "completar", label: "Completar versículo", count: tabCounts.completar },
+          { value: "verdadero-falso", label: "Verdadero o falso", count: tabCounts.verdaderoFalso },
+          { value: "sopa", label: "Sopa de letras", count: tabCounts.sopa },
+        ]}
+      />
+    </div>
   );
 }

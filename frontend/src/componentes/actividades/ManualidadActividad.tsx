@@ -34,14 +34,14 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
       {!completed ? (
         <div className="w-full flex flex-col gap-8">
 
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 text-pink-100 opacity-50">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden dark:bg-slate-800 dark:border-slate-700">
+            <div className="absolute top-0 right-0 p-4 text-pink-100 opacity-50 dark:text-pink-900/30">
               <Scissors size={100} />
             </div>
-            <h3 className="text-xl font-bold text-slate-700 flex items-center gap-2 mb-2 relative z-10">
+            <h3 className="text-xl font-bold text-slate-700 dark:text-slate-100 flex items-center gap-2 mb-2 relative z-10">
               <Paintbrush className="text-pink-500" /> Materiales Necesarios
             </h3>
-            <p className="text-sm text-slate-500 mb-5 relative z-10 font-medium">
+            <p className="text-sm text-slate-500 dark:text-slate-300 mb-5 relative z-10 font-medium">
               Toca cada material para marcarlo cuando ya lo tengas listo en tu mesa.
             </p>
 
@@ -53,17 +53,18 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
                   return (
                     <button
                       key={index}
+                      type="button"
                       onClick={() => toggleMaterial(index)}
                       className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left font-semibold ${
                         isChecked
-                          ? "bg-green-100 border-green-500 text-green-900 shadow-sm"
-                          : "bg-slate-100 border-slate-300 text-slate-800 hover:bg-pink-50 hover:border-pink-400"
+                          ? "bg-green-100 border-green-500 text-green-900 shadow-sm dark:bg-emerald-950/70 dark:border-emerald-500 dark:text-emerald-100"
+                          : "bg-slate-100 border-slate-300 text-slate-800 hover:bg-pink-50 hover:border-pink-400 dark:bg-slate-700/80 dark:border-slate-600 dark:text-slate-100 dark:hover:border-pink-400"
                       }`}
                     >
                       {isChecked ? (
-                        <CheckCircle2 className="text-green-500 shrink-0" size={24} />
+                        <CheckCircle2 className="text-green-500 dark:text-emerald-400 shrink-0" size={24} />
                       ) : (
-                        <Circle className="text-slate-300 shrink-0" size={24} />
+                        <Circle className="text-slate-300 dark:text-slate-500 shrink-0" size={24} />
                       )}
                       <span className={`font-medium ${isChecked ? "line-through opacity-80" : ""}`}>
                         {material}
@@ -73,59 +74,69 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
                 })}
               </div>
             ) : (
-              <p className="text-slate-500 relative z-10">No necesitas materiales especiales para esta actividad.</p>
+              <p className="text-slate-500 dark:text-slate-300 relative z-10">No necesitas materiales especiales para esta actividad.</p>
             )}
           </div>
 
-          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm relative">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm relative dark:bg-slate-800 dark:border-slate-700">
 
             {!todosMaterialesListos && (
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-300">
+              <div className="absolute inset-0 bg-white/85 dark:bg-slate-900/85 backdrop-blur-sm z-20 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-600">
                 <img src={iconoCandado} alt="Bloqueado" className="w-16 h-16 mb-4 opacity-80 drop-shadow-sm" />
-                <p className="text-slate-700 font-bold text-center px-6 text-lg">Prepara todos tus materiales primero para desbloquear las instrucciones.</p>
+                <p className="text-slate-700 dark:text-slate-200 font-bold text-center px-6 text-lg">Prepara todos tus materiales primero para desbloquear las instrucciones.</p>
               </div>
             )}
             <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start gap-4 mb-6">
-              <h3 className="text-xl font-bold text-slate-700">Instrucciones</h3>
-              <span className="bg-pink-100 text-pink-700 px-3 py-1 rounded-full text-sm font-bold shadow-sm whitespace-nowrap">
-                Paso {currentStep + 1} de {pasos.length}
+              <h3 className="text-xl font-bold text-slate-700 dark:text-slate-100">Instrucciones</h3>
+              <span className="bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-200 px-3 py-1 rounded-full text-sm font-bold shadow-sm whitespace-nowrap">
+                Paso {Math.min(currentStep + 1, Math.max(1, pasos.length))} de {Math.max(1, pasos.length)}
               </span>
             </div>
 
             {pasos.length > 0 ? (
               <div className="flex flex-col items-center gap-6">
-                <div className="w-full bg-pink-50 border-2 border-pink-100 p-8 rounded-2xl text-center min-h-[120px] flex items-center justify-center transition-all animate-in slide-in-from-right-4">
-                  <p className="text-2xl font-medium text-slate-800">
-                    {pasos[currentStep]}
+                <div className="w-full bg-pink-50 border-2 border-pink-100 dark:bg-pink-950/35 dark:border-pink-800/60 p-8 rounded-2xl text-center min-h-[120px] flex items-center justify-center transition-all animate-in slide-in-from-right-4">
+                  <p className="text-xl sm:text-2xl font-medium text-slate-800 dark:text-slate-100">
+                    {pasos[Math.min(currentStep, pasos.length - 1)]}
                   </p>
                 </div>
 
                 <button
+                  type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 font-bold px-8 py-4 rounded-2xl transition-transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full sm:w-auto bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 dark:bg-pink-900/60 dark:hover:bg-pink-800/70 dark:text-pink-100 dark:border-pink-600 font-bold px-8 py-4 rounded-2xl transition-transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 shadow-sm"
                 >
-                  {currentStep === pasos.length - 1 ? "¡Terminé mi manualidad!" : "Siguiente paso"}
-                  {currentStep === pasos.length - 1 ? <Check size={20} strokeWidth={3} /> : <ArrowRight size={20} strokeWidth={3} />}
+                  {currentStep >= pasos.length - 1 ? "¡Terminé mi manualidad!" : "Siguiente paso"}
+                  {currentStep >= pasos.length - 1 ? <Check size={20} strokeWidth={3} /> : <ArrowRight size={20} strokeWidth={3} />}
                 </button>
               </div>
             ) : (
-              <p className="text-slate-500">Sigue las instrucciones de tu profesor.</p>
+              <div className="flex flex-col items-center gap-4">
+                <p className="text-slate-500 dark:text-slate-300">Sigue las instrucciones de tu profesor.</p>
+                <button
+                  type="button"
+                  onClick={nextStep}
+                  className="bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 font-bold px-6 py-3 rounded-2xl flex items-center gap-2"
+                >
+                  ¡Terminé mi manualidad! <Check size={20} strokeWidth={3} />
+                </button>
+              </div>
             )}
           </div>
 
         </div>
       ) : (
-        <div className="w-full p-8 bg-green-50 rounded-3xl border-2 border-green-200 text-center animate-in zoom-in-95 mt-8 shadow-sm">
-          <div className="flex justify-center mb-6 text-green-500">
-            <div className="bg-white p-4 rounded-full shadow-md">
+        <div className="w-full p-8 bg-green-50 dark:bg-emerald-950/70 rounded-3xl border-2 border-green-200 dark:border-emerald-700 text-center animate-in zoom-in-95 mt-8 shadow-sm">
+          <div className="flex justify-center mb-6 text-green-500 dark:text-emerald-400">
+            <div className="bg-white dark:bg-emerald-900 p-4 rounded-full shadow-md">
               <Check size={64} strokeWidth={3} />
             </div>
           </div>
-          <h4 className="text-3xl font-bold text-green-800 mb-4">¡Excelente Trabajo!</h4>
+          <h4 className="text-3xl font-bold text-green-800 dark:text-emerald-200 mb-4">¡Excelente Trabajo!</h4>
           {actividad.retroalimentacion ? (
-            <p className="text-green-700 text-xl font-medium max-w-lg mx-auto">{actividad.retroalimentacion}</p>
+            <p className="text-green-700 dark:text-emerald-300 text-xl font-medium max-w-lg mx-auto">{actividad.retroalimentacion}</p>
           ) : (
-            <p className="text-green-700 text-xl font-medium">Has completado tu manualidad con éxito.</p>
+            <p className="text-green-700 dark:text-emerald-300 text-xl font-medium">Has completado tu manualidad con éxito.</p>
           )}
         </div>
       )}

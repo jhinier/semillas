@@ -91,6 +91,8 @@ function debeEjecutarLocalAdmin(pathname: string): boolean {
     pathname === "/administracion/actividades" ||
     pathname.startsWith("/administracion/actividades/") ||
     pathname.startsWith("/administracion/grupos-etarios/") ||
+    pathname === "/administracion/usuarios" ||
+    pathname.startsWith("/administracion/usuarios/") ||
     pathname === "/administracion/resumen" ||
     pathname === "/administracion/resumen/detallado" ||
     pathname === "/administracion/revisiones" ||
@@ -102,6 +104,7 @@ function debeEjecutarLocalAdmin(pathname: string): boolean {
 }
 
 let sendasCatalogoCache: { expiraEn: number; data: any[] } = { expiraEn: 0, data: [] };
+const signedMediaUrlCache = new Map<string, { expiraEn: number; url: string }>();
 let gruposCatalogoCache: { expiraEn: number; data: any[] } = { expiraEn: 0, data: [] };
 
 async function obtenerSendasCatalogo(): Promise<any[]> {
@@ -728,14 +731,50 @@ function normalizarEstudioRespuesta(parsed: any, sendasCatalogo: any[] = [], gru
     return true;
   });
 
+  const codigosErrorSet = new Set(erroresFiltrados.map((e: any) => String(e?.codigo ?? "")));
+  const faltaPaso1PorError =
+    codigosErrorSet.has("VERSICULO_REQUERIDO") ||
+    codigosErrorSet.has("REFERENCIA_BIBLICA_REQUERIDA") ||
+    codigosErrorSet.has("TITULO_REQUERIDO") ||
+    codigosErrorSet.has("OBJETIVO_REQUERIDO") ||
+    codigosErrorSet.has("SENDA_REQUERIDA");
+  const tieneErrorActividad = Array.from(codigosErrorSet).some((codigo) =>
+    /^(ACTIVIDAD_|RESPUESTA_CORRECTA_REQUERIDA|CONFIGURACION_ACTIVIDAD_INVALIDA|MEDIA_INVALIDA)/.test(codigo),
+  );
+
   const criteriosActualizadosBase = criteriosPrevios.map((crit: any) => {
+    if (crit?.codigo === "informacion" || crit?.codigo === "ficha_base") {
+      const infoOk = Boolean(crit.completo) && !faltaPaso1PorError;
+      return {
+        ...crit,
+        completo: infoOk,
+        detalle: infoOk
+          ? crit.detalle
+          : codigosErrorSet.has("VERSICULO_REQUERIDO") || codigosErrorSet.has("REFERENCIA_BIBLICA_REQUERIDA")
+            ? "Falta completar el versículo clave"
+            : crit.detalle || "Completa los datos obligatorios del Paso 1",
+      };
+    }
     if (crit?.codigo === "crecer" || crit?.codigo === "contenido_crecer") {
       return {
         ...crit,
-        completo: algunaFranjaCompleta || Boolean(crit.completo),
+        completo: algunaFranjaCompleta,
         detalle: algunaFranjaCompleta
           ? `${franjasCompletas.length} de ${Math.max(franjasDetalle.length, 1)} franja(s) listas (6/6 momentos)`
           : `Completa 6 momentos en al menos 1 franja (${contenidosCreadosSeleccionados}/${contenidosEsperadosSeleccionados})`,
+      };
+    }
+    if (crit?.codigo === "actividades") {
+      const actOk = actividadesSeleccionadas > 0 && !tieneErrorActividad;
+      return {
+        ...crit,
+        completo: actOk,
+        detalle:
+          actividadesSeleccionadas === 0
+            ? "Falta agregar al menos 1 actividad"
+            : tieneErrorActividad
+              ? "Revisa la configuración o respuesta correcta"
+              : `${actividadesSeleccionadas} actividad(es)`,
       };
     }
     return crit;
@@ -1134,6 +1173,47 @@ Bun.serve({
         status: 200,
         headers: construirHeadersCors(origin),
       });
+    }
+
+    // Resolución directa de URLs firmadas de recursos multimedia desde Supabase Storage para evitar límites 429
+    const mediaUrlMatch = req.method === "GET" ? url.pathname.match(/^\/media\/([0-9a-f-]{36})\/url$/i) : null;
+    if (
+      mediaUrlMatch &&
+      supabaseLocal &&
+      (tieneBearer || Boolean(req.headers.get("x-guest-token")))
+    ) {
+      const recursoId = mediaUrlMatch[1]!;
+      const cacheHit = signedMediaUrlCache.get(recursoId);
+      if (cacheHit && cacheHit.expiraEn > Date.now()) {
+        return new Response(
+          JSON.stringify({ exito: true, datos: { url: cacheHit.url, expira_en_segundos: 3600 } }),
+          { status: 200, headers: construirHeadersCors(origin) },
+        );
+      }
+      try {
+        const { data: recurso } = await supabaseLocal
+          .from("recurso_multimedia")
+          .select("id, bucket_almacenamiento, clave_almacenamiento, url_publica, activo")
+          .eq("id", recursoId)
+          .maybeSingle();
+        if (recurso?.bucket_almacenamiento && recurso?.clave_almacenamiento) {
+          const { data: signed, error: signErr } = await supabaseLocal.storage
+            .from(recurso.bucket_almacenamiento)
+            .createSignedUrl(recurso.clave_almacenamiento, 3600);
+          if (!signErr && signed?.signedUrl) {
+            signedMediaUrlCache.set(recursoId, {
+              expiraEn: Date.now() + 240_000,
+              url: signed.signedUrl,
+            });
+            return new Response(
+              JSON.stringify({ exito: true, datos: { url: signed.signedUrl, expira_en_segundos: 3600 } }),
+              { status: 200, headers: construirHeadersCors(origin) },
+            );
+          }
+        }
+      } catch {
+        // continuar al Worker remoto como respaldo
+      }
     }
 
     try {

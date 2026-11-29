@@ -22,11 +22,67 @@ export const MAPA_AVATARES: Record<string, string> = {
   "10": avatar10Img,
 };
 
-const ES_URL_VALIDA = /^(https?:\/\/|data:|blob:|\/)/i;
+const LISTA_AVATARES = [
+  avatar1Img,
+  avatar2Img,
+  avatar3Img,
+  avatar4Img,
+  avatar5Img,
+  avatar6Img,
+  avatar7Img,
+  avatar8Img,
+  avatar9Img,
+  avatar10Img,
+];
 
-export const resolverAvatar = (valor?: string | null): string => {
-  if (!valor) return MAPA_AVATARES["1"] as string;
-  if (MAPA_AVATARES[valor]) return MAPA_AVATARES[valor] as string;
-  if (ES_URL_VALIDA.test(valor)) return valor;
-  return MAPA_AVATARES["1"] as string;
+const VALORES_AVATARES_IMPORTADOS = new Set<string>(LISTA_AVATARES);
+const ES_URL_EXTERNA_O_EMBEBIDA = /^(https?:\/\/|data:image\/|blob:)/i;
+const EXTRAER_INDICE_AVATAR_REGEX = /(?:^|avatar[\s_-]*|\/avatar[\s_-]*)([1-9]|10)(?:\.[a-z0-9]+)?$/i;
+
+export function obtenerAvatarRespaldo(semilla?: string | null): string {
+  if (!semilla) return avatar1Img;
+  let hash = 0;
+  for (let i = 0; i < semilla.length; i++) {
+    hash = (hash * 31 + semilla.charCodeAt(i)) >>> 0;
+  }
+  return LISTA_AVATARES[hash % LISTA_AVATARES.length] ?? avatar1Img;
+}
+
+export function extraerClaveAvatar(valor?: string | null): string | null {
+  if (!valor) return null;
+  const limpio = valor.trim();
+  if (!limpio) return null;
+  if (MAPA_AVATARES[limpio]) return limpio;
+  const coincidencia = decodeURIComponent(limpio).match(EXTRAER_INDICE_AVATAR_REGEX);
+  if (coincidencia?.[1] && MAPA_AVATARES[coincidencia[1]]) {
+    return coincidencia[1];
+  }
+  return null;
+}
+
+export const resolverAvatar = (valor?: string | null, semillaRespaldo?: string | null): string => {
+  if (!valor) return obtenerAvatarRespaldo(semillaRespaldo);
+  const limpio = valor.trim();
+  if (!limpio) return obtenerAvatarRespaldo(semillaRespaldo);
+
+  if (VALORES_AVATARES_IMPORTADOS.has(limpio)) return limpio;
+
+  const clave = extraerClaveAvatar(limpio);
+  if (clave && MAPA_AVATARES[clave]) {
+    return MAPA_AVATARES[clave]!;
+  }
+
+  if (limpio.startsWith("/src/assets/")) {
+    return obtenerAvatarRespaldo(semillaRespaldo ?? limpio);
+  }
+
+  if (ES_URL_EXTERNA_O_EMBEBIDA.test(limpio)) {
+    return limpio;
+  }
+
+  if (limpio.startsWith("/@fs/") || limpio.startsWith("/assets/")) {
+    return limpio;
+  }
+
+  return obtenerAvatarRespaldo(semillaRespaldo);
 };

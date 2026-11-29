@@ -1,0 +1,384 @@
+.admin-select {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-select__trigger {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  border: 1px solid #dfe5ef;
+  border-radius: 0.78rem;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 0.81rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    color 0.16s ease;
+}
+
+.admin-select--sm .admin-select__trigger {
+  min-height: 2.15rem;
+  padding: 0.35rem 0.68rem;
+  border-radius: 0.7rem;
+  font-size: 0.76rem;
+}
+
+.admin-select--md .admin-select__trigger {
+  min-height: 2.5rem;
+  padding: 0.48rem 0.8rem;
+}
+
+.admin-select--lg .admin-select__trigger {
+  min-height: 2.75rem;
+  padding: 0.58rem 0.92rem;
+  border-radius: 0.85rem;
+  font-size: 0.84rem;
+}
+
+.admin-select--field .admin-select__trigger {
+  font-weight: 600;
+  background: #ffffff;
+}
+
+.admin-select__trigger:hover:not(:disabled) {
+  border-color: #c7d2e3;
+  background: #fcfdff;
+}
+
+.admin-select__trigger:focus-visible,
+.admin-select--open .admin-select__trigger {
+  border-color: #7c3aed;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.13);
+}
+
+.admin-select--filter.admin-select--active .admin-select__trigger {
+  border-color: #c4b5fd;
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
+.admin-select__trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  background: #f8fafc;
+}
+
+.admin-select__value {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-select__leading {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+}
+
+.admin-select--active .admin-select__leading {
+  color: #6d28d9;
+}
+
+.admin-select__dot {
+  width: 0.52rem;
+  height: 0.52rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+}
+
+.admin-select__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-select__placeholder {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.admin-select__chevron {
+  flex: 0 0 auto;
+  color: #64748b;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.admin-select--open .admin-select__chevron {
+  transform: rotate(180deg);
+  color: #6d28d9;
+}
+
+/* Portal Popover Menu */
+.admin-select__popover {
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.95rem;
+  background: #ffffff;
+  box-shadow:
+    0 20px 44px -12px rgba(15, 23, 42, 0.2),
+    0 4px 14px -4px rgba(15, 23, 42, 0.08);
+  animation: admin-select-fade-in 0.13s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes admin-select-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.admin-select__search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid #eef2f7;
+  background: #fafbfd;
+  color: #94a3b8;
+}
+
+.admin-select__search input {
+  width: 100%;
+  min-width: 0;
+  border: 0 !important;
+  padding: 0.15rem 0 !important;
+  min-height: 1.5rem !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.admin-select__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  overflow-y: auto;
+  padding: 0.38rem;
+  overscroll-behavior: contain;
+}
+
+.admin-select__option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.admin-select__option:hover:not(:disabled),
+.admin-select__option.is-highlighted:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.admin-select__option.is-selected {
+  background: #f5f3ff;
+  color: #5b21b6;
+  font-weight: 800;
+}
+
+.admin-select__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.admin-select__option-main {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-select__option-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.admin-select__option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-select__option-sublabel {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 0.69rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-select__option-meta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.admin-select__count {
+  display: inline-flex;
+  min-width: 1.35rem;
+  height: 1.2rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.38rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.67rem;
+  font-weight: 800;
+}
+
+.admin-select__option.is-selected .admin-select__count {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.admin-select__check {
+  color: #6d28d9;
+  flex: 0 0 auto;
+}
+
+.admin-select__empty {
+  padding: 0.85rem 0.75rem;
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Dark theme support */
+:root[data-theme="app-dark"] .admin-select__trigger,
+.dark .admin-select__trigger {
+  border-color: #334155;
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+:root[data-theme="app-dark"] .admin-select__trigger:hover:not(:disabled),
+.dark .admin-select__trigger:hover:not(:disabled) {
+  border-color: #475569;
+  background: #1e293b;
+}
+
+:root[data-theme="app-dark"] .admin-select--open .admin-select__trigger,
+.dark .admin-select--open .admin-select__trigger,
+:root[data-theme="app-dark"] .admin-select__trigger:focus-visible,
+.dark .admin-select__trigger:focus-visible {
+  border-color: #8b5cf6;
+  background: #0f172a;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+
+:root[data-theme="app-dark"] .admin-select--filter.admin-select--active .admin-select__trigger,
+.dark .admin-select--filter.admin-select--active .admin-select__trigger {
+  border-color: rgba(139, 92, 246, 0.55);
+  background: rgba(109, 40, 217, 0.22);
+  color: #ddd6fe;
+}
+
+:root[data-theme="app-dark"] .admin-select__placeholder,
+.dark .admin-select__placeholder,
+:root[data-theme="app-dark"] .admin-select__chevron,
+.dark .admin-select__chevron {
+  color: #94a3b8;
+}
+
+:root[data-theme="app-dark"] .admin-select__popover,
+.dark .admin-select__popover {
+  border-color: #334155;
+  background: #111c2d;
+  box-shadow: 0 22px 48px -12px rgba(2, 6, 23, 0.72);
+}
+
+:root[data-theme="app-dark"] .admin-select__search,
+.dark .admin-select__search {
+  border-bottom-color: #1e293b;
+  background: #0b1322;
+}
+
+:root[data-theme="app-dark"] .admin-select__search input,
+.dark .admin-select__search input {
+  color: #f1f5f9;
+}
+
+:root[data-theme="app-dark"] .admin-select__option,
+.dark .admin-select__option {
+  color: #cbd5e1;
+}
+
+:root[data-theme="app-dark"] .admin-select__option:hover:not(:disabled),
+.dark .admin-select__option:hover:not(:disabled),
+:root[data-theme="app-dark"] .admin-select__option.is-highlighted:not(:disabled),
+.dark .admin-select__option.is-highlighted:not(:disabled) {
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+:root[data-theme="app-dark"] .admin-select__option.is-selected,
+.dark .admin-select__option.is-selected {
+  background: rgba(124, 58, 237, 0.24);
+  color: #ddd6fe;
+}
+
+:root[data-theme="app-dark"] .admin-select__count,
+.dark .admin-select__count {
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+:root[data-theme="app-dark"] .admin-select__option.is-selected .admin-select__count,
+.dark .admin-select__option.is-selected .admin-select__count {
+  background: rgba(139, 92, 246, 0.3);
+  color: #ede9fe;
+}
+
+:root[data-theme="app-dark"] .admin-select__check,
+.dark .admin-select__check {
+  color: #c4b5fd;
+}

@@ -13,9 +13,9 @@ export function TarjetasBuilder({
   return (
     <fieldset className="admin-config-builder__group">
       <legend>Tarjetas de memoria</legend>
-      <p>Cada tarjeta debe tener un identificador y el texto que verá el estudiante.</p>
+      <p>Cada tarjeta debe tener un identificador y el texto breve que verá el estudiante (si dos tarjetas comparten identificador, formarán pareja entre sí).</p>
       {filas.map((tarjeta, indice) => (
-        <div className="admin-config-row admin-config-row--pair" key={tarjeta.id}>
+        <div className="admin-config-row admin-config-row--pair" key={indice}>
           <input
             aria-label={`Identificador de tarjeta ${indice + 1}`}
             value={tarjeta.id}

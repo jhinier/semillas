@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import in1Img from "@/assets/images/Ilustraciones/in1.webp";
 import in2Img from "@/assets/images/Ilustraciones/in2.webp";
 import { Paginacion } from "@/componentes/ui/paginacion";
+import { AdminSelect } from "../admin-select";
 import { subirArchivo } from "@/features/media/media.api";
 import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 import type {
@@ -167,26 +168,25 @@ export function AdminLogrosPanel({ onNuevoLogro }: AdminLogrosPanelProps = {}) {
             />
           </label>
 
-          <label className="block min-w-0">
-            <span className="sr-only">Filtrar por criterio</span>
-            <select
-              aria-label="Filtrar por criterio"
+          <div className="block min-w-[210px]">
+            <AdminSelect
+              variant="filter"
+              ariaLabel="Filtrar por criterio"
+              disabled={!estaConectado}
               value={criterioFiltro}
-              onChange={(e) => {
-                setCriterioFiltro(e.target.value as CodigoCriterioLogro | "todos");
+              onChange={(val) => {
+                setCriterioFiltro(val as CodigoCriterioLogro | "todos");
                 setPaginaActual(1);
               }}
-              disabled={!estaConectado}
-              className="admin-logros-select font-semibold"
-            >
-              <option value="todos">Todos los criterios</option>
-              {CRITERIOS_LOGRO.map((c) => (
-                <option key={c.codigo} value={c.codigo}>
-                  {c.etiqueta}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[
+                { value: "todos", label: "Todos los criterios" },
+                ...CRITERIOS_LOGRO.map((c) => ({
+                  value: c.codigo,
+                  label: c.etiqueta,
+                })),
+              ]}
+            />
+          </div>
         </div>
       </div>
 

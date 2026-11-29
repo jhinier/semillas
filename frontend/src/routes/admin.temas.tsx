@@ -28,6 +28,8 @@ import {
   type TemaListadoAdmin,
 } from "../features/admin/admin.api";
 import { obtenerGruposEdad } from "../features/catalog/catalog.api";
+import { AdminSelect } from "../features/admin/componentes/admin-select";
+import { obtenerIlustracionFallback } from "../features/media/use-resolved-media-url";
 import { obtenerSendas } from "../features/sendas/sendas.api";
 import { resolverPortadaTemaAdmin, usePortadasFirmadasAdmin } from "../features/admin/admin-theme-cover";
 
@@ -202,24 +204,37 @@ function AdminThemeLibrary() {
             placeholder="Buscar por título o resumen..."
           />
         </label>
-        <label className="admin-theme-control">
-          <span className="sr-only">Senda</span>
-          <select value={sendaId} onChange={(event) => resetPage(setSendaId, event.target.value)}>
-            <option value="">Todas las sendas</option>
-            {sendasQuery.data?.map((senda) => (
-              <option key={senda.id} value={senda.id}>{senda.nombre}</option>
-            ))}
-          </select>
-        </label>
-        <label className="admin-theme-control">
-          <span className="sr-only">Edad</span>
-          <select value={grupoEdadId} onChange={(event) => resetPage(setGrupoEdadId, event.target.value)}>
-            <option value="">Todas las edades</option>
-            {edadesQuery.data?.map((grupo) => (
-              <option key={grupo.id} value={grupo.id}>{grupo.nombre}</option>
-            ))}
-          </select>
-        </label>
+        <div className="min-w-[180px]">
+          <AdminSelect
+            variant="filter"
+            ariaLabel="Filtrar por senda"
+            value={sendaId}
+            onChange={(val) => resetPage(setSendaId, val)}
+            options={[
+              { value: "", label: "Todas las sendas" },
+              ...(sendasQuery.data ?? []).map((senda) => ({
+                value: senda.id,
+                label: senda.nombre,
+                dotColor: senda.color_hex || undefined,
+              })),
+            ]}
+          />
+        </div>
+        <div className="min-w-[180px]">
+          <AdminSelect
+            variant="filter"
+            ariaLabel="Filtrar por edad"
+            value={grupoEdadId}
+            onChange={(val) => resetPage(setGrupoEdadId, val)}
+            options={[
+              { value: "", label: "Todas las edades" },
+              ...(edadesQuery.data ?? []).map((grupo) => ({
+                value: grupo.id,
+                label: grupo.nombre,
+              })),
+            ]}
+          />
+        </div>
         {hayFiltrosActivos ? (
           <button
             type="button"
@@ -392,7 +407,18 @@ function ThemeLibraryRow({
 
   return (
     <article className={`admin-theme-row ${menuOpen ? "admin-theme-row--menu-open" : ""}`}>
-      <img className="admin-theme-row__cover" src={cover} alt="" loading="lazy" />
+      <img
+        className="admin-theme-row__cover"
+        src={cover}
+        alt=""
+        loading="lazy"
+        onError={(event) => {
+          const fallback = obtenerIlustracionFallback(tema.titulo);
+          if (event.currentTarget.src !== fallback) {
+            event.currentTarget.src = fallback;
+          }
+        }}
+      />
       <button type="button" className="admin-theme-row__identity text-left" onClick={onOpenDetail}>
         <strong>{tema.titulo}</strong>
         <p>{tema.resumen || tema.objetivo || "Sin resumen registrado"}</p>

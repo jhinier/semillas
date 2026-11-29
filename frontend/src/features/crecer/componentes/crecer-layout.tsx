@@ -89,7 +89,7 @@ export function CrecerLayout({
   activityCount = 0,
   completedActivityCount = 0,
   canContinue = true,
-  emptyMessage = "No hay contenido ni actividades disponibles para esta fase.",
+  emptyMessage = "Lee con atención este momento y continúa cuando estés listo.",
 }: CrecerLayoutProps) {
   const navigate = useNavigate();
   const [showExitDialog, setShowExitDialog] = useState(false);

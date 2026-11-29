@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { obtenerTema, obtenerPasos, obtenerActividades } from "@/features/themes/themes.api";
-import { obtenerMiPerfil } from "@/features/perfil/profile.api";
+import { obtenerMiPerfil, obtenerMiProgreso } from "@/features/perfil/profile.api";
 import type { Actividad, ContenidoPaso, EventoProgreso, Paso } from "@/shared/api/api";
 import { registrarEventosCrecer } from "../services/crecer-progress";
 import { playSound } from "@/lib/audio";
@@ -1348,11 +1348,27 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
     enabled: !!temaDbId,
   });
 
+  const progressQuery = useQuery({
+    queryKey: ["progress"],
+    queryFn: obtenerMiProgreso,
+    staleTime: 60_000,
+  });
+
   // Reiniciar el seguimiento de actividades en pantalla al cambiar de paso, tema o rango de edad
   useEffect(() => {
     setActividadesCompletadas(new Set());
     eventSentRef.current = false;
   }, [themeId, pasoCodigo, grupoEdadId]);
+
+  const idsCompletadosServidor = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of progressQuery.data?.progresos_actividad ?? []) {
+      if (item.completado && item.actividad_id) {
+        set.add(item.actividad_id);
+      }
+    }
+    return set;
+  }, [progressQuery.data?.progresos_actividad]);
 
   const pasoActual = useMemo<Paso | undefined>(() => {
     const paso = stepsQuery.data?.find((item) => item.tipo_paso?.codigo === pasoCodigo);
@@ -1524,9 +1540,16 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
       }
     }
 
+    const esGrupoUuid = Boolean(
+      grupoEdadId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(grupoEdadId),
+    );
     if (grupoEdadId && candidatas.length > 0) {
-      const porGrupo = candidatas.filter((a) => a.grupo_edad_id === grupoEdadId);
-      if (porGrupo.length > 0) {
+      const porGrupo = candidatas.filter(
+        (a) => !a.grupo_edad_id || a.grupo_edad_id === grupoEdadId,
+      );
+      if (esGrupoUuid) {
+        candidatas = porGrupo;
+      } else if (porGrupo.length > 0) {
         return porGrupo;
       }
     }
@@ -1552,17 +1575,24 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
     codigoGrupoEdad,
   ]);
 
+  const actividadesCompletadasTotales = useMemo(() => {
+    const combinado = new Set<string>(idsCompletadosServidor);
+    for (const id of actividadesCompletadas) combinado.add(id);
+    return combinado;
+  }, [idsCompletadosServidor, actividadesCompletadas]);
+
   const completedActivityCount = useMemo(
-    () => actividadesFase.filter((a) => actividadesCompletadas.has(a.id)).length,
-    [actividadesFase, actividadesCompletadas],
+    () => actividadesFase.filter((a) => actividadesCompletadasTotales.has(a.id)).length,
+    [actividadesFase, actividadesCompletadasTotales],
   );
 
-  const allActivitiesCompleted = useMemo(
-    () =>
-      actividadesFase.length === 0 ||
-      actividadesFase.every((actividad) => actividadesCompletadas.has(actividad.id)),
-    [actividadesFase, actividadesCompletadas],
-  );
+  const allActivitiesCompleted = useMemo(() => {
+    const obligatorias = actividadesFase.filter((actividad) => actividad.obligatorio !== false);
+    return (
+      obligatorias.length === 0 ||
+      obligatorias.every((actividad) => actividadesCompletadasTotales.has(actividad.id))
+    );
+  }, [actividadesFase, actividadesCompletadasTotales]);
 
   const isLoading =
     meQuery.isLoading ||

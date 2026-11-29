@@ -14,7 +14,11 @@ import {
 import { obtenerUrlPortadaTema } from "../../themes/themes.api";
 import { obtenerEstadoTema, resolverFranjasDelTema } from "../componentes/temas/theme-view.utils";
 
-interface UseThemeCrecerPageProps { themeId: string; }
+interface UseThemeCrecerPageProps {
+  themeId: string;
+  initialAgeGroupId?: string;
+  initialStepCode?: string;
+}
 export type ReflectionQuestion = { pregunta: string; orden: number };
 export type CrecerDraft = {
   title: string;
@@ -292,11 +296,15 @@ function leerBorradoresCrecer(themeId: string) {
   }
 }
 
-export function useThemeCrecerPage({ themeId }: UseThemeCrecerPageProps) {
+export function useThemeCrecerPage({
+  themeId,
+  initialAgeGroupId,
+  initialStepCode,
+}: UseThemeCrecerPageProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [selectedAgeGroupId, setSelectedAgeGroupId] = useState("");
-  const [activeStepCode, setActiveStepCode] = useState("conectar");
+  const [selectedAgeGroupId, setSelectedAgeGroupId] = useState(initialAgeGroupId ?? "");
+  const [activeStepCode, setActiveStepCode] = useState(initialStepCode || "conectar");
   const [draftState, setDraftState] = useState<DraftState>(() => ({
     themeId,
     items: leerBorradoresCrecer(themeId),
@@ -340,11 +348,21 @@ export function useThemeCrecerPage({ themeId }: UseThemeCrecerPageProps) {
   );
 
   useEffect(() => {
+    if (initialStepCode) {
+      setActiveStepCode(initialStepCode);
+    }
+  }, [initialStepCode]);
+
+  useEffect(() => {
+    if (initialAgeGroupId && themeAgeGroups.some((g) => g.id === initialAgeGroupId)) {
+      setSelectedAgeGroupId(initialAgeGroupId);
+      return;
+    }
     if (!themeAgeGroups.length || themeQuery.isLoading) return;
     if (!selectedAgeGroupId || !themeAgeGroups.some((g) => g.id === selectedAgeGroupId)) {
       setSelectedAgeGroupId(themeAgeGroups[0]!.id);
     }
-  }, [selectedAgeGroupId, themeAgeGroups, themeQuery.isLoading]);
+  }, [initialAgeGroupId, selectedAgeGroupId, themeAgeGroups, themeQuery.isLoading]);
 
   useEffect(() => {
     if (!stepsQuery.data || draftState.themeId !== themeId) return;

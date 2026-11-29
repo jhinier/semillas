@@ -1,6 +1,9 @@
+import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
+
 type TabPortadaProps = {
   themeTitle: string;
   portadaUrl?: string | null;
+  portadaRecursoId?: string | null;
   isUploading?: boolean;
   onChangePortada: () => void;
   onRemovePortada: () => void;
@@ -9,6 +12,7 @@ type TabPortadaProps = {
 export function TabPortada({
   themeTitle,
   portadaUrl,
+  portadaRecursoId,
   isUploading = false,
   onChangePortada,
   onRemovePortada,
@@ -18,8 +22,15 @@ export function TabPortada({
       <div className="flex flex-col gap-1.5">
         <label className="text-xs font-bold text-slate-700">Imagen de portada <span className="text-red-500">*</span></label>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-          {portadaUrl ? (
-            <img src={portadaUrl} alt={`Portada de ${themeTitle}`} className="h-48 w-full object-cover" />
+          {portadaUrl || portadaRecursoId ? (
+            <ResolvedMediaImage
+              resourceId={portadaRecursoId}
+              rawUrl={portadaUrl}
+              fallbackHint={themeTitle}
+              useIlustracionFallback
+              alt={`Portada de ${themeTitle}`}
+              className="h-48 w-full object-cover"
+            />
           ) : (
             <div className="flex h-48 flex-col items-center justify-center gap-2 px-4 text-center">
               <i className="fa-regular fa-image text-3xl text-slate-300" />

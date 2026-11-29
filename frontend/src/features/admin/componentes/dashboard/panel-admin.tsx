@@ -49,13 +49,17 @@ export function PanelAdministracion() {
   const metricas = useMemo(() => {
     const d = resumenQuery.data;
     if (!d) return [];
+    const detalleUsuarios =
+      typeof d.metricas.usuarios_registrados === "number"
+        ? `Últimos 30 días · ${d.metricas.usuarios_registrados} registrados`
+        : "Últimos 30 días";
     return [
-      { label: "Temas", value: d.metricas.temas, detail: `${d.metricas.publicados} publicados`, icon: BookOpenCheck, tone: "emerald" },
-      { label: "Usuarios activos", value: d.metricas.usuarios_activos, detail: "Cuentas habilitadas", icon: Users, tone: "blue" },
-      { label: "Actividades", value: d.metricas.actividades, detail: "Experiencias creadas", icon: Gamepad2, tone: "amber" },
-      { label: "Clubes activos", value: d.metricas.clubes_activos, detail: "Comunidades aprendiendo", icon: UsersRound, tone: "violet" },
+      { label: "Temas", value: d.metricas.temas, detail: `${d.metricas.publicados} publicados`, icon: BookOpenCheck, tone: "emerald", to: "/admin/temas" as const },
+      { label: "Usuarios activos", value: d.metricas.usuarios_activos, detail: detalleUsuarios, icon: Users, tone: "blue", to: "/admin/usuarios" as const },
+      { label: "Actividades", value: d.metricas.actividades, detail: "Experiencias creadas", icon: Gamepad2, tone: "amber", to: "/admin/actividades" as const },
+      { label: "Clubes activos", value: d.metricas.clubes_activos, detail: "Comunidades aprendiendo", icon: UsersRound, tone: "violet", to: "/admin/clubes" as const },
     ] as const;
-  }, [resumenQuery.data?.metricas.temas, resumenQuery.data?.metricas.publicados, resumenQuery.data?.metricas.usuarios_activos, resumenQuery.data?.metricas.actividades, resumenQuery.data?.metricas.clubes_activos]);
+  }, [resumenQuery.data?.metricas.temas, resumenQuery.data?.metricas.publicados, resumenQuery.data?.metricas.usuarios_activos, resumenQuery.data?.metricas.usuarios_registrados, resumenQuery.data?.metricas.actividades, resumenQuery.data?.metricas.clubes_activos]);
 
   const maxSemana = useMemo(() => {
     const d = resumenQuery.data;
@@ -99,10 +103,10 @@ export function PanelAdministracion() {
         {metricas.map((metrica) => {
           const Icon = metrica.icon;
           return (
-            <article key={metrica.label} className="admin-metric-card">
+            <Link key={metrica.label} to={metrica.to} className="admin-metric-card transition hover:-translate-y-0.5 hover:border-violet-300">
               <span className={`admin-metric-card__icon admin-tone--${metrica.tone}`}><Icon size={22} /></span>
               <div><span>{metrica.label}</span><strong>{metrica.value.toLocaleString("es-EC")}</strong><small>{metrica.detail}</small></div>
-            </article>
+            </Link>
           );
         })}
       </section>

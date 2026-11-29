@@ -5,6 +5,7 @@ import { BarChart3, BookOpenCheck, CalendarDays, Download, Flame, Loader2, PieCh
 import type { ReportesAdmin } from "@/features/admin/admin.api";
 
 import { obtenerReportesAdmin } from "@/features/admin/admin.api";
+import { AdminSelect } from "@/features/admin/componentes/admin-select";
 
 export const Route = createFileRoute("/admin/reportes")({
   component: AdminReportesPage,
@@ -173,16 +174,19 @@ function AdminReportesPage() {
           <p>Consulta métricas de contenido, revisión y actividad del equipo.</p>
         </div>
         <div className="admin-dashboard__intro-actions flex items-center gap-3">
-          <select
-            value={periodo}
-            onChange={(event) => setPeriodo(event.target.value)}
-            className="admin-secondary-button cursor-pointer px-4 text-xs font-bold min-w-[155px]"
-            aria-label="Periodo de tiempo"
-          >
-            {periodos.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}</option>
-            ))}
-          </select>
+          <div className="min-w-[175px]">
+            <AdminSelect
+              variant="filter"
+              ariaLabel="Periodo de tiempo"
+              leadingIcon={<CalendarDays size={15} />}
+              value={periodo}
+              onChange={setPeriodo}
+              options={periodos.map((item) => ({
+                value: item.id,
+                label: item.label,
+              }))}
+            />
+          </div>
           <button
             type="button"
             className="admin-primary-button cursor-pointer whitespace-nowrap"

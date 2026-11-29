@@ -1,8 +1,12 @@
-import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
   Clock3,
   Eye,
   Loader2,
@@ -14,59 +18,50 @@ import {
 import { toast } from "sonner";
 
 import {
-  obtenerResumenAdminDetallado,
+  formatearDetalleValidacionPublicacion,
+  obtenerAjustesAdmin,
   obtenerEstudioTemaAdmin,
   obtenerRevisionAdmin,
   obtenerRevisionesAdmin,
   resolverRevisionAdmin,
-  type ResumenAdminDetallado,
-  type EstudioTemaAdmin,
   type RevisionAdmin,
-  type DetalleRevisionAdmin,
 } from "@/features/admin/admin.api";
+import { resolverDestinoErrorTema } from "@/features/admin/componentes/temas";
 
 export const Route = createFileRoute("/admin/revision")({ component: AdminRevisionPage });
 
-function AdminRevisionPage() {
+export function AdminRevisionPage() {
   const queryClient = useQueryClient();
-  const [revisionSeleccionadaId, setRevisionSeleccionadaId] = useState<string | null>(null);
+  const [revisionAbiertaId, setRevisionAbiertaId] = useState<string | null>(null);
   const [notesPorRevision, setNotesPorRevision] = useState<Record<string, string>>({});
 
   const cola = useQuery({
     queryKey: ["admin", "revisiones"],
     queryFn: () => obtenerRevisionesAdmin({ estado: "enviado", limit: 50, offset: 0 }),
   });
+  const ajustesQuery = useQuery({
+    queryKey: ["admin", "ajustes"],
+    queryFn: obtenerAjustesAdmin,
+    staleTime: 60_000,
+  });
 
   const revisiones = cola.data?.revisiones ?? [];
-
-  const revisionSeleccionada = useMemo(() => {
-    if (!revisiones.length) return null;
-    return revisiones.find((revision) => revision.id === revisionSeleccionadaId) ?? revisiones[0] ?? null;
-  }, [revisiones, revisionSeleccionadaId]);
-
-  const detalleQuery = useQuery({
-    queryKey: ["admin", "revision", "detalle", revisionSeleccionada?.id ?? ""],
-    queryFn: async () => {
-      if (!revisionSeleccionada?.id) return null;
-      return obtenerRevisionAdmin(revisionSeleccionada.id);
-    },
-    enabled: Boolean(revisionSeleccionada?.id),
-  });
-
-  const estudioQuery = useQuery({
-    queryKey: ["admin", "revision", "estudio", revisionSeleccionada?.tema_id ?? ""],
-    queryFn: async () => {
-      if (!revisionSeleccionada?.tema_id) return null;
-      return obtenerEstudioTemaAdmin(revisionSeleccionada.tema_id);
-    },
-    enabled: Boolean(revisionSeleccionada?.tema_id),
-  });
+  const exigirNotasCambios = ajustesQuery.data?.notas_obligatorias_cambios ?? true;
+  const exigirNotasRechazo = ajustesQuery.data?.notas_obligatorias_rechazo ?? true;
 
   const mutation = useMutation({
-    mutationFn: ({ id, estado, notas }: { id: string; estado: "aprobado" | "cambios_solicitados" | "rechazado"; notas?: string }) =>
-      resolverRevisionAdmin(id, { estado, notas }),
-    onSuccess: async () => {
+    mutationFn: ({
+      id,
+      estado,
+      notas,
+    }: {
+      id: string;
+      estado: "aprobado" | "cambios_solicitados" | "rechazado";
+      notas?: string;
+    }) => resolverRevisionAdmin(id, { estado, notas }),
+    onSuccess: async (_res, variables) => {
       await queryClient.invalidateQueries({ queryKey: ["admin"] });
+      setRevisionAbiertaId((prev) => (prev === variables.id ? null : prev));
       toast.success("Revisión actualizada");
     },
     onError: (error) => {
@@ -82,7 +77,9 @@ function AdminRevisionPage() {
         <div>
           <span className="admin-eyebrow">Control editorial</span>
           <h2>Revisión de contenido</h2>
-          <p>Aprueba, solicita cambios o rechaza temas completos antes de publicarlos.</p>
+          <p>
+            Revisa cada tema como estudiante o abre sus detalles de revisión para aprobarlo, solicitar cambios o rechazarlo.
+          </p>
         </div>
         <button type="button" className="admin-secondary-button" onClick={() => cola.refetch()}>
           <RefreshCw size={17} /> Actualizar
@@ -108,152 +105,321 @@ function AdminRevisionPage() {
           <p>No hay temas pendientes de revisión.</p>
         </div>
       ) : (
-        <div className="admin-theme-studio__grid">
-          <section className="admin-studio-card">
-            <h3>Cola editorial</h3>
-            <p>Selecciona una revisión para revisar su detalle, notas y accesos directos.</p>
+        <section className="admin-studio-card" aria-label="Cola editorial de revisión">
+          <h3>Cola editorial ({revisiones.length})</h3>
+          <p>
+            Debajo de cada tema puedes abrir directamente la vista del estudiante o desplegar los detalles de revisión para tomar una decisión.
+          </p>
 
-            <div className="admin-review-list mt-4">
-              {revisiones.map((revision) => (
-                <button
+          <div className="mt-4 flex flex-col gap-3.5">
+            {revisiones.map((revision) => {
+              const abierta = revisionAbiertaId === revision.id;
+              const valorNotas = notesPorRevision[revision.id] ?? "";
+
+              return (
+                <RevisionQueueCard
                   key={revision.id}
-                  type="button"
-                  onClick={() => setRevisionSeleccionadaId(revision.id)}
-                  className={`admin-review-item text-left ${revisionSeleccionada?.id === revision.id ? "bg-violet-50" : ""}`}
-                >
-                  <span><Clock3 size={17} /></span>
-                  <div>
-                    <strong>{revision.titulo ?? "Tema sin título"}</strong>
-                    <small>{revision.senda ?? "Sin senda"} · {revision.enviado_por ?? "Anónimo"}</small>
-                  </div>
-                  <time>{new Date(revision.creado_en).toLocaleString("es-EC")}</time>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="admin-studio-card">
-            {revisionSeleccionada ? (
-              <RevisionDetalle
-                revision={revisionSeleccionada}
-                detalle={detalleQuery.data ?? null}
-                estudio={estudioQuery.data ?? null}
-                notas={notesPorRevision[revisionSeleccionada.id] ?? revisionSeleccionada.notas_envio ?? ""}
-                onNotasChange={(value) =>
-                  setNotesPorRevision((actuales) => ({ ...actuales, [revisionSeleccionada.id]: value }))
-                }
-                onAction={(estado) =>
-                  mutation.mutate({ id: revisionSeleccionada.id, estado, notas: notesPorRevision[revisionSeleccionada.id] })
-                }
-                pending={mutation.isPending}
-              />
-            ) : (
-              <div className="admin-library-empty">
-                <CheckCircle2 className="mx-auto text-slate-300" />
-                <h3>Sin selección</h3>
-                <p>Selecciona un elemento de la cola para revisar su detalle.</p>
-              </div>
-            )}
-          </section>
-        </div>
+                  revision={revision}
+                  abierta={abierta}
+                  notas={valorNotas}
+                  pending={mutation.isPending && mutation.variables?.id === revision.id}
+                  onToggleDetalles={() =>
+                    setRevisionAbiertaId((prev) =>
+                      prev === revision.id ? null : revision.id,
+                    )
+                  }
+                  onNotasChange={(value) =>
+                    setNotesPorRevision((actuales) => ({
+                      ...actuales,
+                      [revision.id]: value,
+                    }))
+                  }
+                  onAction={(estado) => {
+                    const notasLimpias = valorNotas.trim();
+                    if (estado === "cambios_solicitados" && exigirNotasCambios && notasLimpias.length < 3) {
+                      toast.error("Escribe las observaciones en «Notas de revisión» antes de solicitar cambios.");
+                      return;
+                    }
+                    if (estado === "rechazado" && exigirNotasRechazo && notasLimpias.length < 3) {
+                      toast.error("Indica el motivo en «Notas de revisión» antes de rechazar el tema.");
+                      return;
+                    }
+                    mutation.mutate({
+                      id: revision.id,
+                      estado,
+                      notas: notasLimpias || undefined,
+                    });
+                  }}
+                />
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );
 }
 
-function RevisionDetalle({
+function RevisionQueueCard({
   revision,
-  detalle,
-  estudio,
+  abierta,
   notas,
+  pending,
+  onToggleDetalles,
   onNotasChange,
   onAction,
-  pending,
 }: {
   revision: RevisionAdmin;
-  detalle: DetalleRevisionAdmin | null;
-  estudio: EstudioTemaAdmin | null;
+  abierta: boolean;
   notas: string;
+  pending: boolean;
+  onToggleDetalles: () => void;
   onNotasChange: (value: string) => void;
   onAction: (estado: "aprobado" | "cambios_solicitados" | "rechazado") => void;
-  pending: boolean;
 }) {
-  const resumen = detalle?.resumen_contenido;
-  return (
-    <div className="space-y-4">
-      <header>
-        <span className="admin-eyebrow">Detalle de revisión</span>
-        <h3 className="mt-2 text-2xl font-black text-slate-900">{revision.titulo ?? "Tema sin título"}</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
-          {revision.senda ?? "Sin senda"} · enviado por {revision.enviado_por ?? "Anónimo"}
-        </p>
-      </header>
+  const navigate = useNavigate();
 
-      <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-        <p className="text-sm leading-6 text-slate-700">
-          {revision.notas_envio || "El autor no agregó notas."}
-        </p>
+  const detalleQuery = useQuery({
+    queryKey: ["admin", "revision", "detalle", revision.id],
+    queryFn: () => obtenerRevisionAdmin(revision.id),
+    enabled: abierta,
+  });
+
+  const estudioQuery = useQuery({
+    queryKey: ["admin", "revision", "estudio", revision.tema_id],
+    queryFn: () => obtenerEstudioTemaAdmin(revision.tema_id),
+    enabled: abierta && Boolean(revision.tema_id),
+  });
+
+  const estudio = estudioQuery.data ?? null;
+  const resumen = detalleQuery.data?.resumen_contenido;
+  const criteriosIncompletos = (estudio?.completitud?.criterios ?? []).filter(
+    (c) => !c.completo,
+  );
+
+  return (
+    <article
+      className={`rounded-2xl border p-4 transition ${
+        abierta
+          ? "border-violet-300 bg-violet-50/35 shadow-sm dark:border-violet-500/45 dark:bg-violet-950/20"
+          : "border-slate-200 bg-white dark:border-slate-700/90 dark:bg-slate-900/75"
+      }`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
+            <Clock3 size={18} />
+          </span>
+          <div className="min-w-0">
+            <h4 className="truncate text-base font-black text-slate-900 dark:text-slate-100">
+              {revision.titulo ?? "Tema sin título"}
+            </h4>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {revision.senda ?? "Sin senda"} · enviado por{" "}
+              <strong className="font-bold text-slate-700 dark:text-slate-200">
+                {revision.enviado_por ?? "Administrador"}
+              </strong>
+            </p>
+          </div>
+        </div>
+
+        <time className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          {new Date(revision.creado_en).toLocaleString("es-EC")}
+        </time>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* Acciones directas debajo del tema */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-700/80">
         <Link
           to="/admin/temas/$themeId/preview"
           params={{ themeId: revision.tema_id }}
-          className="admin-secondary-button"
+          className="admin-secondary-button !min-h-[2.35rem] !px-3.5 !py-1.5 text-xs font-extrabold"
         >
-          <Eye size={16} /> Vista del estudiante
+          <Eye size={15} /> Visualizar estudiante
         </Link>
+
+        <button
+          type="button"
+          aria-expanded={abierta}
+          onClick={onToggleDetalles}
+          className={
+            abierta
+              ? "admin-primary-button !min-h-[2.35rem] !px-3.5 !py-1.5 text-xs"
+              : "admin-secondary-button !min-h-[2.35rem] !px-3.5 !py-1.5 text-xs font-extrabold !border-violet-300 !text-violet-700 dark:!border-violet-500/50 dark:!text-violet-200"
+          }
+        >
+          <ClipboardList size={15} />
+          <span>{abierta ? "Ocultar detalles de revisión" : "Detalles de revisión"}</span>
+          {abierta ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
+
         <Link
           to="/admin/temas/$themeId/detalle"
           params={{ themeId: revision.tema_id }}
-          className="admin-secondary-button"
+          className="admin-secondary-button !min-h-[2.35rem] !px-3.5 !py-1.5 text-xs"
         >
-          <ShieldCheck size={16} /> Abrir estudio
+          <ShieldCheck size={15} /> Abrir estudio
         </Link>
       </div>
 
-      {estudio ? (
-        <div className="rounded-3xl border border-slate-200 p-4">
-          <h4 className="text-sm font-black text-slate-900">Resumen editorial</h4>
-          <p className="mt-2 text-sm text-slate-600">
-            {estudio.completitud?.porcentaje ?? 100}% completo · {estudio.completitud?.estadisticas?.grupos_edad ?? 3} franjas · {estudio.completitud?.estadisticas?.actividades ?? 6} actividades
-          </p>
+      {abierta ? (
+        <div className="mt-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-700 dark:bg-slate-800/60">
+              <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Nota del autor al enviar
+              </span>
+              <p className="mt-1 text-xs leading-5 text-slate-700 dark:text-slate-200">
+                {revision.notas_envio || "El autor no agregó notas al enviar este tema."}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-700 dark:bg-slate-800/60">
+              <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Resumen editorial
+              </span>
+              {estudioQuery.isLoading || detalleQuery.isLoading ? (
+                <p className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 size={14} className="animate-spin" /> Consultando resumen…
+                </p>
+              ) : estudio ? (
+                <p className="mt-1 text-xs font-bold leading-5 text-slate-800 dark:text-slate-100">
+                  {estudio.completitud?.porcentaje ?? 100}% completo ·{" "}
+                  {estudio.completitud?.estadisticas?.grupos_edad ??
+                    estudio.completitud?.franjas_detalle?.length ??
+                    1}{" "}
+                  {(estudio.completitud?.estadisticas?.grupos_edad ?? 1) === 1
+                    ? "franja"
+                    : "franjas"}{" "}
+                  · {estudio.completitud?.estadisticas?.contenidos_creados ?? 0}/
+                  {estudio.completitud?.estadisticas?.contenidos_esperados ?? 6} momentos ·{" "}
+                  {estudio.completitud?.estadisticas?.actividades ?? 0}{" "}
+                  {(estudio.completitud?.estadisticas?.actividades ?? 0) === 1
+                    ? "actividad"
+                    : "actividades"}
+                </p>
+              ) : resumen ? (
+                <p className="mt-1 text-xs font-bold leading-5 text-slate-800 dark:text-slate-100">
+                  {resumen.pasos} pasos · {resumen.actividades} actividades · {resumen.grupos_edad} franjas
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-slate-500">Resumen listo para evaluación.</p>
+              )}
+            </div>
+          </div>
+
+          {criteriosIncompletos.length > 0 ? (
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50/85 p-3.5 text-xs dark:border-emerald-500/45 dark:bg-emerald-950/35">
+              <strong className="flex items-center gap-1.5 font-extrabold text-emerald-900 dark:text-emerald-100">
+                <AlertCircle size={15} className="text-emerald-600 dark:text-emerald-300" />
+                Observaciones detectadas (haz clic para ir a la sección pendiente):
+              </strong>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {criteriosIncompletos.map((crit) => {
+                  const det =
+                    crit.codigo === "publicacion"
+                      ? formatearDetalleValidacionPublicacion(crit.detalle)
+                      : crit.detalle;
+                  const destino = resolverDestinoErrorTema({
+                    criterioCodigo: crit.codigo,
+                    detalle: det,
+                    franjas: estudio?.completitud?.franjas_detalle,
+                  });
+                  return (
+                    <button
+                      key={crit.codigo}
+                      type="button"
+                      onClick={() => {
+                        if (destino.paso === 1) {
+                          navigate({
+                            to: "/admin/temas/$themeId/edit",
+                            params: { themeId: revision.tema_id },
+                            search: { tab: "general", campo: destino.campo },
+                          });
+                        } else if (destino.paso === 2) {
+                          navigate({
+                            to: "/admin/temas/$themeId/edit",
+                            params: { themeId: revision.tema_id },
+                            search: { tab: "portada" },
+                          });
+                        } else if (destino.paso === 3) {
+                          navigate({
+                            to: "/admin/temas/$themeId/crecer",
+                            params: { themeId: revision.tema_id },
+                            search: {
+                              grupoEdadId: destino.grupoEdadId,
+                              paso: destino.pasoCodigo,
+                            },
+                          });
+                        } else {
+                          navigate({
+                            to: "/admin/temas/$themeId/activities",
+                            params: { themeId: revision.tema_id },
+                            search: {
+                              form: destino.form,
+                              actividadId: destino.actividadId,
+                              grupoEdadId: destino.grupoEdadId,
+                            },
+                          });
+                        }
+                      }}
+                      className="admin-completeness-item admin-completeness-item--attention"
+                    >
+                      <span>
+                        <strong>{crit.etiqueta}</strong>
+                        {det ? ` · ${det}` : ""}
+                      </span>
+                      <span className="font-extrabold underline">
+                        {destino.etiquetaAccion} →
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          <label className="block">
+            <span className="text-xs font-black uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">
+              Notas de revisión
+            </span>
+            <textarea
+              value={notas}
+              onChange={(event) => onNotasChange(event.target.value)}
+              rows={3}
+              className="mt-2 w-full rounded-2xl border border-slate-200 bg-white p-3.5 text-sm text-slate-800 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              placeholder="Explica los cambios solicitados o la razón de la decisión..."
+            />
+          </label>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onAction("aprobado")}
+              className="inline-flex min-h-[2.6rem] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <CheckCircle2 size={15} /> Aprobar tema
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onAction("cambios_solicitados")}
+              className="inline-flex min-h-[2.6rem] items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-amber-600 disabled:opacity-50"
+            >
+              <MessageSquareWarning size={15} /> Solicitar cambios
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onAction("rechazado")}
+              className="inline-flex min-h-[2.6rem] items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-50"
+            >
+              <XCircle size={15} /> Rechazar
+            </button>
+          </div>
         </div>
       ) : null}
-
-      {resumen ? (
-        <div className="rounded-3xl border border-slate-200 p-4">
-          <h4 className="text-sm font-black text-slate-900">Contenido</h4>
-          <p className="mt-2 text-sm text-slate-600">
-            {resumen.pasos} pasos · {resumen.actividades} actividades · {resumen.grupos_edad} franjas
-          </p>
-        </div>
-      ) : null}
-
-      <label className="block">
-        <span className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">
-          Notas de revisión
-        </span>
-        <textarea
-          value={notas}
-          onChange={(event) => onNotasChange(event.target.value)}
-          rows={5}
-          className="mt-2 w-full rounded-2xl border border-slate-200 bg-white p-4 text-sm outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
-          placeholder="Explica los cambios solicitados o la razón de la decisión..."
-        />
-      </label>
-
-      <div className="grid gap-2 sm:grid-cols-3">
-        <button type="button" disabled={pending} className="admin-primary-button bg-emerald-600" onClick={() => onAction("aprobado")}>
-          <CheckCircle2 size={15} /> Aprobar
-        </button>
-        <button type="button" disabled={pending} className="admin-primary-button bg-amber-500" onClick={() => onAction("cambios_solicitados")}>
-          <MessageSquareWarning size={15} /> Cambios
-        </button>
-        <button type="button" disabled={pending} className="admin-primary-button bg-red-600" onClick={() => onAction("rechazado")}>
-          <XCircle size={15} /> Rechazar
-        </button>
-      </div>
-    </div>
+    </article>
   );
 }

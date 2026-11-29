@@ -1,7 +1,6 @@
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../db/database.types";
-import { schema, type DbClient } from "../../db/client";
+import type { DbClient } from "../../db/client";
 import { BadRequestError, NotFoundError } from "../../shared/errors/http-error";
 import type {
   BulkUserActionInput,
@@ -15,21 +14,36 @@ type AdminUsersDb = {
   drizzle?: DbClient;
 };
 
+type EstadoUsoUsuario = "activo" | "inactivo" | "pendiente" | "bloqueado";
+
 type ListUsersParams = {
   q?: string;
   rol?: string;
-  estado?: "activo" | "pendiente" | "bloqueado";
+  estado?: EstadoUsoUsuario;
   grupoEdadId?: string;
   clubId?: string;
+  actorId?: string;
   limit: number;
   offset: number;
 };
 
-function intersectarIds(base: string[] | null, nuevos: string[]) {
-  if (base === null) return [...new Set(nuevos)];
-  const permitidos = new Set(nuevos);
-  return base.filter((id) => permitidos.has(id));
-}
+const VENTANA_USO_ACTIVO_MS = 30 * 24 * 60 * 60 * 1000;
+
+type UsuarioFila = Database["public"]["Tables"]["usuario_app"]["Row"];
+type PerfilFila = Database["public"]["Tables"]["perfil"]["Row"];
+type GrupoEdadFila = Database["public"]["Tables"]["grupo_edad"]["Row"];
+
+type AuthLoginCache = {
+  expiraEn: number;
+  porIdExterno: Map<string, string>;
+  porCorreo: Map<string, string>;
+};
+
+let cacheAuthLogins: AuthLoginCache = {
+  expiraEn: 0,
+  porIdExterno: new Map(),
+  porCorreo: new Map()
+};
 
 function tokenHex(bytes: Uint8Array) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -41,22 +55,100 @@ async function hashSha256(valor: string) {
   return tokenHex(new Uint8Array(hash));
 }
 
-function estadoUsuario(usuario: {
-  activo: boolean;
-  proveedor: string;
-  ultimoLoginEn: Date | null;
-}) {
-  if (!usuario.activo) return "bloqueado" as const;
-  if (usuario.proveedor === "correo" && !usuario.ultimoLoginEn) return "pendiente" as const;
-  return "activo" as const;
+function elegirFechaMasReciente(fechas: Array<string | null | undefined>): string | null {
+  let mejorIso: string | null = null;
+  let mejorMs = -Infinity;
+  for (const candidata of fechas) {
+    if (!candidata) continue;
+    const ms = Date.parse(candidata);
+    if (!Number.isNaN(ms) && ms > mejorMs) {
+      mejorMs = ms;
+      mejorIso = new Date(ms).toISOString();
+    }
+  }
+  return mejorIso;
 }
 
-export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
-  function requerirDrizzle() {
-    if (!drizzle) {
-      throw new Error("Cliente Drizzle no disponible: configura HYPERDRIVE o SUPABASE_DATABASE_URL");
+function esCuentaRegistrada(usuario: Pick<UsuarioFila, "rol" | "correo">) {
+  return usuario.rol !== "invitado" || Boolean(usuario.correo);
+}
+
+function resolverEstadoYAccesoUsuario(
+  usuario: UsuarioFila,
+  authLogins: AuthLoginCache,
+  ultimoEventoIso?: string | null,
+  actorId?: string
+): { estado: EstadoUsoUsuario; ultimoLoginEn: string | null } {
+  const loginAuth =
+    (usuario.id_externo ? authLogins.porIdExterno.get(usuario.id_externo) : null) ??
+    (usuario.correo ? authLogins.porCorreo.get(usuario.correo.toLowerCase()) : null) ??
+    null;
+
+  const sesionActualIso = actorId && usuario.id === actorId ? new Date().toISOString() : null;
+
+  const ultimoLoginEn = elegirFechaMasReciente([
+    usuario.ultimo_login_en,
+    loginAuth,
+    ultimoEventoIso,
+    sesionActualIso
+  ]);
+
+  if (!usuario.activo) {
+    return { estado: "bloqueado", ultimoLoginEn };
+  }
+  if (usuario.proveedor === "correo" && !ultimoLoginEn) {
+    return { estado: "pendiente", ultimoLoginEn: null };
+  }
+  if (!ultimoLoginEn) {
+    return { estado: "inactivo", ultimoLoginEn: null };
+  }
+
+  const antiguedadMs = Date.now() - Date.parse(ultimoLoginEn);
+  if (!Number.isNaN(antiguedadMs) && antiguedadMs <= VENTANA_USO_ACTIVO_MS) {
+    return { estado: "activo", ultimoLoginEn };
+  }
+
+  return { estado: "inactivo", ultimoLoginEn };
+}
+
+function normalizarAvatarPerfil(perfil: PerfilFila | null) {
+  if (!perfil) return { avatarUrl: null as string | null, claveAvatar: null as string | null };
+  const rawUrl = perfil.url_avatar?.trim() || null;
+  const rawClave = perfil.clave_avatar?.trim() || null;
+  const esClaveNumerica = rawUrl && /^([1-9]|10)$/.test(rawUrl);
+  return {
+    avatarUrl: esClaveNumerica ? null : rawUrl,
+    claveAvatar: rawClave ?? (esClaveNumerica ? rawUrl : null)
+  };
+}
+
+export function crearAdminUsersRepository({ supabase }: AdminUsersDb) {
+  async function obtenerAuthLogins(): Promise<AuthLoginCache> {
+    const ahora = Date.now();
+    if (cacheAuthLogins.expiraEn > ahora && cacheAuthLogins.porIdExterno.size > 0) {
+      return cacheAuthLogins;
     }
-    return drizzle;
+    try {
+      const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      if (!error && Array.isArray(data?.users)) {
+        const porIdExterno = new Map<string, string>();
+        const porCorreo = new Map<string, string>();
+        for (const u of data.users) {
+          if (u.last_sign_in_at) {
+            porIdExterno.set(u.id, u.last_sign_in_at);
+            if (u.email) porCorreo.set(u.email.toLowerCase(), u.last_sign_in_at);
+          }
+        }
+        cacheAuthLogins = {
+          expiraEn: ahora + 20_000,
+          porIdExterno,
+          porCorreo
+        };
+      }
+    } catch {
+      // En entornos de prueba sin endpoint auth.admin disponible continuar con datos de tabla
+    }
+    return cacheAuthLogins;
   }
 
   async function registrarAuditoria(input: {
@@ -78,151 +170,172 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
   }
 
   async function cargarCatalogos() {
-    const cliente = requerirDrizzle();
-    const [gruposEdad, clubes, tutores] = await Promise.all([
-      cliente.select({
-        id: schema.grupoEdad.id,
-        codigo: schema.grupoEdad.codigo,
-        nombre: schema.grupoEdad.nombre,
-        edadMinima: schema.grupoEdad.edadMinima,
-        edadMaxima: schema.grupoEdad.edadMaxima
-      }).from(schema.grupoEdad).orderBy(schema.grupoEdad.orden),
-      cliente.select({
-        id: schema.club.id,
-        nombre: schema.club.nombre,
-        activo: schema.club.activo
-      }).from(schema.club).where(eq(schema.club.activo, true)).orderBy(schema.club.nombre),
-      cliente.select({
-        id: schema.usuarioApp.id,
-        nombreVisible: schema.usuarioApp.nombreVisible,
-        correo: schema.usuarioApp.correo
-      }).from(schema.usuarioApp)
-        .where(and(eq(schema.usuarioApp.rol, "padre"), eq(schema.usuarioApp.activo, true)))
-        .orderBy(schema.usuarioApp.nombreVisible)
+    const [{ data: gruposEdad }, { data: clubes }, { data: tutores }] = await Promise.all([
+      supabase
+        .from("grupo_edad")
+        .select("id, codigo, nombre, edad_minima, edad_maxima")
+        .order("orden", { ascending: true }),
+      supabase
+        .from("club")
+        .select("id, nombre, activo")
+        .eq("activo", true)
+        .order("nombre", { ascending: true }),
+      supabase
+        .from("usuario_app")
+        .select("id, nombre_visible, correo, rol")
+        .in("rol", ["padre", "administrador"])
+        .eq("activo", true)
+        .order("nombre_visible", { ascending: true })
     ]);
 
+    const tutoresOrdenados = [...(tutores ?? [])].sort((a, b) => {
+      if (a.rol === "padre" && b.rol !== "padre") return -1;
+      if (a.rol !== "padre" && b.rol === "padre") return 1;
+      return a.nombre_visible.localeCompare(b.nombre_visible, "es");
+    });
+
     return {
-      grupos_edad: gruposEdad.map((grupo) => ({
+      grupos_edad: (gruposEdad ?? []).map((grupo) => ({
         id: grupo.id,
         codigo: grupo.codigo,
         nombre: grupo.nombre,
-        edad_minima: grupo.edadMinima,
-        edad_maxima: grupo.edadMaxima
+        edad_minima: grupo.edad_minima,
+        edad_maxima: grupo.edad_maxima
       })),
-      clubes,
-      tutores: tutores.map((tutor) => ({
+      clubes: clubes ?? [],
+      tutores: tutoresOrdenados.map((tutor) => ({
         id: tutor.id,
-        nombre_visible: tutor.nombreVisible,
+        nombre_visible: tutor.nombre_visible,
         correo: tutor.correo
       }))
     };
   }
 
   async function enriquecerUsuarios(
-    filas: Array<{
-      usuario: typeof schema.usuarioApp.$inferSelect;
-      perfil: typeof schema.perfil.$inferSelect | null;
-      grupoEdad: typeof schema.grupoEdad.$inferSelect | null;
-    }>
+    usuariosBase: UsuarioFila[],
+    perfilesPorUsuario: Map<string, PerfilFila>,
+    gruposPorId: Map<string, GrupoEdadFila>,
+    authLogins: AuthLoginCache,
+    actorId?: string
   ) {
-    const cliente = requerirDrizzle();
-    const ids = filas.map((fila) => fila.usuario.id);
+    const ids = usuariosBase.map((u) => u.id);
     if (ids.length === 0) return [];
 
-    const [membresias, vinculos, progreso] = await Promise.all([
-      cliente.select({
-        usuarioId: schema.miembroClub.usuarioId,
-        rolMiembro: schema.miembroClub.rolMiembro,
-        unidoEn: schema.miembroClub.unidoEn,
-        clubId: schema.club.id,
-        clubNombre: schema.club.nombre
-      }).from(schema.miembroClub)
-        .innerJoin(schema.club, eq(schema.miembroClub.clubId, schema.club.id))
-        .where(inArray(schema.miembroClub.usuarioId, ids)),
-      cliente.select({
-        menorId: schema.vinculoTutorMenor.menorId,
-        tutorId: schema.vinculoTutorMenor.tutorId,
-        relacion: schema.vinculoTutorMenor.relacion,
-        estado: schema.vinculoTutorMenor.estado
-      }).from(schema.vinculoTutorMenor)
-        .where(or(
-          inArray(schema.vinculoTutorMenor.menorId, ids),
-          inArray(schema.vinculoTutorMenor.tutorId, ids)
-        )),
-      cliente.select({
-        usuarioId: schema.eventoProgreso.usuarioId,
-        xp: sql<number>`coalesce(sum(${schema.eventoProgreso.xpOtorgada}), 0)`,
-        eventos: sql<number>`count(*)`
-      }).from(schema.eventoProgreso)
-        .where(inArray(schema.eventoProgreso.usuarioId, ids))
-        .groupBy(schema.eventoProgreso.usuarioId)
-    ]);
+    const [{ data: membresiasRaw }, { data: vinculosMenor }, { data: vinculosTutor }, { data: eventosRaw }] =
+      await Promise.all([
+        supabase
+          .from("miembro_club")
+          .select("usuario_id, club_id, rol_miembro, unido_en, club:club_id(id, nombre)")
+          .in("usuario_id", ids),
+        supabase
+          .from("vinculo_tutor_menor")
+          .select("menor_id, tutor_id, relacion, estado")
+          .in("menor_id", ids),
+        supabase
+          .from("vinculo_tutor_menor")
+          .select("menor_id, tutor_id, relacion, estado")
+          .in("tutor_id", ids),
+        supabase
+          .from("evento_progreso")
+          .select("usuario_id, xp_otorgada, ocurrido_en_cliente")
+          .in("usuario_id", ids)
+      ]);
 
-    const membresiasPorUsuario = new Map<string, Array<{
-      id: string;
-      nombre: string;
-      rol_miembro: string;
-      unido_en: string;
-    }>>();
-    for (const membresia of membresias) {
-      const lista = membresiasPorUsuario.get(membresia.usuarioId) ?? [];
+    const membresiasPorUsuario = new Map<
+      string,
+      Array<{ id: string; nombre: string; rol_miembro: string; unido_en: string }>
+    >();
+
+    for (const m of membresiasRaw ?? []) {
+      const clubObj = Array.isArray(m.club) ? m.club[0] : m.club;
+      if (!clubObj) continue;
+      const lista = membresiasPorUsuario.get(m.usuario_id) ?? [];
       lista.push({
-        id: membresia.clubId,
-        nombre: membresia.clubNombre,
-        rol_miembro: membresia.rolMiembro,
-        unido_en: membresia.unidoEn.toISOString()
+        id: clubObj.id,
+        nombre: clubObj.nombre,
+        rol_miembro: m.rol_miembro,
+        unido_en: m.unido_en
       });
-      membresiasPorUsuario.set(membresia.usuarioId, lista);
+      membresiasPorUsuario.set(m.usuario_id, lista);
     }
 
-    const vinculosPorUsuario = new Map<string, number>();
-    for (const vinculo of vinculos) {
-      vinculosPorUsuario.set(vinculo.menorId, (vinculosPorUsuario.get(vinculo.menorId) ?? 0) + 1);
-      vinculosPorUsuario.set(vinculo.tutorId, (vinculosPorUsuario.get(vinculo.tutorId) ?? 0) + 1);
+    const vinculosSetPorUsuario = new Map<string, Set<string>>();
+    for (const v of [...(vinculosMenor ?? []), ...(vinculosTutor ?? [])]) {
+      const clave = `${v.tutor_id}:${v.menor_id}`;
+      const setMenor = vinculosSetPorUsuario.get(v.menor_id) ?? new Set<string>();
+      setMenor.add(clave);
+      vinculosSetPorUsuario.set(v.menor_id, setMenor);
+
+      const setTutor = vinculosSetPorUsuario.get(v.tutor_id) ?? new Set<string>();
+      setTutor.add(clave);
+      vinculosSetPorUsuario.set(v.tutor_id, setTutor);
     }
 
-    const progresoPorUsuario = new Map(
-      progreso.map((item) => [
-        item.usuarioId,
-        { xp: Number(item.xp ?? 0), eventos: Number(item.eventos ?? 0) }
-      ])
-    );
+    const progresoPorUsuario = new Map<
+      string,
+      { xp: number; eventos: number; ultimoEventoEn: string | null }
+    >();
+    for (const ev of eventosRaw ?? []) {
+      const actual = progresoPorUsuario.get(ev.usuario_id) ?? {
+        xp: 0,
+        eventos: 0,
+        ultimoEventoEn: null
+      };
+      actual.xp += Number(ev.xp_otorgada ?? 0);
+      actual.eventos += 1;
+      actual.ultimoEventoEn = elegirFechaMasReciente([actual.ultimoEventoEn, ev.ocurrido_en_cliente]);
+      progresoPorUsuario.set(ev.usuario_id, actual);
+    }
 
-    return filas.map((fila) => {
-      const resumenProgreso = progresoPorUsuario.get(fila.usuario.id) ?? { xp: 0, eventos: 0 };
+    return usuariosBase.map((usuario) => {
+      const perfil = perfilesPorUsuario.get(usuario.id) ?? null;
+      const grupoEdad = perfil?.grupo_edad_id ? gruposPorId.get(perfil.grupo_edad_id) ?? null : null;
+      const resumenProgreso = progresoPorUsuario.get(usuario.id) ?? {
+        xp: 0,
+        eventos: 0,
+        ultimoEventoEn: null
+      };
+      const { estado, ultimoLoginEn } = resolverEstadoYAccesoUsuario(
+        usuario,
+        authLogins,
+        resumenProgreso.ultimoEventoEn,
+        actorId
+      );
+      const avatarNorm = normalizarAvatarPerfil(perfil);
+
       return {
-        id: fila.usuario.id,
-        rol: fila.usuario.rol,
-        proveedor: fila.usuario.proveedor,
-        nombre_visible: fila.usuario.nombreVisible,
-        correo: fila.usuario.correo,
-        activo: fila.usuario.activo,
-        estado: estadoUsuario(fila.usuario),
-        creado_en: fila.usuario.creadoEn.toISOString(),
-        actualizado_en: fila.usuario.actualizadoEn.toISOString(),
-        ultimo_login_en: fila.usuario.ultimoLoginEn?.toISOString() ?? null,
-        perfil: fila.perfil
+        id: usuario.id,
+        rol: usuario.rol,
+        proveedor: usuario.proveedor,
+        nombre_visible: usuario.nombre_visible,
+        correo: usuario.correo,
+        activo: usuario.activo,
+        estado,
+        creado_en: usuario.creado_en,
+        actualizado_en: usuario.actualizado_en,
+        ultimo_login_en: ultimoLoginEn,
+        perfil: perfil
           ? {
-              id: fila.perfil.id,
-              apodo: fila.perfil.apodo,
-              avatar_url: fila.perfil.urlAvatar,
-              clave_avatar: fila.perfil.claveAvatar,
-              grupo_edad_id: fila.perfil.grupoEdadId,
-              prefiere_audio: fila.perfil.prefiereAudio,
-              tamano_texto_preferido: fila.perfil.tamanoTextoPreferido
+              id: perfil.id,
+              apodo: perfil.apodo,
+              avatar_url: avatarNorm.avatarUrl,
+              clave_avatar: avatarNorm.claveAvatar,
+              grupo_edad_id: perfil.grupo_edad_id,
+              prefiere_audio: perfil.prefiere_audio,
+              tamano_texto_preferido: perfil.tamano_texto_preferido
             }
           : null,
-        grupo_edad: fila.grupoEdad
+        grupo_edad: grupoEdad
           ? {
-              id: fila.grupoEdad.id,
-              codigo: fila.grupoEdad.codigo,
-              nombre: fila.grupoEdad.nombre,
-              edad_minima: fila.grupoEdad.edadMinima,
-              edad_maxima: fila.grupoEdad.edadMaxima
+              id: grupoEdad.id,
+              codigo: grupoEdad.codigo,
+              nombre: grupoEdad.nombre,
+              edad_minima: grupoEdad.edad_minima,
+              edad_maxima: grupoEdad.edad_maxima
             }
           : null,
-        clubes: membresiasPorUsuario.get(fila.usuario.id) ?? [],
-        vinculos_familiares: vinculosPorUsuario.get(fila.usuario.id) ?? 0,
+        clubes: membresiasPorUsuario.get(usuario.id) ?? [],
+        vinculos_familiares: vinculosSetPorUsuario.get(usuario.id)?.size ?? 0,
         progreso: {
           xp_total: resumenProgreso.xp,
           eventos: resumenProgreso.eventos
@@ -231,298 +344,415 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
     });
   }
 
-  async function obtenerBase(usuarioId: string) {
-    const cliente = requerirDrizzle();
-    const [fila] = await cliente.select({
-      usuario: schema.usuarioApp,
-      perfil: schema.perfil,
-      grupoEdad: schema.grupoEdad
-    }).from(schema.usuarioApp)
-      .leftJoin(schema.perfil, eq(schema.usuarioApp.id, schema.perfil.usuarioId))
-      .leftJoin(schema.grupoEdad, eq(schema.perfil.grupoEdadId, schema.grupoEdad.id))
-      .where(eq(schema.usuarioApp.id, usuarioId))
-      .limit(1);
-
-    if (!fila) throw new NotFoundError("Usuario no encontrado");
-    return fila;
-  }
-
   return {
     async listarUsuarios(params: ListUsersParams) {
-      const cliente = requerirDrizzle();
-      let idsPermitidos: string[] | null = null;
+      const [
+        { data: todosUsuarios, error: errUsuarios },
+        { data: todosPerfiles },
+        { data: gruposEdadRows },
+        { data: membresiasClubFiltro },
+        { data: ultimosEventosRows },
+        authLogins,
+        catalogos
+      ] = await Promise.all([
+        supabase.from("usuario_app").select("*").order("creado_en", { ascending: false }),
+        supabase.from("perfil").select("*"),
+        supabase.from("grupo_edad").select("*"),
+        params.clubId
+          ? supabase.from("miembro_club").select("usuario_id").eq("club_id", params.clubId)
+          : Promise.resolve({ data: null }),
+        supabase.from("evento_progreso").select("usuario_id, ocurrido_en_cliente"),
+        obtenerAuthLogins(),
+        cargarCatalogos()
+      ]);
 
-      if (params.grupoEdadId) {
-        const perfiles = await cliente.select({ usuarioId: schema.perfil.usuarioId })
-          .from(schema.perfil)
-          .where(eq(schema.perfil.grupoEdadId, params.grupoEdadId));
-        idsPermitidos = intersectarIds(idsPermitidos, perfiles.map((perfil) => perfil.usuarioId));
+      if (errUsuarios) throw errUsuarios;
+
+      const listaCompleta = todosUsuarios ?? [];
+      const perfilesPorUsuario = new Map<string, PerfilFila>();
+      for (const p of todosPerfiles ?? []) {
+        perfilesPorUsuario.set(p.usuario_id, p);
       }
 
-      if (params.clubId) {
-        const membresias = await cliente.select({ usuarioId: schema.miembroClub.usuarioId })
-          .from(schema.miembroClub)
-          .where(eq(schema.miembroClub.clubId, params.clubId));
-        idsPermitidos = intersectarIds(idsPermitidos, membresias.map((membresia) => membresia.usuarioId));
+      const gruposPorId = new Map<string, GrupoEdadFila>();
+      for (const g of gruposEdadRows ?? []) {
+        gruposPorId.set(g.id, g);
       }
 
-      const condiciones = [];
-      if (params.q) {
-        condiciones.push(or(
-          ilike(schema.usuarioApp.nombreVisible, `%${params.q}%`),
-          ilike(schema.usuarioApp.correo, `%${params.q}%`)
-        )!);
+      const ultimoEventoGlobal = new Map<string, string>();
+      for (const ev of ultimosEventosRows ?? []) {
+        const previo = ultimoEventoGlobal.get(ev.usuario_id);
+        const masReciente = elegirFechaMasReciente([previo, ev.ocurrido_en_cliente]);
+        if (masReciente) ultimoEventoGlobal.set(ev.usuario_id, masReciente);
       }
-      if (params.rol) {
-        condiciones.push(eq(
-          schema.usuarioApp.rol,
-          params.rol as Database["public"]["Enums"]["rol_usuario"]
-        ));
-      }
-      if (params.estado === "activo") {
-        condiciones.push(and(
-          eq(schema.usuarioApp.activo, true),
-          sql`not (${schema.usuarioApp.proveedor} = 'correo' and ${schema.usuarioApp.ultimoLoginEn} is null)`
-        )!);
-      } else if (params.estado === "bloqueado") {
-        condiciones.push(eq(schema.usuarioApp.activo, false));
-      } else if (params.estado === "pendiente") {
-        condiciones.push(and(
-          eq(schema.usuarioApp.activo, true),
-          eq(schema.usuarioApp.proveedor, "correo"),
-          sql`${schema.usuarioApp.ultimoLoginEn} is null`
-        )!);
-      }
-      if (idsPermitidos) {
-        if (idsPermitidos.length === 0) {
-          return {
-            usuarios: [],
-            total: 0,
-            resumen: { total: 0, activos: 0, pendientes: 0, bloqueados: 0, administradores: 0, padres: 0 },
-            catalogos: await cargarCatalogos()
-          };
+
+      // Calcular métricas globales reales sobre toda la base
+      let totalActivos = 0;
+      let totalInactivos = 0;
+      let totalPendientes = 0;
+      let totalBloqueados = 0;
+      let totalAdministradores = 0;
+      let totalPadres = 0;
+      let totalEstudiantes = 0;
+      let totalRegistrados = 0;
+      let totalInvitados = 0;
+
+      const estadoCalculadoPorId = new Map<string, EstadoUsoUsuario>();
+      const ultimoAccesoCalculadoPorId = new Map<string, number>();
+
+      for (const u of listaCompleta) {
+        const { estado, ultimoLoginEn } = resolverEstadoYAccesoUsuario(
+          u,
+          authLogins,
+          ultimoEventoGlobal.get(u.id) ?? null,
+          params.actorId
+        );
+        estadoCalculadoPorId.set(u.id, estado);
+        if (ultimoLoginEn) {
+          const ts = Date.parse(ultimoLoginEn);
+          if (!Number.isNaN(ts)) ultimoAccesoCalculadoPorId.set(u.id, ts);
         }
-        condiciones.push(inArray(schema.usuarioApp.id, idsPermitidos));
+
+        if (estado === "activo") totalActivos += 1;
+        else if (estado === "inactivo") totalInactivos += 1;
+        else if (estado === "pendiente") totalPendientes += 1;
+        else if (estado === "bloqueado") totalBloqueados += 1;
+
+        if (u.rol === "administrador") totalAdministradores += 1;
+        else if (u.rol === "padre") totalPadres += 1;
+        else if (u.rol === "usuario") totalEstudiantes += 1;
+
+        if (esCuentaRegistrada(u)) totalRegistrados += 1;
+        else totalInvitados += 1;
       }
 
-      const whereClause = condiciones.length ? and(...condiciones) : undefined;
-      const filas = await cliente.select({
-        usuario: schema.usuarioApp,
-        perfil: schema.perfil,
-        grupoEdad: schema.grupoEdad
-      }).from(schema.usuarioApp)
-        .leftJoin(schema.perfil, eq(schema.usuarioApp.id, schema.perfil.usuarioId))
-        .leftJoin(schema.grupoEdad, eq(schema.perfil.grupoEdadId, schema.grupoEdad.id))
-        .where(whereClause)
-        .orderBy(desc(schema.usuarioApp.creadoEn))
-        .limit(params.limit)
-        .offset(params.offset);
+      const resumen = {
+        total: listaCompleta.length,
+        registrados: totalRegistrados,
+        invitados: totalInvitados,
+        activos: totalActivos,
+        inactivos: totalInactivos,
+        pendientes: totalPendientes,
+        bloqueados: totalBloqueados,
+        administradores: totalAdministradores,
+        estudiantes: totalEstudiantes,
+        padres: totalPadres
+      };
 
-      const [conteo] = await cliente.select({
-        total: sql<number>`count(*)`
-      }).from(schema.usuarioApp).where(whereClause);
+      const idsClubPermitidos = params.clubId
+        ? new Set((membresiasClubFiltro ?? []).map((m) => m.usuario_id))
+        : null;
 
-      const [resumen] = await cliente.select({
-        total: sql<number>`count(*)`,
-        activos: sql<number>`count(*) filter (where ${schema.usuarioApp.activo} = true and not (${schema.usuarioApp.proveedor} = 'correo' and ${schema.usuarioApp.ultimoLoginEn} is null))`,
-        pendientes: sql<number>`count(*) filter (where ${schema.usuarioApp.activo} = true and ${schema.usuarioApp.proveedor} = 'correo' and ${schema.usuarioApp.ultimoLoginEn} is null)`,
-        bloqueados: sql<number>`count(*) filter (where ${schema.usuarioApp.activo} = false)`,
-        administradores: sql<number>`count(*) filter (where ${schema.usuarioApp.rol} = 'administrador')`,
-        padres: sql<number>`count(*) filter (where ${schema.usuarioApp.rol} = 'padre')`
-      }).from(schema.usuarioApp);
+      const busqueda = params.q?.trim().toLowerCase() ?? "";
+
+      const filtrados = listaCompleta.filter((u) => {
+        const perfil = perfilesPorUsuario.get(u.id);
+        if (params.grupoEdadId && perfil?.grupo_edad_id !== params.grupoEdadId) {
+          return false;
+        }
+        if (idsClubPermitidos && !idsClubPermitidos.has(u.id)) {
+          return false;
+        }
+        if (params.rol === "registrados") {
+          if (!esCuentaRegistrada(u)) return false;
+        } else if (params.rol === "invitado") {
+          if (u.rol !== "invitado") return false;
+        } else if (params.rol) {
+          if (u.rol !== params.rol) return false;
+        }
+        if (params.estado) {
+          if (estadoCalculadoPorId.get(u.id) !== params.estado) return false;
+        }
+        if (busqueda) {
+          const coincideNombre = u.nombre_visible.toLowerCase().includes(busqueda);
+          const coincideCorreo = (u.correo ?? "").toLowerCase().includes(busqueda);
+          const coincideApodo = (perfil?.apodo ?? "").toLowerCase().includes(busqueda);
+          if (!coincideNombre && !coincideCorreo && !coincideApodo) return false;
+        }
+        return true;
+      });
+
+      // Priorizar cuentas reales registradas arriba para que los invitados anónimos no oculten el directorio real
+      const prioridadEstado: Record<EstadoUsoUsuario, number> = {
+        activo: 0,
+        pendiente: 1,
+        inactivo: 2,
+        bloqueado: 3
+      };
+
+      // Priorizar cuentas registradas y usuarios con uso real reciente arriba
+      filtrados.sort((a, b) => {
+        const regA = esCuentaRegistrada(a) ? 1 : 0;
+        const regB = esCuentaRegistrada(b) ? 1 : 0;
+        if (regA !== regB) return regB - regA;
+
+        const estA = prioridadEstado[estadoCalculadoPorId.get(a.id) ?? "inactivo"];
+        const estB = prioridadEstado[estadoCalculadoPorId.get(b.id) ?? "inactivo"];
+        if (estA !== estB) return estA - estB;
+
+        const usoA = ultimoAccesoCalculadoPorId.get(a.id) ?? 0;
+        const usoB = ultimoAccesoCalculadoPorId.get(b.id) ?? 0;
+        if (usoA !== usoB) return usoB - usoA;
+
+        return Date.parse(b.creado_en) - Date.parse(a.creado_en);
+      });
+
+      const pagina = filtrados.slice(params.offset, params.offset + params.limit);
+      const usuariosEnriquecidos = await enriquecerUsuarios(
+        pagina,
+        perfilesPorUsuario,
+        gruposPorId,
+        authLogins,
+        params.actorId
+      );
 
       return {
-        usuarios: await enriquecerUsuarios(filas),
-        total: Number(conteo?.total ?? 0),
-        resumen: {
-          total: Number(resumen?.total ?? 0),
-          activos: Number(resumen?.activos ?? 0),
-          pendientes: Number(resumen?.pendientes ?? 0),
-          bloqueados: Number(resumen?.bloqueados ?? 0),
-          administradores: Number(resumen?.administradores ?? 0),
-          padres: Number(resumen?.padres ?? 0)
-        },
-        catalogos: await cargarCatalogos()
+        usuarios: usuariosEnriquecidos,
+        total: filtrados.length,
+        resumen,
+        catalogos
       };
     },
 
-    async obtenerUsuario(usuarioId: string) {
-      const cliente = requerirDrizzle();
-      const base = await obtenerBase(usuarioId);
-      const [usuario] = await enriquecerUsuarios([base]);
+    async obtenerUsuario(usuarioId: string, actorId?: string) {
+      const { data: baseUsuario, error: errBase } = await supabase
+        .from("usuario_app")
+        .select("*")
+        .eq("id", usuarioId)
+        .maybeSingle();
 
-      const [membresias, vinculos, temas, actividades, eventos, auditoria] = await Promise.all([
-        cliente.select({
-          id: schema.club.id,
-          nombre: schema.club.nombre,
-          rolMiembro: schema.miembroClub.rolMiembro,
-          unidoEn: schema.miembroClub.unidoEn
-        }).from(schema.miembroClub)
-          .innerJoin(schema.club, eq(schema.miembroClub.clubId, schema.club.id))
-          .where(eq(schema.miembroClub.usuarioId, usuarioId)),
-        cliente.select().from(schema.vinculoTutorMenor)
-          .where(or(
-            eq(schema.vinculoTutorMenor.menorId, usuarioId),
-            eq(schema.vinculoTutorMenor.tutorId, usuarioId)
-          )),
-        cliente.select({
-          total: sql<number>`count(*)`,
-          completados: sql<number>`count(*) filter (where ${schema.progresoTemaUsuario.estado} = 'completado')`
-        }).from(schema.progresoTemaUsuario)
-          .where(eq(schema.progresoTemaUsuario.usuarioId, usuarioId)),
-        cliente.select({
-          total: sql<number>`count(*)`,
-          completadas: sql<number>`count(*) filter (where ${schema.progresoActividadUsuario.completado} = true)`,
-          intentos: sql<number>`coalesce(sum(${schema.progresoActividadUsuario.intentos}), 0)`
-        }).from(schema.progresoActividadUsuario)
-          .where(eq(schema.progresoActividadUsuario.usuarioId, usuarioId)),
-        cliente.select({
-          id: schema.eventoProgreso.id,
-          tipo: schema.eventoProgreso.tipoEvento,
-          temaId: schema.eventoProgreso.temaId,
-          actividadId: schema.eventoProgreso.actividadId,
-          puntaje: schema.eventoProgreso.puntaje,
-          correcta: schema.eventoProgreso.correcta,
-          xp: schema.eventoProgreso.xpOtorgada,
-          ocurridoEn: schema.eventoProgreso.ocurridoEnCliente
-        }).from(schema.eventoProgreso)
-          .where(eq(schema.eventoProgreso.usuarioId, usuarioId))
-          .orderBy(desc(schema.eventoProgreso.ocurridoEnCliente))
+      if (errBase) throw errBase;
+      if (!baseUsuario) throw new NotFoundError("Usuario no encontrado");
+
+      const [
+        { data: perfilRow },
+        { data: gruposRows },
+        authLogins,
+        { data: membresiasRaw },
+        { data: vinculosMenor },
+        { data: vinculosTutor },
+        { data: temasProgreso },
+        { data: actividadesProgreso },
+        { data: eventosRecientes },
+        { data: auditoriaRows }
+      ] = await Promise.all([
+        supabase.from("perfil").select("*").eq("usuario_id", usuarioId).maybeSingle(),
+        supabase.from("grupo_edad").select("*"),
+        obtenerAuthLogins(),
+        supabase
+          .from("miembro_club")
+          .select("club_id, rol_miembro, unido_en, club:club_id(id, nombre)")
+          .eq("usuario_id", usuarioId),
+        supabase.from("vinculo_tutor_menor").select("*").eq("menor_id", usuarioId),
+        supabase.from("vinculo_tutor_menor").select("*").eq("tutor_id", usuarioId),
+        supabase.from("progreso_tema_usuario").select("estado").eq("usuario_id", usuarioId),
+        supabase
+          .from("progreso_actividad_usuario")
+          .select("completado, intentos")
+          .eq("usuario_id", usuarioId),
+        supabase
+          .from("evento_progreso")
+          .select("id, tipo_evento, tema_id, actividad_id, puntaje, correcta, xp_otorgada, ocurrido_en_cliente")
+          .eq("usuario_id", usuarioId)
+          .order("ocurrido_en_cliente", { ascending: false })
           .limit(20),
-        cliente.select({
-          id: schema.registroAuditoria.id,
-          accion: schema.registroAuditoria.accion,
-          datosAntes: schema.registroAuditoria.datosAntes,
-          datosDespues: schema.registroAuditoria.datosDespues,
-          actorUsuarioId: schema.registroAuditoria.actorUsuarioId,
-          creadoEn: schema.registroAuditoria.creadoEn
-        }).from(schema.registroAuditoria)
-          .where(eq(schema.registroAuditoria.entidadId, usuarioId))
-          .orderBy(desc(schema.registroAuditoria.creadoEn))
+        supabase
+          .from("registro_auditoria")
+          .select("id, accion, datos_antes, datos_despues, actor_usuario_id, creado_en")
+          .eq("entidad_id", usuarioId)
+          .order("creado_en", { ascending: false })
           .limit(20)
       ]);
 
-      const idsRelacionados = [...new Set(vinculos.flatMap((vinculo) => [vinculo.menorId, vinculo.tutorId]).filter((id) => id !== usuarioId))];
-      const relacionados = idsRelacionados.length
-        ? await cliente.select({
-            id: schema.usuarioApp.id,
-            nombreVisible: schema.usuarioApp.nombreVisible,
-            correo: schema.usuarioApp.correo
-          }).from(schema.usuarioApp).where(inArray(schema.usuarioApp.id, idsRelacionados))
-        : [];
-      const relacionadosPorId = new Map(relacionados.map((item) => [item.id, item]));
+      const perfilesMap = new Map<string, PerfilFila>();
+      if (perfilRow) perfilesMap.set(usuarioId, perfilRow);
+      const gruposMap = new Map<string, GrupoEdadFila>();
+      for (const g of gruposRows ?? []) gruposMap.set(g.id, g);
+
+      const [usuario] = await enriquecerUsuarios([baseUsuario], perfilesMap, gruposMap, authLogins, actorId);
+
+      const todosVinculosMap = new Map<
+        string,
+        Database["public"]["Tables"]["vinculo_tutor_menor"]["Row"]
+      >();
+      for (const v of [...(vinculosMenor ?? []), ...(vinculosTutor ?? [])]) {
+        todosVinculosMap.set(v.id, v);
+      }
+      const vinculos = [...todosVinculosMap.values()];
+
+      const idsRelacionados = [
+        ...new Set(
+          vinculos
+            .flatMap((v) => [v.menor_id, v.tutor_id])
+            .filter((id) => id !== usuarioId)
+        )
+      ];
+
+      const { data: relacionados } = idsRelacionados.length
+        ? await supabase
+            .from("usuario_app")
+            .select("id, nombre_visible, correo")
+            .in("id", idsRelacionados)
+        : { data: [] as Array<{ id: string; nombre_visible: string; correo: string | null }> };
+
+      const relacionadosPorId = new Map((relacionados ?? []).map((item) => [item.id, item]));
+
+      const listaTemas = temasProgreso ?? [];
+      const listaActividades = actividadesProgreso ?? [];
 
       return {
-        ...usuario,
-        clubes: membresias.map((membresia) => ({
-          id: membresia.id,
-          nombre: membresia.nombre,
-          rol_miembro: membresia.rolMiembro,
-          unido_en: membresia.unidoEn.toISOString()
-        })),
+        ...usuario!,
+        clubes: (membresiasRaw ?? [])
+          .map((m) => {
+            const clubObj = Array.isArray(m.club) ? m.club[0] : m.club;
+            if (!clubObj) return null;
+            return {
+              id: clubObj.id,
+              nombre: clubObj.nombre,
+              rol_miembro: m.rol_miembro,
+              unido_en: m.unido_en
+            };
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null),
         vinculos: vinculos.map((vinculo) => {
-          const esMenor = vinculo.menorId === usuarioId;
-          const contraparteId = esMenor ? vinculo.tutorId : vinculo.menorId;
+          const esMenor = vinculo.menor_id === usuarioId;
+          const contraparteId = esMenor ? vinculo.tutor_id : vinculo.menor_id;
           const contraparte = relacionadosPorId.get(contraparteId);
           return {
             id: vinculo.id,
-            tipo: esMenor ? "tutor" : "menor",
+            tipo: (esMenor ? "tutor" : "menor") as "tutor" | "menor",
             relacion: vinculo.relacion,
             estado: vinculo.estado,
-            aceptado_en: vinculo.aceptadoEn?.toISOString() ?? null,
+            aceptado_en: vinculo.aceptado_en ?? null,
             usuario: {
               id: contraparteId,
-              nombre_visible: contraparte?.nombreVisible ?? "Usuario",
+              nombre_visible: contraparte?.nombre_visible ?? "Usuario",
               correo: contraparte?.correo ?? null
             }
           };
         }),
         estadisticas: {
-          temas_total: Number(temas[0]?.total ?? 0),
-          temas_completados: Number(temas[0]?.completados ?? 0),
-          actividades_total: Number(actividades[0]?.total ?? 0),
-          actividades_completadas: Number(actividades[0]?.completadas ?? 0),
-          intentos: Number(actividades[0]?.intentos ?? 0),
+          temas_total: listaTemas.length,
+          temas_completados: listaTemas.filter((t) => t.estado === "completado").length,
+          actividades_total: listaActividades.length,
+          actividades_completadas: listaActividades.filter((a) => a.completado).length,
+          intentos: listaActividades.reduce((acc, a) => acc + Number(a.intentos ?? 0), 0),
           xp_total: usuario?.progreso.xp_total ?? 0
         },
-        actividad_reciente: eventos.map((evento) => ({
+        actividad_reciente: (eventosRecientes ?? []).map((evento) => ({
           id: evento.id,
-          tipo: evento.tipo,
-          tema_id: evento.temaId,
-          actividad_id: evento.actividadId,
+          tipo: evento.tipo_evento,
+          tema_id: evento.tema_id,
+          actividad_id: evento.actividad_id,
           puntaje: evento.puntaje,
           correcta: evento.correcta,
-          xp_otorgada: evento.xp,
-          ocurrido_en: evento.ocurridoEn.toISOString()
+          xp_otorgada: evento.xp_otorgada,
+          ocurrido_en: evento.ocurrido_en_cliente
         })),
-        auditoria: auditoria.map((evento) => ({
+        auditoria: (auditoriaRows ?? []).map((evento) => ({
           id: evento.id,
           accion: evento.accion,
-          datos_antes: evento.datosAntes,
-          datos_despues: evento.datosDespues,
-          actor_usuario_id: evento.actorUsuarioId,
-          creado_en: evento.creadoEn.toISOString()
+          datos_antes: evento.datos_antes,
+          datos_despues: evento.datos_despues,
+          actor_usuario_id: evento.actor_usuario_id,
+          creado_en: evento.creado_en
         }))
       };
     },
 
     async actualizarUsuario(usuarioId: string, body: UpdateUserInput, actorId: string) {
-      if (usuarioId === actorId && (body.activo === false || (body.rol && body.rol !== "administrador"))) {
-        throw new BadRequestError("No puedes desactivar ni retirar tu propio rol de administrador");
+      if (
+        usuarioId === actorId &&
+        (body.activo === false || (body.rol && body.rol !== "administrador"))
+      ) {
+        throw new BadRequestError(
+          "No puedes desactivar ni retirar tu propio rol de administrador"
+        );
       }
 
-      const cliente = requerirDrizzle();
-      const existente = await obtenerBase(usuarioId);
-      const cambiosUsuario: Partial<typeof schema.usuarioApp.$inferInsert> = {
-        actualizadoEn: new Date()
+      const { data: existente, error: errExistente } = await supabase
+        .from("usuario_app")
+        .select("*")
+        .eq("id", usuarioId)
+        .maybeSingle();
+
+      if (errExistente) throw errExistente;
+      if (!existente) throw new NotFoundError("Usuario no encontrado");
+
+      const ahoraIso = new Date().toISOString();
+      const cambiosUsuario: Database["public"]["Tables"]["usuario_app"]["Update"] = {
+        actualizado_en: ahoraIso
       };
       if (body.rol !== undefined) cambiosUsuario.rol = body.rol;
-      if (body.nombre_visible !== undefined) cambiosUsuario.nombreVisible = body.nombre_visible;
+      if (body.nombre_visible !== undefined) cambiosUsuario.nombre_visible = body.nombre_visible;
       if (body.activo !== undefined) cambiosUsuario.activo = body.activo;
 
-      await cliente.update(schema.usuarioApp)
-        .set(cambiosUsuario)
-        .where(eq(schema.usuarioApp.id, usuarioId));
+      const { error: errUpdateUser } = await supabase
+        .from("usuario_app")
+        .update(cambiosUsuario)
+        .eq("id", usuarioId);
+      if (errUpdateUser) throw errUpdateUser;
 
       if (
         body.apodo !== undefined ||
         body.grupo_edad_id !== undefined ||
         body.avatar_url !== undefined ||
+        body.clave_avatar !== undefined ||
         body.prefiere_audio !== undefined ||
         body.tamano_texto_preferido !== undefined
       ) {
-        const perfilActual = existente.perfil;
+        const { data: perfilActual } = await supabase
+          .from("perfil")
+          .select("*")
+          .eq("usuario_id", usuarioId)
+          .maybeSingle();
+
+        const normActual = normalizarAvatarPerfil(perfilActual ?? null);
+        const nuevaClaveAvatar =
+          body.clave_avatar === undefined ? normActual.claveAvatar : body.clave_avatar;
+        const nuevaUrlAvatar =
+          body.avatar_url !== undefined
+            ? body.avatar_url
+            : body.clave_avatar !== undefined
+              ? null
+              : normActual.avatarUrl;
+
         const datosPerfil = {
-          apodo: body.apodo ?? perfilActual?.apodo ?? existente.usuario.nombreVisible,
-          grupoEdadId: body.grupo_edad_id === undefined ? perfilActual?.grupoEdadId ?? null : body.grupo_edad_id,
-          urlAvatar: body.avatar_url === undefined ? perfilActual?.urlAvatar ?? null : body.avatar_url,
-          prefiereAudio: body.prefiere_audio ?? perfilActual?.prefiereAudio ?? false,
-          tamanoTextoPreferido: body.tamano_texto_preferido ?? perfilActual?.tamanoTextoPreferido ?? "mediano",
-          actualizadoEn: new Date()
+          apodo: body.apodo ?? perfilActual?.apodo ?? body.nombre_visible ?? existente.nombre_visible,
+          grupo_edad_id:
+            body.grupo_edad_id === undefined
+              ? perfilActual?.grupo_edad_id ?? null
+              : body.grupo_edad_id,
+          url_avatar: nuevaUrlAvatar,
+          clave_avatar: nuevaClaveAvatar,
+          prefiere_audio: body.prefiere_audio ?? perfilActual?.prefiere_audio ?? false,
+          tamano_texto_preferido:
+            body.tamano_texto_preferido ?? perfilActual?.tamano_texto_preferido ?? "mediano",
+          actualizado_en: ahoraIso
         };
 
-        if (perfilActual) {
-          await cliente.update(schema.perfil)
-            .set(datosPerfil)
-            .where(eq(schema.perfil.usuarioId, usuarioId));
-        } else {
-          await cliente.insert(schema.perfil).values({
-            usuarioId,
-            ...datosPerfil
-          });
-        }
+        const respuestaPerfil = perfilActual
+          ? await supabase.from("perfil").update(datosPerfil).eq("usuario_id", usuarioId)
+          : await supabase.from("perfil").insert({ usuario_id: usuarioId, ...datosPerfil });
+        if (respuestaPerfil.error) throw respuestaPerfil.error;
       }
 
       if (body.club_ids !== undefined) {
-        await cliente.delete(schema.miembroClub).where(eq(schema.miembroClub.usuarioId, usuarioId));
-        if (body.club_ids.length) {
-          await cliente.insert(schema.miembroClub).values(
+        const { error: errDelClubes } = await supabase
+          .from("miembro_club")
+          .delete()
+          .eq("usuario_id", usuarioId);
+        if (errDelClubes) throw errDelClubes;
+
+        if (body.club_ids.length > 0) {
+          const { error: errInsClubes } = await supabase.from("miembro_club").insert(
             body.club_ids.map((clubId) => ({
-              usuarioId,
-              clubId,
-              rolMiembro: "miembro"
+              usuario_id: usuarioId,
+              club_id: clubId,
+              rol_miembro: "miembro" as const
             }))
           );
+          if (errInsClubes) throw errInsClubes;
         }
       }
 
@@ -531,9 +761,9 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
         accion: "actualizar",
         entidadId: usuarioId,
         antes: {
-          rol: existente.usuario.rol,
-          nombre_visible: existente.usuario.nombreVisible,
-          activo: existente.usuario.activo
+          rol: existente.rol,
+          nombre_visible: existente.nombre_visible,
+          activo: existente.activo
         },
         despues: body
       });
@@ -553,21 +783,26 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
         throw new BadRequestError(error?.message ?? "No se pudo enviar la invitación");
       }
 
+      cacheAuthLogins.expiraEn = 0;
       const authUser = data.user;
-      const { error: userError } = await supabase.from("usuario_app").upsert({
-        id: authUser.id,
-        correo: body.correo,
-        id_externo: authUser.id,
-        nombre_visible: body.nombre_visible,
-        proveedor: "correo",
-        rol: body.rol,
-        activo: true,
-        actualizado_en: new Date().toISOString()
-      }, { onConflict: "id" });
+      const { error: userError } = await supabase.from("usuario_app").upsert(
+        {
+          id: authUser.id,
+          correo: body.correo,
+          id_externo: authUser.id,
+          nombre_visible: body.nombre_visible,
+          proveedor: "correo",
+          rol: body.rol,
+          activo: true,
+          actualizado_en: new Date().toISOString()
+        },
+        { onConflict: "id" }
+      );
       if (userError) throw userError;
 
-      if (body.apodo || body.grupo_edad_id) {
-        const { data: perfilActual } = await supabase.from("perfil")
+      if (body.apodo || body.grupo_edad_id || body.clave_avatar) {
+        const { data: perfilActual } = await supabase
+          .from("perfil")
           .select("id")
           .eq("usuario_id", authUser.id)
           .maybeSingle();
@@ -575,6 +810,7 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
         const perfil = {
           apodo: body.apodo ?? body.nombre_visible,
           grupo_edad_id: body.grupo_edad_id ?? null,
+          clave_avatar: body.clave_avatar ?? "1",
           actualizado_en: new Date().toISOString()
         };
         const respuesta = perfilActual
@@ -624,6 +860,7 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
           usuario_id: usuarioId,
           apodo: body.apodo,
           grupo_edad_id: body.grupo_edad_id,
+          clave_avatar: body.clave_avatar ?? "1",
           prefiere_audio: body.prefiere_audio ?? false,
           tamano_texto_preferido: body.tamano_texto_preferido ?? "mediano"
         });
@@ -678,11 +915,12 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
         throw new BadRequestError("No puedes desactivar tu propia cuenta");
       }
 
-      const cliente = requerirDrizzle();
       const activo = body.accion === "activar";
-      await cliente.update(schema.usuarioApp)
-        .set({ activo, actualizadoEn: new Date() })
-        .where(inArray(schema.usuarioApp.id, body.usuario_ids));
+      const { error } = await supabase
+        .from("usuario_app")
+        .update({ activo, actualizado_en: new Date().toISOString() })
+        .in("id", body.usuario_ids);
+      if (error) throw error;
 
       await registrarAuditoria({
         actorId,
@@ -697,16 +935,26 @@ export function crearAdminUsersRepository({ supabase, drizzle }: AdminUsersDb) {
       if (usuarioId === actorId) {
         throw new BadRequestError("No puedes desactivar tu propia cuenta");
       }
-      const cliente = requerirDrizzle();
-      const base = await obtenerBase(usuarioId);
-      await cliente.update(schema.usuarioApp)
-        .set({ activo: false, actualizadoEn: new Date() })
-        .where(eq(schema.usuarioApp.id, usuarioId));
+
+      const { data: base, error: errBase } = await supabase
+        .from("usuario_app")
+        .select("id, activo")
+        .eq("id", usuarioId)
+        .maybeSingle();
+      if (errBase) throw errBase;
+      if (!base) throw new NotFoundError("Usuario no encontrado");
+
+      const { error } = await supabase
+        .from("usuario_app")
+        .update({ activo: false, actualizado_en: new Date().toISOString() })
+        .eq("id", usuarioId);
+      if (error) throw error;
+
       await registrarAuditoria({
         actorId,
         accion: "desactivar",
         entidadId: usuarioId,
-        antes: { activo: base.usuario.activo },
+        antes: { activo: base.activo },
         despues: { activo: false }
       });
       return { desactivado: true };

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { playSound } from "../../../lib/audio";
 import type { Actividad } from "../../../shared/api/schemas/temas.schema";
 
-interface ParData {
+export interface ParData {
   id?: number | string;
   texto?: string;
   izquierda?: string;
@@ -35,50 +35,139 @@ const PARES_DEFAULT: Array<{ a: string; b: string }> = [
   { a: "El Padre", b: "Creador Fiel" },
 ];
 
-export function useFlashcards({ actividad, onComplete }: UseFlashcardsProps) {
-  const [cards, setCards] = useState<FlashcardItem[]>([]);
-  const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
-  const [completed, setCompleted] = useState(false);
-  const [isLocked, setIsLocked] = useState(false);
-  const completedRef = useRef(false);
+export function construirMazoFlashcards(actividad: Actividad): FlashcardItem[] {
+  const configuracion = (actividad.configuracion ?? {}) as FlashcardConfiguracion;
+  const paresData: ParData[] = Array.isArray(configuracion.pares)
+    ? configuracion.pares.filter((p) => Boolean(p))
+    : [];
+  const deck: FlashcardItem[] = [];
 
-  useEffect(() => {
-    completedRef.current = false;
-    setCompleted(false);
-    setFlippedIndices([]);
-    setIsLocked(false);
+  if (paresData.length > 0) {
+    const tieneDobleCara = paresData.some(
+      (p) => Boolean((p.izquierda && p.derecha) || (p.frente && p.reverso)),
+    );
 
-    const configuracion = (actividad.configuracion ?? {}) as FlashcardConfiguracion;
-    const paresData: ParData[] = Array.isArray(configuracion.pares) ? configuracion.pares : [];
-    const deck: FlashcardItem[] = [];
-
-    if (paresData.length > 0) {
+    if (tieneDobleCara) {
       paresData.forEach((par, index) => {
-        const parId = typeof par.id === "number" ? par.id : index + 1;
-        const textoA = par.izquierda ?? par.frente ?? par.texto ?? `Carta ${parId}`;
-        const textoB = par.derecha ?? par.reverso ?? par.texto ?? textoA;
-        deck.push({ uid: `${parId}_1`, parId, texto: textoA, isFlipped: false, isMatched: false });
-        deck.push({ uid: `${parId}_2`, parId, texto: textoB, isFlipped: false, isMatched: false });
-      });
-    } else if (Array.isArray(actividad.opciones) && actividad.opciones.length > 0) {
-      actividad.opciones.forEach((op, index) => {
         const parId = index + 1;
-        const textoA = op.texto || `Concepto ${parId}`;
-        const textoB = op.retroalimentacion?.trim() ? op.retroalimentacion.trim() : textoA;
+        const textoA = (par.izquierda ?? par.frente ?? par.texto ?? `Carta ${parId}`).trim();
+        const textoB = (par.derecha ?? par.reverso ?? par.texto ?? textoA).trim();
         deck.push({ uid: `${parId}_1`, parId, texto: textoA, isFlipped: false, isMatched: false });
         deck.push({ uid: `${parId}_2`, parId, texto: textoB, isFlipped: false, isMatched: false });
       });
     } else {
-      PARES_DEFAULT.forEach((par, index) => {
-        const parId = index + 1;
-        deck.push({ uid: `${parId}_1`, parId, texto: par.a, isFlipped: false, isMatched: false });
-        deck.push({ uid: `${parId}_2`, parId, texto: par.b, isFlipped: false, isMatched: false });
+      const gruposPorId = new Map<string, ParData[]>();
+      paresData.forEach((par, index) => {
+        const claveId =
+          par.id !== undefined && String(par.id).trim().length > 0
+            ? String(par.id).trim()
+            : `__unico_${index}`;
+        const lista = gruposPorId.get(claveId) ?? [];
+        lista.push(par);
+        gruposPorId.set(claveId, lista);
       });
-    }
 
-    const shuffled = [...deck].sort(() => Math.random() - 0.5);
-    setCards(shuffled);
-  }, [actividad]);
+      let siguienteParId = 1;
+      for (const itemsGrupo of gruposPorId.values()) {
+        if (itemsGrupo.length >= 2) {
+          for (let i = 0; i < itemsGrupo.length; i += 2) {
+            const primero = itemsGrupo[i]!;
+            const segundo = itemsGrupo[i + 1];
+            const parId = siguienteParId++;
+            const textoA = (primero.texto ?? `Carta ${parId}`).trim() || `Carta ${parId}`;
+            const textoB = segundo
+              ? (segundo.texto ?? textoA).trim() || textoA
+              : textoA;
+            deck.push({ uid: `${parId}_1`, parId, texto: textoA, isFlipped: false, isMatched: false });
+            deck.push({ uid: `${parId}_2`, parId, texto: textoB, isFlipped: false, isMatched: false });
+          }
+        } else {
+          const item = itemsGrupo[0]!;
+          const parId = siguienteParId++;
+          const texto = (item.texto ?? `Carta ${parId}`).trim() || `Carta ${parId}`;
+          deck.push({ uid: `${parId}_1`, parId, texto, isFlipped: false, isMatched: false });
+          deck.push({ uid: `${parId}_2`, parId, texto, isFlipped: false, isMatched: false });
+        }
+      }
+    }
+  } else if (Array.isArray(actividad.opciones) && actividad.opciones.length > 0) {
+    actividad.opciones.forEach((op, index) => {
+      const parId = index + 1;
+      const textoA = (op.texto || `Concepto ${parId}`).trim();
+      const textoB = op.retroalimentacion?.trim() ? op.retroalimentacion.trim() : textoA;
+      deck.push({ uid: `${parId}_1`, parId, texto: textoA, isFlipped: false, isMatched: false });
+      deck.push({ uid: `${parId}_2`, parId, texto: textoB, isFlipped: false, isMatched: false });
+    });
+  } else {
+    PARES_DEFAULT.forEach((par, index) => {
+      const parId = index + 1;
+      deck.push({ uid: `${parId}_1`, parId, texto: par.a, isFlipped: false, isMatched: false });
+      deck.push({ uid: `${parId}_2`, parId, texto: par.b, isFlipped: false, isMatched: false });
+    });
+  }
+
+  return deck;
+}
+
+function barajarMazo(deck: FlashcardItem[]): FlashcardItem[] {
+  const copia = [...deck];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j]!, copia[i]!];
+  }
+  return copia;
+}
+
+export function useFlashcards({ actividad, onComplete }: UseFlashcardsProps) {
+  const [cards, setCards] = useState<FlashcardItem[]>(() =>
+    barajarMazo(construirMazoFlashcards(actividad)),
+  );
+  const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
+  const [completed, setCompleted] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const completedRef = useRef(false);
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  const limpiarTimers = useCallback(() => {
+    for (const timer of timersRef.current) {
+      clearTimeout(timer);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const firmaContenido = useMemo(() => {
+    const configuracion = (actividad.configuracion ?? {}) as FlashcardConfiguracion;
+    return JSON.stringify({
+      id: actividad.id,
+      pares: configuracion.pares ?? null,
+      opciones: (actividad.opciones ?? []).map((o) => ({
+        t: o.texto,
+        r: o.retroalimentacion ?? null,
+      })),
+    });
+  }, [actividad.configuracion, actividad.id, actividad.opciones]);
+
+  const firmaInicialRef = useRef(firmaContenido);
+
+  const inicializarMazo = useCallback(() => {
+    limpiarTimers();
+    completedRef.current = false;
+    setCompleted(false);
+    setFlippedIndices([]);
+    setIsLocked(false);
+    const baseDeck = construirMazoFlashcards(actividad);
+    setCards(barajarMazo(baseDeck));
+  }, [actividad, limpiarTimers]);
+
+  useEffect(() => {
+    if (firmaInicialRef.current === firmaContenido) {
+      return limpiarTimers;
+    }
+    firmaInicialRef.current = firmaContenido;
+    inicializarMazo();
+    return limpiarTimers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmaContenido]);
 
   function handleCardClick(index: number) {
     if (isLocked || !cards[index] || cards[index]!.isFlipped || cards[index]!.isMatched) return;
@@ -99,7 +188,7 @@ export function useFlashcards({ actividad, onComplete }: UseFlashcardsProps) {
       const secondCard = newCards[secondIndex]!;
 
       if (firstCard.parId === secondCard.parId) {
-        setTimeout(() => {
+        const matchTimer = setTimeout(() => {
           void playSound("acertado");
           const updated = newCards.map((c, idx) =>
             idx === firstIndex || idx === secondIndex
@@ -112,15 +201,17 @@ export function useFlashcards({ actividad, onComplete }: UseFlashcardsProps) {
 
           if (updated.length > 0 && updated.every((card) => card.isMatched) && !completedRef.current) {
             completedRef.current = true;
-            setTimeout(async () => {
+            const completeTimer = setTimeout(async () => {
               setCompleted(true);
               await playSound("insignia");
               onComplete(actividad.id, actividad.xp_recompensa || 0);
-            }, 500);
+            }, 450);
+            timersRef.current.push(completeTimer);
           }
-        }, 450);
+        }, 420);
+        timersRef.current.push(matchTimer);
       } else {
-        setTimeout(() => {
+        const resetTimer = setTimeout(() => {
           void playSound("error");
           setCards((prev) =>
             prev.map((c, idx) =>
@@ -129,14 +220,21 @@ export function useFlashcards({ actividad, onComplete }: UseFlashcardsProps) {
           );
           setFlippedIndices([]);
           setIsLocked(false);
-        }, 1000);
+        }, 1050);
+        timersRef.current.push(resetTimer);
       }
     }
   }
 
+  const totalPares = Math.max(1, Math.floor(cards.length / 2));
+  const paresEncontrados = Math.floor(cards.filter((c) => c.isMatched).length / 2);
+
   return {
     cards,
     completed,
+    totalPares,
+    paresEncontrados,
     handleCardClick,
+    reiniciar: inicializarMazo,
   };
 }

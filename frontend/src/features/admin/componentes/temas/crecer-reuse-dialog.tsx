@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { obtenerPasosAdmin, obtenerTemasAdmin } from "../../admin.api";
+import { AdminSelect } from "../admin-select";
 import {
   extraerMomentosReutilizables,
   type CrecerDraft,
@@ -175,7 +176,8 @@ export function CrecerReuseDialog({
 
   if (!open) return null;
 
-  const selectedBulkFranja = availableBulkFranjas.find((f) => f.id === bulkSourceAgeId) ?? null;
+  const selectedBulkFranja =
+    availableBulkFranjas.find((f) => f.id === bulkSourceAgeId) ?? availableBulkFranjas[0] ?? null;
   const selectedOtherThemeTitle =
     (temasQuery.data ?? []).find((t) => t.id === selectedOtherThemeId)?.titulo ?? "otro tema";
   const sourceContextLabel = sourceTab === "mismo" ? themeTitle : selectedOtherThemeTitle;
@@ -283,25 +285,25 @@ export function CrecerReuseDialog({
                     className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs font-semibold text-slate-800 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </label>
-                <select
+                <AdminSelect
                   id="reuse-theme-select"
-                  value={selectedOtherThemeId}
-                  onChange={(e) => setSelectedOtherThemeId(e.target.value)}
+                  variant="field"
+                  ariaLabel="Tema de origen"
+                  searchable
+                  searchPlaceholder="Buscar tema…"
                   disabled={temasQuery.isLoading || otrosTemasFiltrados.length === 0}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                >
-                  {temasQuery.isLoading ? (
-                    <option value="">Cargando temas…</option>
-                  ) : otrosTemasFiltrados.length === 0 ? (
-                    <option value="">No hay otros temas coincidentes</option>
-                  ) : (
-                    otrosTemasFiltrados.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.titulo} ({t.estado})
-                      </option>
-                    ))
-                  )}
-                </select>
+                  value={selectedOtherThemeId}
+                  onChange={setSelectedOtherThemeId}
+                  placeholder={
+                    temasQuery.isLoading
+                      ? "Cargando temas…"
+                      : "No hay otros temas coincidentes"
+                  }
+                  options={otrosTemasFiltrados.map((t) => ({
+                    value: t.id,
+                    label: `${t.titulo} (${t.estado})`,
+                  }))}
+                />
               </div>
             </section>
           ) : null}
@@ -332,18 +334,18 @@ export function CrecerReuseDialog({
                 {availableBulkFranjas.length > 0 ? (
                   <div className="mt-3.5 flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <select
-                        aria-label="Franja de origen"
-                        value={bulkSourceAgeId}
-                        onChange={(e) => setBulkSourceAgeId(e.target.value)}
-                        className="min-w-[200px] flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 dark:border-emerald-800 dark:bg-slate-900 dark:text-slate-100"
-                      >
-                        {availableBulkFranjas.map((franja) => (
-                          <option key={franja.id} value={franja.id}>
-                            {franja.nombre} · {franja.count}/6 momentos listos
-                          </option>
-                        ))}
-                      </select>
+                      <div className="min-w-[220px] flex-1">
+                        <AdminSelect
+                          variant="field"
+                          ariaLabel="Franja de origen"
+                          value={selectedBulkFranja?.id ?? ""}
+                          onChange={setBulkSourceAgeId}
+                          options={availableBulkFranjas.map((franja) => ({
+                            value: franja.id,
+                            label: `${franja.nombre} · ${franja.count}/6 momentos listos`,
+                          }))}
+                        />
+                      </div>
                       <button
                         type="button"
                         disabled={isCopyingAgeGroup || !selectedBulkFranja || !targetAgeGroup}
@@ -415,29 +417,35 @@ export function CrecerReuseDialog({
                     />
                   </label>
 
-                  <select
-                    aria-label="Filtrar por franja"
+                  <AdminSelect
+                    size="sm"
+                    variant="filter"
+                    ariaLabel="Filtrar por franja"
                     value={sourceAgeFilter}
-                    onChange={(e) => setSourceAgeFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">Todas las franjas</option>
-                    {ageGroups.map((ag) => (
-                      <option key={ag.id} value={ag.id}>{ag.nombre}</option>
-                    ))}
-                  </select>
+                    onChange={setSourceAgeFilter}
+                    options={[
+                      { value: "", label: "Todas las franjas" },
+                      ...ageGroups.map((ag) => ({
+                        value: ag.id,
+                        label: ag.nombre,
+                      })),
+                    ]}
+                  />
 
-                  <select
-                    aria-label="Filtrar por momento"
+                  <AdminSelect
+                    size="sm"
+                    variant="filter"
+                    ariaLabel="Filtrar por momento"
                     value={sourceStepFilter}
-                    onChange={(e) => setSourceStepFilter(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">Todos los momentos</option>
-                    {uniqueStepOptions.map(([code, name]) => (
-                      <option key={code} value={code}>{name}</option>
-                    ))}
-                  </select>
+                    onChange={setSourceStepFilter}
+                    options={[
+                      { value: "", label: "Todos los momentos" },
+                      ...uniqueStepOptions.map(([code, name]) => ({
+                        value: code,
+                        label: name,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 {filteredMoments.length === 0 ? (

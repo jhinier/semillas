@@ -1,4 +1,5 @@
 import { Loader, Plus } from "lucide-react";
+import { AdminSelect } from "../admin-select";
 
 interface Option {
   etiqueta: string;
@@ -66,14 +67,32 @@ export function ActivityFormPanel({
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <select value={selectedStepId} onChange={(e) => onStepChange(e.target.value)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
-          <option value="">Paso CRECER</option>
-          {stepsData?.map((s) => <option key={s.id} value={s.id}>{s.tipo_paso?.nombre}</option>)}
-        </select>
-        <select value={selectedActivityTypeId} onChange={(e) => onTypeChange(e.target.value)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm">
-          <option value="">Tipo</option>
-          {activityTypesData?.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-        </select>
+        <AdminSelect
+          variant="field"
+          ariaLabel="Paso CRECER"
+          value={selectedStepId}
+          onChange={onStepChange}
+          options={[
+            { value: "", label: "Paso CRECER" },
+            ...(stepsData ?? []).map((s) => ({
+              value: s.id,
+              label: s.tipo_paso?.nombre ?? "Paso",
+            })),
+          ]}
+        />
+        <AdminSelect
+          variant="field"
+          ariaLabel="Tipo de actividad"
+          value={selectedActivityTypeId}
+          onChange={onTypeChange}
+          options={[
+            { value: "", label: "Tipo" },
+            ...(activityTypesData ?? []).map((t) => ({
+              value: t.id,
+              label: t.nombre ?? "Actividad",
+            })),
+          ]}
+        />
       </div>
 
       <input placeholder="Título" value={title} onChange={(e) => onTitleChange(e.target.value)} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />

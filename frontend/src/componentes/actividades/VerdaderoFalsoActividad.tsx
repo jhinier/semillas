@@ -73,13 +73,14 @@ export function VerdaderoFalsoActividad({ actividad, onComplete }: VerdaderoFals
     ];
   }, [actividad]);
 
-  const currentAfirmacion = afirmaciones[currentIndex]!;
-  const selectedOption = answers[currentIndex] !== undefined ? answers[currentIndex] : null;
+  const safeIndex = Math.min(currentIndex, Math.max(0, afirmaciones.length - 1));
+  const currentAfirmacion = afirmaciones[safeIndex]!;
+  const selectedOption = answers[safeIndex] !== undefined ? answers[safeIndex] : null;
 
   const handleSelectOption = (esVerdadero: boolean) => {
     if (selectedOption !== null || completed) return;
 
-    setAnswers((prev) => ({ ...prev, [currentIndex]: esVerdadero }));
+    setAnswers((prev) => ({ ...prev, [safeIndex]: esVerdadero }));
     const correct = esVerdadero === currentAfirmacion.es_verdadero;
 
     if (correct) {
@@ -144,7 +145,12 @@ export function VerdaderoFalsoActividad({ actividad, onComplete }: VerdaderoFals
         />
       )}
 
-      {completed && <CompletadoCard retroalimentacion={actividad.retroalimentacion} />}
+      {completed && (
+        <CompletadoCard
+          retroalimentacion={actividad.retroalimentacion}
+          mensajePorDefecto="Has respondido todas las afirmaciones."
+        />
+      )}
     </div>
   );
 }

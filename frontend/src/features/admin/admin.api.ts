@@ -200,7 +200,7 @@ export function eliminarActividad(idActividad: string) {
   });
 }
 
-export type EstadoUsuarioAdmin = "activo" | "pendiente" | "bloqueado";
+export type EstadoUsuarioAdmin = "activo" | "inactivo" | "pendiente" | "bloqueado";
 export type RolUsuarioAdmin = "administrador" | "usuario" | "invitado" | "padre";
 
 export type UsuarioAdmin = {
@@ -301,10 +301,14 @@ export type ListadoUsuariosAdmin = {
   total: number;
   resumen: {
     total: number;
+    registrados?: number;
+    invitados?: number;
     activos: number;
+    inactivos?: number;
     pendientes: number;
     bloqueados: number;
     administradores: number;
+    estudiantes?: number;
     padres: number;
   };
   catalogos: CatalogosUsuariosAdmin;
@@ -364,10 +368,18 @@ export async function obtenerUsuariosAdmin(params: ObtenerUsuariosAdminParams = 
     total,
     resumen: {
       total: res?.resumen?.total ?? total,
+      registrados:
+        res?.resumen?.registrados ??
+        usuarios.filter((u) => u.rol !== "invitado" || Boolean(u.correo)).length,
+      invitados:
+        res?.resumen?.invitados ??
+        usuarios.filter((u) => u.rol === "invitado" && !u.correo).length,
       activos: res?.resumen?.activos ?? usuarios.filter((u) => u.estado === "activo").length,
+      inactivos: res?.resumen?.inactivos ?? usuarios.filter((u) => u.estado === "inactivo").length,
       pendientes: res?.resumen?.pendientes ?? usuarios.filter((u) => u.estado === "pendiente").length,
       bloqueados: res?.resumen?.bloqueados ?? usuarios.filter((u) => u.estado === "bloqueado").length,
       administradores: res?.resumen?.administradores ?? usuarios.filter((u) => u.rol === "administrador").length,
+      estudiantes: res?.resumen?.estudiantes ?? usuarios.filter((u) => u.rol === "usuario").length,
       padres: res?.resumen?.padres ?? usuarios.filter((u) => u.rol === "padre").length,
     },
     catalogos: {
@@ -410,6 +422,7 @@ export type ActualizarUsuarioAdminSolicitud = {
   apodo?: string;
   grupo_edad_id?: string | null;
   avatar_url?: string | null;
+  clave_avatar?: string | null;
   prefiere_audio?: boolean;
   tamano_texto_preferido?: "pequeno" | "mediano" | "grande";
   club_ids?: string[];
@@ -435,6 +448,7 @@ export type InvitarUsuarioAdminSolicitud = {
   apodo?: string;
   grupo_edad_id?: string | null;
   club_id?: string | null;
+  clave_avatar?: string | null;
   redirect_to?: string;
 };
 
@@ -452,6 +466,7 @@ export type CrearMenorAdminSolicitud = {
   tutor_id?: string | null;
   relacion?: string;
   club_id?: string | null;
+  clave_avatar?: string | null;
   prefiere_audio?: boolean;
   tamano_texto_preferido?: "pequeno" | "mediano" | "grande";
 };
@@ -489,6 +504,23 @@ export type AjustesAdmin = {
 
 export type ActualizarAjustesAdminSolicitud = Partial<Pick<AjustesAdmin, "nombre_plataforma" | "correo_soporte" | "zona_horaria" | "notas_obligatorias_cambios" | "notas_obligatorias_rechazo">>;
 
+function limpiarTextoAjusteCliente(valor: unknown, porDefecto: string | null): string | null {
+  if (valor === null || valor === undefined) return porDefecto;
+  if (typeof valor !== "string") return porDefecto;
+  const limpio = valor.trim();
+  if (!limpio || limpio === "null") return porDefecto;
+  if (limpio.length >= 2 && limpio.startsWith('"') && limpio.endsWith('"')) {
+    try {
+      const parseado = JSON.parse(limpio);
+      if (parseado === null) return porDefecto;
+      if (typeof parseado === "string") return parseado.trim() || porDefecto;
+    } catch {
+      return limpio.slice(1, -1).trim() || porDefecto;
+    }
+  }
+  return limpio;
+}
+
 function normalizarRespuestaAjustes(res: Partial<AjustesAdmin> | { ajustes?: Partial<AjustesAdmin> }): AjustesAdmin {
   const raw =
     res && typeof res === "object" && "ajustes" in res && res.ajustes
@@ -496,9 +528,9 @@ function normalizarRespuestaAjustes(res: Partial<AjustesAdmin> | { ajustes?: Par
       : (res as Partial<AjustesAdmin>);
   return {
     id: raw?.id ?? "ajustes-1",
-    nombre_plataforma: raw?.nombre_plataforma || "Semillas",
-    correo_soporte: raw?.correo_soporte ?? null,
-    zona_horaria: raw?.zona_horaria || "America/Guayaquil",
+    nombre_plataforma: limpiarTextoAjusteCliente(raw?.nombre_plataforma, "Semillas") ?? "Semillas",
+    correo_soporte: limpiarTextoAjusteCliente(raw?.correo_soporte, null),
+    zona_horaria: limpiarTextoAjusteCliente(raw?.zona_horaria, "America/Guayaquil") ?? "America/Guayaquil",
     notas_obligatorias_cambios: Boolean(raw?.notas_obligatorias_cambios ?? false),
     notas_obligatorias_rechazo: Boolean(raw?.notas_obligatorias_rechazo ?? true),
     creado_en: raw?.creado_en ?? new Date().toISOString(),
@@ -732,6 +764,8 @@ export type ResumenAdminDetallado = {
     temas: number;
     publicados: number;
     usuarios_activos: number;
+    usuarios_registrados?: number;
+    usuarios_totales?: number;
     actividades: number;
     clubes_activos: number;
     pendientes_revision: number;

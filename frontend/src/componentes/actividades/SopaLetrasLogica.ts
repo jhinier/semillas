@@ -16,6 +16,17 @@ interface PlacementResult {
   palabrasColocadas: string[];
 }
 
+export function normalizarPalabraSopa(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/Ñ/g, "__ENIE__")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/__ENIE__/g, "Ñ")
+    .replace(/[^A-ZÑ]/g, "");
+}
+
 export function generarSopaDeLetras(
   palabras: string[],
   numFilas: number,
@@ -26,7 +37,7 @@ export function generarSopaDeLetras(
 
   const limpias = [...new Set(
     palabras
-      .map((w) => w.trim().toUpperCase().replace(/\s+/g, ""))
+      .map(normalizarPalabraSopa)
       .filter((w) => w.length >= 2),
   )].sort((a, b) => b.length - a.length);
 

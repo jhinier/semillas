@@ -85,7 +85,7 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
     setCompleted(false);
   }, [bancoPalabras]);
 
-  const handleSeleccionarOpcion = (palabra: string) => {
+  const handleSeleccionarOpcion = (palabra: string, opcionIndex: number) => {
     const primerHuecoVacioIndex = partes.findIndex(
       (parte, idx) => parte.tipo === "hueco" && !respuestasUsuario[idx],
     );
@@ -93,7 +93,7 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
     if (primerHuecoVacioIndex !== -1) {
       void playSound("siguiente");
       setRespuestasUsuario((prev) => ({ ...prev, [primerHuecoVacioIndex]: palabra }));
-      setOpcionesDisponibles((prev) => prev.filter((op) => op !== palabra));
+      setOpcionesDisponibles((prev) => prev.filter((_, idx) => idx !== opcionIndex));
       setErrores((prev) => prev.filter((e) => e !== primerHuecoVacioIndex));
     }
   };
@@ -120,6 +120,9 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
   };
 
   const handleComprobar = () => {
+    const huecosTotales = partes.filter((p) => p.tipo === "hueco").length;
+    if (huecosTotales === 0) return;
+
     let tieneError = false;
     const nuevosErrores: number[] = [];
     const nuevosAciertos: number[] = [];
@@ -131,7 +134,7 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
           parte.respuesta?.trim().toLowerCase()
         ) {
           nuevosAciertos.push(index);
-        } else if (respuestasUsuario[index]) {
+        } else {
           tieneError = true;
           nuevosErrores.push(index);
         }
@@ -223,15 +226,10 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
               <div className="flex flex-wrap justify-center gap-4">
                 {opcionesDisponibles.map((opcion, index) => (
                   <button
-                    key={index}
+                    key={`${opcion}-${index}`}
                     type="button"
-                    onClick={() => handleSeleccionarOpcion(opcion)}
-                    style={{
-                      backgroundColor: "#f8fafc",
-                      color: "#0f172a",
-                      borderColor: "#cbd5e1",
-                    }}
-                    className="px-4 md:px-6 py-2 md:py-3 border-2 rounded-xl md:rounded-2xl font-black text-base md:text-xl shadow-sm hover:border-violet-400 hover:text-violet-600 hover:-translate-y-1 hover:shadow-md active:translate-y-0 transition-all cursor-pointer"
+                    onClick={() => handleSeleccionarOpcion(opcion, index)}
+                    className="px-4 md:px-6 py-2 md:py-3 border-2 border-slate-300 bg-slate-50 text-slate-900 rounded-xl md:rounded-2xl font-black text-base md:text-xl shadow-sm hover:border-violet-400 hover:text-violet-600 hover:-translate-y-1 hover:shadow-md active:translate-y-0 transition-all cursor-pointer dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:border-violet-400 dark:hover:text-violet-300"
                   >
                     {opcion}
                   </button>

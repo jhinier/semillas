@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Clock3, Trophy, LayoutGrid, Users, Sparkles, BookOpenText } from "lucide-react";
+import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 
 export interface ThemePreviewHeaderProps {
   theme?: {
@@ -13,7 +14,8 @@ export interface ThemePreviewHeaderProps {
     actualizado_en?: string | null;
     publicado_en?: string | null;
     slug?: string | null;
-    portada_recurso?: { url_publica?: string | null } | null;
+    portada_recurso_id?: string | null;
+    portada_recurso?: { id?: string | null; url_publica?: string | null } | null;
     grupos_edad?: Array<{ id: string; nombre?: string | null }> | null;
     senda?: { nombre?: string | null } | null;
     versiculo_clave?: {
@@ -94,8 +96,15 @@ export function ThemePreviewHeader({
 
         <div className="border-t border-slate-100 bg-amber-50/30 p-6 lg:border-l lg:border-t-0 lg:p-8">
           <div className="overflow-hidden rounded-[1.75rem] border border-slate-100 bg-white shadow-sm">
-            {portadaUrl ? (
-              <img src={portadaUrl} alt={`Portada de ${theme?.titulo ?? "tema"}`} className="aspect-[4/3] w-full object-cover" />
+            {portadaUrl || theme?.portada_recurso_id || theme?.portada_recurso?.id ? (
+              <ResolvedMediaImage
+                resourceId={theme?.portada_recurso_id ?? theme?.portada_recurso?.id}
+                rawUrl={portadaUrl}
+                fallbackHint={theme?.titulo}
+                useIlustracionFallback
+                alt={`Portada de ${theme?.titulo ?? "tema"}`}
+                className="aspect-[4/3] w-full object-cover"
+              />
             ) : (
               <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 px-6 text-center text-slate-400">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-50 text-green-600">

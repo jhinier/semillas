@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Layers3, Clock3, Sparkles, NotebookPen, Eye } from "lucide-react";
+import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 import { formatElapsed } from "./theme-view.utils";
 
 interface ThemeCrecerHeaderProps {
@@ -7,7 +8,8 @@ interface ThemeCrecerHeaderProps {
     titulo?: string | null;
     objetivo?: string | null;
     actualizado_en?: string | null;
-    portada_recurso?: { url_publica?: string | null } | null;
+    portada_recurso_id?: string | null;
+    portada_recurso?: { id?: string | null; url_publica?: string | null } | null;
     senda?: { nombre?: string | null } | null;
   };
   portadaUrl: string | null;
@@ -58,7 +60,7 @@ export function ThemeCrecerHeader({
             <p className="text-[10px] font-bold uppercase tracking-[0.34em] text-white/60">
               Editor CRECER
             </p>
-            <h1 className="max-w-3xl text-3xl font-black leading-tight sm:text-4xl lg:text-5xl">
+            <h1 className="max-w-3xl text-3xl font-black leading-tight !text-white text-white drop-shadow-sm sm:text-4xl lg:text-5xl">
               {theme?.titulo ?? "Sin título"}
             </h1>
             <p className="max-w-3xl text-sm leading-7 text-white/82 sm:text-[15px]">
@@ -75,8 +77,15 @@ export function ThemeCrecerHeader({
 
         <div className="overflow-hidden rounded-[1.75rem] border border-white/15 bg-white/10 p-4 backdrop-blur">
           <div className="overflow-hidden rounded-[1.5rem] border border-white/15 bg-white/10">
-            {portadaUrl ? (
-              <img src={portadaUrl} alt={`Portada de ${theme?.titulo ?? "tema"}`} className="aspect-[4/3] w-full object-cover" />
+            {portadaUrl || theme?.portada_recurso_id || theme?.portada_recurso?.id ? (
+              <ResolvedMediaImage
+                resourceId={theme?.portada_recurso_id ?? theme?.portada_recurso?.id}
+                rawUrl={portadaUrl}
+                fallbackHint={theme?.titulo}
+                useIlustracionFallback
+                alt={`Portada de ${theme?.titulo ?? "tema"}`}
+                className="aspect-[4/3] w-full object-cover"
+              />
             ) : (
               <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 px-6 text-center text-white/72">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/12">

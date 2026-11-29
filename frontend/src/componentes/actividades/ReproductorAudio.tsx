@@ -65,29 +65,31 @@ export function ReproductorAudio({ src, onEnded, onTimeUpdate }: ReproductorAudi
   };
 
   return (
-    <div className="w-full max-w-sm bg-[#FDF9EA] rounded-3xl overflow-hidden shadow-sm border border-amber-100 flex flex-col relative">
-      <div className="w-full relative overflow-hidden bg-amber-50 group flex-1">
-        <div className="absolute inset-0 bg-gradient-to-t from-[#FDF9EA] via-transparent to-transparent opacity-90" />
+    <div className="w-full max-w-sm mx-auto md:mx-0 bg-[#FDF9EA] dark:bg-slate-800 rounded-3xl overflow-hidden shadow-sm border border-amber-100 dark:border-slate-700 flex flex-col relative">
+      <div className="w-full min-h-[148px] md:min-h-[190px] relative overflow-hidden bg-gradient-to-br from-amber-100/80 to-orange-100/70 dark:from-amber-950/60 dark:to-slate-900 group flex-1 flex items-center justify-center">
+        <div className="absolute inset-0 bg-gradient-to-t from-[#FDF9EA] dark:from-slate-800 via-transparent to-transparent opacity-90" />
         <button
+          type="button"
+          aria-label={isPlaying ? "Pausar audio" : "Reproducir audio"}
           onClick={togglePlay}
-          className="absolute bottom-6 right-6 w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all text-amber-600 z-10"
+          className="w-16 h-16 bg-white dark:bg-slate-900 rounded-full flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-all text-amber-600 dark:text-amber-400 z-10"
         >
           {isPlaying ? (
-            <Pause className="w-8 h-8 fill-amber-600" />
+            <Pause className="w-8 h-8 fill-amber-600 dark:fill-amber-400" />
           ) : (
-            <Play className="w-8 h-8 fill-amber-600 ml-1" />
+            <Play className="w-8 h-8 fill-amber-600 dark:fill-amber-400 ml-1" />
           )}
         </button>
       </div>
 
-      <div className="px-5 pb-5 pt-6 flex flex-col relative z-20 shrink-0">
-        <div className="text-amber-700 font-bold tracking-[0.2em] text-xs uppercase mb-3 flex justify-between items-center">
+      <div className="px-5 pb-5 pt-4 flex flex-col relative z-20 shrink-0">
+        <div className="text-amber-700 dark:text-amber-300 font-bold tracking-[0.2em] text-xs uppercase mb-3 flex justify-between items-center">
           <span>Actividad Audio</span>
           <Music className={`w-4 h-4 ${isPlaying ? "animate-bounce" : ""}`} />
         </div>
 
         <div
-          className="w-full mt-6 bg-amber-200/50 h-3 rounded-full overflow-hidden cursor-pointer group/progress relative"
+          className="w-full mt-3 bg-amber-200/50 dark:bg-slate-700 h-3 rounded-full overflow-hidden cursor-pointer group/progress relative"
           onClick={handleSeek}
         >
           <div
@@ -97,7 +99,7 @@ export function ReproductorAudio({ src, onEnded, onTimeUpdate }: ReproductorAudi
           <div className="absolute inset-0 bg-black/5 opacity-0 group-hover/progress:opacity-100 transition-opacity" />
         </div>
 
-        <div className="flex justify-between text-xs text-slate-500 mt-2 font-medium">
+        <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 mt-2 font-medium">
           <span>{formatTime(currentTime)}</span>
           <span>{formatTime(duration)}</span>
         </div>

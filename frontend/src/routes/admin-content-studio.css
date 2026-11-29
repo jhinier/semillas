@@ -218,9 +218,14 @@
 .admin-completeness-item{display:flex;align-items:center;justify-content:space-between;gap:.9rem;padding:.85rem 1rem;border-radius:.85rem;background:var(--admin-bg-muted);color:var(--admin-text-muted);font-size:.72rem;font-weight:750}
 .admin-completeness-item>span:first-child{min-width:0;flex:1;line-height:1.35;overflow-wrap:anywhere;word-break:break-word}
 .admin-completeness-item>:last-child{flex-shrink:0}
-.admin-completeness-item--complete{background:rgba(22,163,74,.15);color:var(--admin-accent-success)}
-.admin-completeness-item--attention{background:rgba(239,68,68,.1);color:#dc2626}
-.dark .admin-completeness-item--attention,[data-theme="admin-dark"] .admin-completeness-item--attention{background:rgba(127,29,29,.25);color:#fca5a5}
+.admin-completeness-item--complete{background:rgba(22,163,74,.15);color:var(--admin-accent-success);border:1px solid rgba(22,163,74,.25)}
+.admin-completeness-item--attention{background:rgba(239,68,68,.11);color:#dc2626;border:1px solid rgba(239,68,68,.38)}
+button.admin-completeness-item--attention{width:100%;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .12s ease}
+button.admin-completeness-item--attention:hover{background:rgba(239,68,68,.17);border-color:#ef4444;transform:translateY(-1px)}
+.dark .admin-completeness-item--attention,[data-theme="admin-dark"] .admin-completeness-item--attention{background:rgba(127,29,29,.32);color:#fca5a5;border-color:rgba(248,113,113,.48)}
+.dark button.admin-completeness-item--attention:hover,[data-theme="admin-dark"] button.admin-completeness-item--attention:hover{background:rgba(153,27,27,.45);border-color:#f87171}
+.admin-matrix-dot--missing{background:rgba(239,68,68,.12)!important;color:#dc2626!important;border:1px solid rgba(239,68,68,.38)}
+.dark .admin-matrix-dot--missing,[data-theme="admin-dark"] .admin-matrix-dot--missing{background:rgba(127,29,29,.35)!important;color:#fca5a5!important;border-color:rgba(248,113,113,.45)}
 .admin-completeness-ring{display:grid;width:7.5rem;height:7.5rem;place-items:center;margin:1rem auto;border-radius:999px;background:conic-gradient(var(--admin-accent-success) calc(var(--progress)*1%),var(--admin-bg-muted) 0);position:relative}
 .admin-completeness-ring:after{content:"";position:absolute;inset:.7rem;border-radius:inherit;background:var(--admin-bg-surface)}
 .admin-completeness-ring strong{position:relative;z-index:1;font-size:1.55rem;color:var(--admin-text-heading);font-weight:950}
@@ -2445,7 +2450,9 @@
 .admin-student-lesson__visual-shade{
   position:absolute;
   inset:0;
-  background:linear-gradient(180deg,transparent 35%,rgba(15,23,42,.78));
+  z-index:1;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(15,23,42,.1) 18%,rgba(15,23,42,.54) 56%,rgba(15,23,42,.88) 100%);
 }
 
 .admin-student-lesson__visual-copy{
@@ -2453,28 +2460,46 @@
   right:1.4rem;
   bottom:1.4rem;
   left:1.4rem;
-  color:#fff;
+  z-index:2;
+  color:#ffffff !important;
 }
 
 .admin-student-lesson__visual-copy span{
+  display:inline-flex;
+  align-items:center;
+  padding:.28rem .64rem;
+  border:1px solid rgba(255,255,255,.32);
+  border-radius:999px;
+  background:rgba(15,23,42,.62);
+  backdrop-filter:blur(6px);
+  color:#ffffff !important;
   font-size:.62rem;
   font-weight:900;
   letter-spacing:.12em;
+  text-shadow:0 1px 4px rgba(2,6,23,.72);
 }
 
-.admin-student-lesson__visual-copy h2{
-  margin-top:.3rem;
+.admin-student-lesson__visual-copy h1,
+.admin-student-lesson__visual-copy h2,
+.admin-student-lesson__visual-copy h3,
+.admin-student-lesson__visual-copy strong{
+  margin-top:.38rem;
+  color:#ffffff !important;
   font-size:2rem;
   font-weight:950;
+  line-height:1.06;
   letter-spacing:-.04em;
+  text-shadow:0 2px 14px rgba(2,6,23,.85),0 1px 3px rgba(2,6,23,.72);
 }
 
 .admin-student-lesson__visual-copy p{
   max-width:30rem;
-  margin-top:.35rem;
-  color:rgba(255,255,255,.84);
-  font-size:.78rem;
+  margin-top:.38rem;
+  color:rgba(255,255,255,.95) !important;
+  font-size:.8rem;
+  font-weight:650;
   line-height:1.5;
+  text-shadow:0 1px 8px rgba(2,6,23,.82);
 }
 
 .admin-student-lesson__content{

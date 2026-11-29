@@ -16,6 +16,7 @@ import {
 import { queryClient } from "../app/query-client";
 import "./app.css";
 import "./admin-content-studio.css";
+import "../features/admin/componentes/admin-select.css";
 
 export const Route = createFileRoute("/admin")({
   beforeLoad: async ({ location }) => {

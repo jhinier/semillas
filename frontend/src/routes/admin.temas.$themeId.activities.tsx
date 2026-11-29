@@ -1,18 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
-  Copy,
-  Eye,
-  Gamepad2,
   Loader2,
-  Pencil,
-  Plus,
   Search,
-  Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +24,7 @@ import {
   type ActividadAdmin,
 } from "../features/admin/admin.api";
 import { ThemeWorkflowStepper } from "../features/admin/componentes/temas/theme-workflow-stepper";
+import { AdminSelect } from "../features/admin/componentes/admin-select";
 import {
   actualizarGrupoEdadDelBorrador,
   defaultOptions,
@@ -56,18 +49,24 @@ import {
   prepararOpcionesYConfiguracionActividad,
   sincronizarOpcionesCuestionario,
 } from "@/features/admin/componentes/temas/activity-configuration";
-import { resolverFranjasDelTema } from "@/features/admin/componentes/temas";
+import {
+  MethodologyActivitiesPanel,
+  resolverFranjasDelTema,
+  type AddMethodologyActivityParams,
+} from "@/features/admin/componentes/temas";
 import {
   ActivityEditorWorkspace,
   type ActivityEditorTab,
 } from "@/features/admin/componentes/temas/activity-editor-workspace";
-import { getActivityTypeDefinition } from "@/features/admin/componentes/temas/activity-type-catalog";
 import "./admin-activities-studio.css";
 
 type ActivityRouteSearch = {
   form?: "nueva" | "editar";
   actividadId?: string;
   tab?: ActivityEditorTab;
+  pasoCodigo?: string;
+  tipoCodigo?: string;
+  grupoEdadId?: string;
 };
 
 export const Route = createFileRoute("/admin/temas/$themeId/activities")({
@@ -76,6 +75,9 @@ export const Route = createFileRoute("/admin/temas/$themeId/activities")({
     form: search.form === "nueva" || search.form === "editar" ? search.form : undefined,
     actividadId: typeof search.actividadId === "string" ? search.actividadId : undefined,
     tab: isEditorTab(search.tab) ? search.tab : undefined,
+    pasoCodigo: typeof search.pasoCodigo === "string" && search.pasoCodigo ? search.pasoCodigo : undefined,
+    tipoCodigo: typeof search.tipoCodigo === "string" && search.tipoCodigo ? search.tipoCodigo : undefined,
+    grupoEdadId: typeof search.grupoEdadId === "string" && search.grupoEdadId ? search.grupoEdadId : undefined,
   }),
 });
 
@@ -174,7 +176,7 @@ function AdminThemeActivitiesPage() {
         tipo_paso: {
           id: tipo.id,
           codigo: tipo.codigo,
-          nombre: `${tipo.nombre} (se creará al guardar)`,
+          nombre: tipo.nombre,
           descripcion: tipo.descripcion ?? null,
           orden: tipo.orden,
           color_hex: tipo.color_hex ?? null,
@@ -203,6 +205,13 @@ function AdminThemeActivitiesPage() {
 
   useEffect(() => {
     if (!allowedGroups.length || themeQuery.isLoading) return;
+    if (search.grupoEdadId && allowedGroups.some((g) => g.id === search.grupoEdadId)) {
+      if (selectedAge !== search.grupoEdadId) {
+        ageSelectedByUser.current = true;
+        setSelectedAge(search.grupoEdadId);
+      }
+      return;
+    }
     if (selectedAge && !allowedGroups.some((g) => g.id === selectedAge)) {
       ageSelectedByUser.current = false;
       setSelectedAge(allowedGroups[0]!.id);
@@ -219,7 +228,7 @@ function AdminThemeActivitiesPage() {
     if ((activityCountsByAge[selectedAge] ?? 0) === 0 && groupWithActivities) {
       setSelectedAge(groupWithActivities.id);
     }
-  }, [activityCountsByAge, allowedGroups, search.form, selectedAge, themeQuery.data?.grupos_edad, themeQuery.isLoading]);
+  }, [activityCountsByAge, allowedGroups, search.form, search.grupoEdadId, selectedAge, themeQuery.data?.grupos_edad, themeQuery.isLoading]);
 
   useEffect(() => {
     if (search.form !== "nueva") {
@@ -238,21 +247,35 @@ function AdminThemeActivitiesPage() {
       return;
     }
 
-    const firstType = typesQuery.data[0];
+    const matchedType =
+      (search.tipoCodigo
+        ? typesQuery.data.find((t) => t.codigo.toLowerCase() === search.tipoCodigo?.toLowerCase())
+        : undefined) ?? typesQuery.data[0];
+    const matchedStep =
+      (search.pasoCodigo
+        ? combinedSteps.find(
+            (s) => s.tipo_paso?.codigo?.toLowerCase() === search.pasoCodigo?.toLowerCase(),
+          )
+        : undefined) ?? combinedSteps[0];
+    const targetAge =
+      search.grupoEdadId && allowedGroups.some((g) => g.id === search.grupoEdadId)
+        ? search.grupoEdadId
+        : selectedAge;
+
     const baseOptions = defaultOptions.map((option) => ({ ...option }));
-    const initialConfig = normalizarConfiguracionActividad(firstType?.codigo ?? "", {}, baseOptions);
+    const initialConfig = normalizarConfiguracionActividad(matchedType?.codigo ?? "", {}, baseOptions);
     setDraft({
       ...emptyDraft,
-      grupo_edad_id: selectedAge,
-      paso_id: combinedSteps[0]?.id ?? "",
-      tipo_actividad_id: firstType?.id ?? "",
+      grupo_edad_id: targetAge,
+      paso_id: matchedStep?.id ?? "",
+      tipo_actividad_id: matchedType?.id ?? "",
       configuracion: initialConfig,
       opciones: baseOptions,
     });
     setConfigText(JSON.stringify(initialConfig, null, 2));
     setIsDirty(false);
     newFormInitialized.current = true;
-  }, [search.form, selectedAge, combinedSteps, typesQuery.data]);
+  }, [allowedGroups, search.form, search.grupoEdadId, search.pasoCodigo, search.tipoCodigo, selectedAge, combinedSteps, typesQuery.data]);
 
   useEffect(() => {
     if (search.form !== "editar") {
@@ -359,8 +382,18 @@ function AdminThemeActivitiesPage() {
     navigate({ to: "/admin/temas/$themeId/detalle", params: { themeId } });
   };
 
-  const openNew = () => {
-    navigate({ search: { form: "nueva", tab: "contexto" } });
+  const openNew = (params?: AddMethodologyActivityParams) => {
+    newFormInitialized.current = false;
+    const tieneFaseYTipo = Boolean(params?.pasoCodigo && params?.tipoCodigo);
+    navigate({
+      search: {
+        form: "nueva",
+        tab: tieneFaseYTipo ? "contenido" : "contexto",
+        pasoCodigo: params?.pasoCodigo,
+        tipoCodigo: params?.tipoCodigo,
+        grupoEdadId: selectedAge || undefined,
+      },
+    });
   };
 
   const openEdit = (activityId: string, tab: ActivityEditorTab = "contexto") => {
@@ -614,19 +647,9 @@ function AdminThemeActivitiesPage() {
           <div>
             <span className="admin-eyebrow">Paso 4 de 5 · Actividades interactivas</span>
             <h1>Actividades del tema</h1>
-            <p><strong>{themeQuery.data.titulo}</strong> · agrega juegos o cuestionarios por edad y momento CRECER.</p>
+            <p><strong>{themeQuery.data.titulo}</strong> · administra el listado por fase CRECER, edita o agrega actividades.</p>
           </div>
         </div>
-        {!isFormOpen ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="admin-secondary-button" onClick={() => setShowReuseDialog(true)}>
-              <Copy size={16} /> Reutilizar existente
-            </button>
-            <button type="button" className="admin-primary-button" onClick={openNew}>
-              <Plus size={17} /> Agregar actividad
-            </button>
-          </div>
-        ) : null}
       </header>
 
       <ThemeWorkflowStepper
@@ -707,45 +730,27 @@ function AdminThemeActivitiesPage() {
             </section>
           )}
 
-          <section className="admin-activity-sequence-board">
-            <header>
-              <div><span className="admin-eyebrow">Secuencia editorial</span><h2>{activities.length} {activities.length === 1 ? "actividad" : "actividades"}</h2></div>
-              <p>El orden de esta lista es el orden que seguirá el estudiante dentro del recorrido.</p>
-            </header>
-
-            {activitiesQuery.isLoading ? (
-              <div className="admin-activity-loading"><Loader2 className="animate-spin" /><span>Cargando secuencia…</span></div>
-            ) : activities.length === 0 ? (
-              <div className="admin-activity-empty-state">
-                <span><Gamepad2 size={25} /></span>
-                <h3>Esta franja todavía no tiene actividades</h3>
-                <p>Crea una nueva actividad o reutiliza alguna que ya exista en otro tema o franja de edad.</p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button type="button" className="admin-primary-button" onClick={openNew}><Plus size={17} /> Crear nueva actividad</button>
-                  <button type="button" className="admin-secondary-button" onClick={() => setShowReuseDialog(true)}><Copy size={16} /> Reutilizar existente</button>
-                </div>
-              </div>
-            ) : (
-              <div className="admin-activity-sequence-list">
-                {activities.map((activity, index) => (
-                  <ActivitySequenceRow
-                    key={activity.id}
-                    activity={activity}
-                    index={index}
-                    total={activities.length}
-                    steps={combinedSteps}
-                    onMove={moveActivity}
-                    onEdit={() => openEdit(activity.id)}
-                    onPreview={() => openEdit(activity.id, "preview")}
-                    onDuplicate={() => duplicateMutation.mutate(activity.id)}
-                    onDelete={() => {
-                      if (window.confirm(`¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`)) deleteMutation.mutate(activity.id);
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+          {activitiesQuery.isLoading ? (
+            <div className="admin-activity-loading"><Loader2 className="animate-spin" /><span>Cargando actividades por fase…</span></div>
+          ) : (
+            <MethodologyActivitiesPanel
+              steps={combinedSteps}
+              activities={activities}
+              activityTypes={typesQuery.data ?? []}
+              ageGroupName={allowedGroups.find((g) => g.id === selectedAge)?.nombre ?? null}
+              onAddActivity={(params) => openNew(params)}
+              onEditActivity={(id) => openEdit(id)}
+              onPreviewActivity={(id) => openEdit(id, "preview")}
+              onDuplicateActivity={(id) => duplicateMutation.mutate(id)}
+              onDeleteActivity={(activity) => {
+                if (window.confirm(`¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`)) {
+                  deleteMutation.mutate(activity.id);
+                }
+              }}
+              onMoveActivity={moveActivity}
+              onOpenReuse={() => setShowReuseDialog(true)}
+            />
+          )}
 
           <div className="admin-step-footer-bar">
             <button
@@ -805,32 +810,36 @@ function AdminThemeActivitiesPage() {
                     placeholder="Buscar por título, consigna o tema…"
                   />
                 </label>
-                <select
+                <AdminSelect
+                  variant="filter"
+                  ariaLabel="Filtrar por tipo"
                   value={reuseTypeCode}
-                  onChange={(e) => setReuseTypeCode(e.target.value)}
-                  aria-label="Filtrar por tipo"
-                  className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-xs font-bold"
-                >
-                  <option value="">Todos los tipos</option>
-                  {(typesQuery.data ?? []).map((type) => (
-                    <option key={type.id} value={type.codigo}>{type.nombre}</option>
-                  ))}
-                </select>
+                  onChange={setReuseTypeCode}
+                  options={[
+                    { value: "", label: "Todos los tipos" },
+                    ...(typesQuery.data ?? []).map((type) => ({
+                      value: type.codigo,
+                      label: type.nombre,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs">
                 <span className="font-bold text-slate-600 dark:text-slate-300">Momento CRECER destino:</span>
-                <select
-                  value={reuseTargetStepId}
-                  onChange={(e) => setReuseTargetStepId(e.target.value)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs font-bold"
-                >
-                  {combinedSteps.map((step) => (
-                    <option key={step.id} value={step.id}>
-                      {step.tipo_paso?.nombre ?? "Momento"}
-                    </option>
-                  ))}
-                </select>
+                <div className="min-w-[200px]">
+                  <AdminSelect
+                    size="sm"
+                    variant="field"
+                    ariaLabel="Momento CRECER destino"
+                    value={reuseTargetStepId}
+                    onChange={setReuseTargetStepId}
+                    options={combinedSteps.map((step) => ({
+                      value: step.id,
+                      label: step.tipo_paso?.nombre ?? "Momento",
+                    }))}
+                  />
+                </div>
               </div>
             </div>
 
@@ -873,56 +882,6 @@ function AdminThemeActivitiesPage() {
         </div>
       ) : null}
     </div>
-  );
-}
-
-function ActivitySequenceRow({
-  activity,
-  index,
-  total,
-  steps,
-  onMove,
-  onEdit,
-  onPreview,
-  onDuplicate,
-  onDelete,
-}: {
-  activity: ActividadAdmin;
-  index: number;
-  total: number;
-  steps: Array<{ id: string; tipo_paso?: { nombre?: string | null } | null }>;
-  onMove: (id: string, direction: -1 | 1) => void;
-  onEdit: () => void;
-  onPreview: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-}) {
-  const type = getActivityTypeDefinition(activity.tipo_actividad?.codigo);
-  const Icon = type.icono;
-  const step = steps.find((item) => item.id === activity.paso_id);
-
-  return (
-    <article className="admin-activity-sequence-row">
-      <div className="admin-activity-sequence-row__order">
-        <strong>{String(index + 1).padStart(2, "0")}</strong>
-        <div>
-          <button type="button" disabled={index === 0} onClick={() => onMove(activity.id, -1)} aria-label="Subir actividad"><ArrowUp size={14} /></button>
-          <button type="button" disabled={index === total - 1} onClick={() => onMove(activity.id, 1)} aria-label="Bajar actividad"><ArrowDown size={14} /></button>
-        </div>
-      </div>
-      <span className={`admin-activity-type-icon admin-activity-type-icon--${type.tono}`}><Icon size={20} /></span>
-      <div className="admin-activity-sequence-row__copy">
-        <div><h3>{activity.titulo}</h3><span>{activity.tipo_actividad?.nombre ?? type.nombre}</span></div>
-        <p>{activity.consigna}</p>
-        <div className="admin-activity-meta"><span>{step?.tipo_paso?.nombre ?? "Sin momento"}</span><span>{activity.xp_recompensa} XP</span><span>{activity.obligatorio ? "Obligatoria" : "Opcional"}</span></div>
-      </div>
-      <div className="admin-activity-sequence-row__actions">
-        <button type="button" onClick={onPreview} aria-label="Vista previa"><Eye size={16} /></button>
-        <button type="button" onClick={onEdit} aria-label="Editar"><Pencil size={16} /></button>
-        <button type="button" onClick={onDuplicate} aria-label="Duplicar"><Copy size={16} /></button>
-        <button type="button" className="admin-danger-icon" onClick={onDelete} aria-label="Eliminar"><Trash2 size={16} /></button>
-      </div>
-    </article>
   );
 }
 

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AdminSelect } from "@/features/admin/componentes/admin-select";
 import { unirClases } from "@/lib/utilidades";
 
 export type PaginacionProps = {
@@ -103,17 +104,20 @@ export function Paginacion({
       </div>
 
       {onCambiarPorPagina && (
-        <select
-          value={porPagina}
-          onChange={(e) => onCambiarPorPagina(Number(e.target.value))}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-600 focus:outline-none cursor-pointer"
-        >
-          {opcionesPorPagina.map((n) => (
-            <option key={n} value={n}>
-              {n} por página
-            </option>
-          ))}
-        </select>
+        <div className="w-36 shrink-0">
+          <AdminSelect
+            size="sm"
+            variant="filter"
+            align="right"
+            ariaLabel="Elementos por página"
+            value={String(porPagina)}
+            options={opcionesPorPagina.map((n) => ({
+              value: String(n),
+              label: `${n} por página`,
+            }))}
+            onChange={(val) => onCambiarPorPagina(Number(val))}
+          />
+        </div>
       )}
     </div>
   );

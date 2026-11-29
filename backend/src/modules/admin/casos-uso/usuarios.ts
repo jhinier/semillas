@@ -4,7 +4,7 @@ export function crearCasosUsoUsuarios(repositorio: AdminUsersRepository) {
   return {
     listar: (params: Parameters<AdminUsersRepository["listarUsuarios"]>[0]) =>
       repositorio.listarUsuarios(params),
-    obtener: (usuarioId: string) => repositorio.obtenerUsuario(usuarioId),
+    obtener: (usuarioId: string, actorId?: string) => repositorio.obtenerUsuario(usuarioId, actorId),
     actualizar: (
       usuarioId: string,
       body: Parameters<AdminUsersRepository["actualizarUsuario"]>[1],

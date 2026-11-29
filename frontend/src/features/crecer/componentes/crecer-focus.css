@@ -127,37 +127,50 @@
 .crecer-focus__visual-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(15, 23, 42, .72), rgba(15, 23, 42, .18) 72%, transparent);
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(15, 23, 42, .12) 14%, rgba(15, 23, 42, .52) 56%, rgba(15, 23, 42, .86) 100%);
 }
 .crecer-focus__visual-copy {
   position: absolute;
   inset: auto 1rem 1rem;
+  z-index: 2;
   max-width: 26rem;
-  color: #fff;
+  color: #ffffff !important;
 }
 .crecer-focus__visual-copy span {
   display: inline-flex;
   margin-bottom: .35rem;
   padding: .3rem .65rem;
-  border: 1px solid rgba(255,255,255,.28);
+  border: 1px solid rgba(255,255,255,.32);
   border-radius: 999px;
-  background: rgba(255,255,255,.15);
+  background: rgba(15, 23, 42, .62);
+  backdrop-filter: blur(6px);
+  color: #ffffff !important;
   font-size: .66rem;
   font-weight: 900;
   letter-spacing: .12em;
+  text-shadow: 0 1px 4px rgba(2, 6, 23, .72);
 }
-.crecer-focus__visual-copy strong {
+.crecer-focus__visual-copy strong,
+.crecer-focus__visual-copy h1,
+.crecer-focus__visual-copy h2,
+.crecer-focus__visual-copy h3 {
   display: block;
+  color: #ffffff !important;
   font-size: clamp(1.45rem, 6vw, 2rem);
   font-weight: 950;
-  line-height: 1;
+  line-height: 1.05;
+  text-shadow: 0 2px 12px rgba(2, 6, 23, .85), 0 1px 3px rgba(2, 6, 23, .7);
 }
 .crecer-focus__visual-copy p {
   display: none;
   margin-top: .45rem;
-  color: rgba(255,255,255,.92);
+  color: rgba(255,255,255,.95) !important;
   font-size: .85rem;
+  font-weight: 650;
   line-height: 1.45;
+  text-shadow: 0 1px 8px rgba(2, 6, 23, .82);
 }
 
 .crecer-focus__panel {

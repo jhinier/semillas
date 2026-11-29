@@ -1,5 +1,6 @@
 import { FormField } from "@/componentes/ui/form-field";
 import { Boton } from "@/componentes/ui/boton";
+import { AdminSelect } from "../admin-select";
 import { TagInput } from "./TagInput";
 
 type FormularioGeneralProps = {
@@ -52,17 +53,16 @@ export function FormularioGeneral({
         </FormField>
 
         <FormField label="Público objetivo" requerido textoAyuda="Selecciona el grupo de edad principal.">
-          <div className="relative">
-            <select
-              value={targetAudience}
-              onChange={(e) => onTargetAudienceChange(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-[13px] font-semibold text-slate-700 appearance-none focus:border-green-600 focus:outline-hidden cursor-pointer"
-            >
-              <option value="Niños de 6 a 10 años">Niños de 6 a 10 años</option>
-              <option value="Adolescentes de 11 a 15 años">Adolescentes de 11 a 15 años</option>
-            </select>
-            <i className="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none" />
-          </div>
+          <AdminSelect
+            variant="field"
+            ariaLabel="Público objetivo"
+            value={targetAudience}
+            onChange={onTargetAudienceChange}
+            options={[
+              { value: "Niños de 6 a 10 años", label: "Niños de 6 a 10 años" },
+              { value: "Adolescentes de 11 a 15 años", label: "Adolescentes de 11 a 15 años" },
+            ]}
+          />
         </FormField>
       </div>
 
@@ -78,11 +78,14 @@ export function FormularioGeneral({
         </FormField>
 
         <FormField label="Categoría" requerido textoAyuda="Selecciona la categoría principal del tema.">
-          <div className="relative">
-            <select className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-[13px] font-semibold text-slate-700 appearance-none focus:border-green-600 focus:outline-hidden cursor-pointer">
-              <option value="confianza">Confianza en Dios</option>
-            </select>
-            <i className="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none" />
+          <div>
+            <AdminSelect
+              variant="field"
+              ariaLabel="Categoría"
+              value={category || "confianza"}
+              onChange={onCategoryChange}
+              options={[{ value: "confianza", label: "Confianza en Dios" }]}
+            />
 
             <div className="flex flex-wrap gap-1.5 mt-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-violet-200 bg-violet-50 text-[11px] font-extrabold text-violet-600">

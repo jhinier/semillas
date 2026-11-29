@@ -1,4 +1,5 @@
 import { Boton } from "@/componentes/ui/boton";
+import { obtenerAvatarRespaldo, resolverAvatar } from "@/shared/constants/avatares";
 import { FilaListaCompacta } from "@/componentes/ui/fila-lista-compacta";
 import { PanelSeccionAdmin } from "@/componentes/ui/panel-seccion-admin";
 
@@ -70,8 +71,14 @@ export function UpcomingReviewsList({
                 </span>
                 <div className="flex items-center gap-1">
                   <img
-                    src={rev.reviewerAvatar}
+                    src={resolverAvatar(rev.reviewerAvatar, rev.reviewerNombre)}
                     alt={rev.reviewerNombre}
+                    onError={(event) => {
+                      const fallback = obtenerAvatarRespaldo(rev.reviewerNombre);
+                      if (event.currentTarget.src !== fallback) {
+                        event.currentTarget.src = fallback;
+                      }
+                    }}
                     className="h-4 w-4 rounded-full border border-slate-200 object-cover"
                   />
                   <span className="text-[10px] font-bold leading-none text-neutro-oscuro">

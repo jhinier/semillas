@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PanelSeccionAdmin } from "@/componentes/ui/panel-seccion-admin";
+import { AdminSelect } from "../admin-select";
 
 type BarData = {
   dia: string;
@@ -14,8 +15,7 @@ type WeeklyProgressChartProps = {
 export function WeeklyProgressChart({ datos, onPeriodoChange }: WeeklyProgressChartProps) {
   const [periodo, setPeriodo] = useState("esta_semana");
 
-  const handleSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
+  const handleSelect = (val: string) => {
     setPeriodo(val);
     onPeriodoChange?.(val);
   };
@@ -28,14 +28,20 @@ export function WeeklyProgressChart({ datos, onPeriodoChange }: WeeklyProgressCh
       titulo="Progreso semanal"
       descripcion="Contenido publicado por semana"
       accion={
-        <select
-          value={periodo}
-          onChange={handleSelect}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 focus:outline-none focus:ring-1 focus:ring-primario"
-        >
-          <option value="esta_semana">Esta semana</option>
-          <option value="mes_pasado">Mes pasado</option>
-        </select>
+        <div className="min-w-[145px]">
+          <AdminSelect
+            size="sm"
+            variant="filter"
+            align="right"
+            ariaLabel="Periodo del progreso semanal"
+            value={periodo}
+            onChange={handleSelect}
+            options={[
+              { value: "esta_semana", label: "Esta semana" },
+              { value: "mes_pasado", label: "Mes pasado" },
+            ]}
+          />
+        </div>
       }
       contenidoClassName="border-b border-slate-100 pb-1"
     >

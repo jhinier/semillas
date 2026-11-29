@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2, X } from "lucide-react";
 import { crearIdFila, type Afirmacion } from "../activity-config-utils";
 
 export function VerdaderoFalsoBuilder({
@@ -23,31 +23,60 @@ export function VerdaderoFalsoBuilder({
         >
           <input
             aria-label={`Afirmación ${indice + 1}`}
+            placeholder="Ej. Jesús enseñó a amar al prójimo…"
             value={afirmacion.texto}
             onChange={(event) =>
               onChange(
                 filas.map((fila, posicion) =>
-                  posicion === indice ? { ...fila, texto: event.target.value } : fila
-                )
+                  posicion === indice ? { ...fila, texto: event.target.value } : fila,
+                ),
               )
             }
           />
-          <select
+          <div
+            role="radiogroup"
             aria-label={`Valor de la afirmación ${indice + 1}`}
-            value={afirmacion.es_verdadero ? "verdadera" : "falsa"}
-            onChange={(event) =>
-              onChange(
-                filas.map((fila, posicion) =>
-                  posicion === indice
-                    ? { ...fila, es_verdadero: event.target.value === "verdadera" }
-                    : fila
-                )
-              )
-            }
+            className="inline-flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900"
           >
-            <option value="verdadera">Verdadera</option>
-            <option value="falsa">Falsa</option>
-          </select>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={afirmacion.es_verdadero}
+              onClick={() =>
+                onChange(
+                  filas.map((fila, posicion) =>
+                    posicion === indice ? { ...fila, es_verdadero: true } : fila,
+                  ),
+                )
+              }
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
+                afirmacion.es_verdadero
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              }`}
+            >
+              <Check size={13} /> Verdadera
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!afirmacion.es_verdadero}
+              onClick={() =>
+                onChange(
+                  filas.map((fila, posicion) =>
+                    posicion === indice ? { ...fila, es_verdadero: false } : fila,
+                  ),
+                )
+              }
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition ${
+                !afirmacion.es_verdadero
+                  ? "bg-rose-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              }`}
+            >
+              <X size={13} /> Falsa
+            </button>
+          </div>
           <button
             type="button"
             className="admin-icon-button !h-8 !w-8 !text-red-500"

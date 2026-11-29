@@ -4,6 +4,7 @@ import { ArrowUpDown, Eye, Plus, RefreshCw, Search, ShieldAlert, Users, WifiOff 
 import { toast } from "sonner";
 
 import { Paginacion } from "@/componentes/ui/paginacion";
+import { AdminSelect } from "../admin-select";
 import type { ClubAdminResumen, CrearClubAdminSolicitud } from "../../admin-clubes.api";
 import { useAdminClubes } from "../../hooks/use-admin-clubes";
 
@@ -110,36 +111,36 @@ export function AdminClubesPanelVista({
           />
         </label>
 
-        <label>
-          <span className="sr-only">Filtrar por estado</span>
-          <select
-            aria-label="Filtrar por estado"
+        <div className="min-w-0">
+          <AdminSelect
+            variant="filter"
+            ariaLabel="Filtrar por estado"
+            disabled={!online}
             value={estado.estadoFiltro ?? "activo"}
-            onChange={(evento) => onCambiarEstado?.(evento.target.value as EstadoFiltro)}
-            disabled={!online}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 disabled:bg-slate-100"
-          >
-            <option value="activo">Activos</option>
-            <option value="archivado">Archivados</option>
-            <option value="todos">Todos</option>
-          </select>
-        </label>
+            onChange={(val) => onCambiarEstado?.(val as EstadoFiltro)}
+            options={[
+              { value: "activo", label: "Activos", dotColor: "#159447" },
+              { value: "archivado", label: "Archivados", dotColor: "#64748b" },
+              { value: "todos", label: "Todos" },
+            ]}
+          />
+        </div>
 
-        <label className="relative">
-          <span className="sr-only">Ordenar clubes</span>
-          <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <select
-            aria-label="Ordenar clubes"
-            value={orden}
-            onChange={(evento) => onCambiarOrden?.(evento.target.value as OrdenClubes)}
+        <div className="min-w-0">
+          <AdminSelect
+            variant="filter"
+            ariaLabel="Ordenar clubes"
             disabled={!online}
-            className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 disabled:bg-slate-100"
-          >
-            <option value="recientes">Más recientes</option>
-            <option value="nombre">Nombre A–Z</option>
-            <option value="miembros">Más miembros</option>
-          </select>
-        </label>
+            leadingIcon={<ArrowUpDown className="size-4" />}
+            value={orden}
+            onChange={(val) => onCambiarOrden?.(val as OrdenClubes)}
+            options={[
+              { value: "recientes", label: "Más recientes" },
+              { value: "nombre", label: "Nombre A–Z" },
+              { value: "miembros", label: "Más miembros" },
+            ]}
+          />
+        </div>
       </div>
 
       {estado.error ? (

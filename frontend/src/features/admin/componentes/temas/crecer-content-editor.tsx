@@ -42,6 +42,8 @@ interface CrecerContentEditorProps {
   onUpload: (file: File, type: "imagen" | "audio" | "video", metadata: { titulo: string; textoAlternativo: string }) => void;
   onSave: () => void;
   onOpenReuse?: () => void;
+  onAddActivity?: () => void;
+  activeStepActivityCount?: number;
   nextStepLabel?: string | null;
   onNextStep?: () => void;
   stepNumber?: number;
@@ -142,23 +144,41 @@ export function CrecerContentEditor(props: CrecerContentEditorProps) {
         ) : null}
       </div>
 
-      {props.onNextStep ? (
+      {props.onNextStep || props.onAddActivity ? (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            disabled={props.isPending || props.isUploading}
-            onClick={props.onNextStep}
-            className="admin-secondary-button"
-          >
-            {props.nextStepLabel
-              ? props.isDirty
-                ? `Guardar e ir a ${props.nextStepLabel}`
-                : `Siguiente momento: ${props.nextStepLabel}`
-              : props.isDirty
-                ? "Guardar y diseñar Actividades"
-                : "Continuar al Paso 4: Actividades"}
-            <ArrowRight size={16} />
-          </button>
+          {props.onAddActivity ? (
+            <button
+              type="button"
+              disabled={props.isPending || props.isUploading}
+              onClick={props.onAddActivity}
+              className="admin-secondary-button"
+            >
+              <Plus size={16} />
+              {props.activeStep?.nombre
+                ? `Agregar actividad en ${props.activeStep.nombre}`
+                : "Agregar actividad"}
+              {typeof props.activeStepActivityCount === "number" && props.activeStepActivityCount > 0 ? (
+                <span>{props.activeStepActivityCount}</span>
+              ) : null}
+            </button>
+          ) : null}
+          {props.onNextStep ? (
+            <button
+              type="button"
+              disabled={props.isPending || props.isUploading}
+              onClick={props.onNextStep}
+              className="admin-secondary-button"
+            >
+              {props.nextStepLabel
+                ? props.isDirty
+                  ? `Guardar e ir a ${props.nextStepLabel}`
+                  : `Siguiente momento: ${props.nextStepLabel}`
+                : props.isDirty
+                  ? "Guardar y diseñar Actividades"
+                  : "Continuar al Paso 4: Actividades"}
+              <ArrowRight size={16} />
+            </button>
+          ) : null}
         </div>
       ) : null}
 

@@ -58,17 +58,29 @@ export function AvisoSeccionObligatoria({
   cantidadFaltantes,
   singular,
   plural,
+  onClick,
 }: {
   cantidadFaltantes: number;
   singular: string;
   plural: string;
+  onClick?: () => void;
 }) {
   if (cantidadFaltantes <= 0) return null;
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 dark:border-red-500/40 dark:bg-red-950/50 dark:text-red-300">
-      {cantidadFaltantes === 1 ? singular : `${cantidadFaltantes} ${plural}`}
-    </span>
-  );
+  const className =
+    "inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 dark:border-red-500/40 dark:bg-red-950/50 dark:text-red-300";
+  const texto = cantidadFaltantes === 1 ? singular : `${cantidadFaltantes} ${plural}`;
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${className} cursor-pointer transition hover:bg-red-100 dark:hover:bg-red-950/80`}
+      >
+        {texto} →
+      </button>
+    );
+  }
+  return <span className={className}>{texto}</span>;
 }
 
 /** Clases de contenedor para rejillas de selección (sendas o edades) en estado normal o inválido. */

@@ -16,6 +16,7 @@ import type {
   MediaUsageFilter,
   MediaViewMode,
 } from "../../admin-media.types";
+import { AdminSelect } from "../admin-select";
 
 type Props = {
   searchValue: string;
@@ -94,38 +95,41 @@ export function AdminMediaFilters({
         </label>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="flex min-w-[170px] items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3">
-            <span className="text-xs font-extrabold text-slate-500">Estado</span>
-            <select
+          <div className="min-w-[195px]">
+            <AdminSelect
+              size="lg"
+              variant="filter"
+              ariaLabel="Filtrar por uso y accesibilidad"
               value={usageFilter}
-              onChange={(event) =>
-                onUsageFilterChange(event.target.value as MediaUsageFilter)
-              }
-              aria-label="Filtrar por uso y accesibilidad"
-              className="h-10 flex-1 cursor-pointer bg-transparent py-2 text-sm font-bold text-slate-700 outline-none"
-            >
-              <option value="todos">Todos ({countsByUsage.todos})</option>
-              <option value="usados">En uso ({countsByUsage.usados})</option>
-              <option value="sin_uso">Sin usar ({countsByUsage.sin_uso})</option>
-              <option value="accesibilidad">
-                Accesibilidad pendiente ({countsByUsage.accesibilidad})
-              </option>
-            </select>
-          </label>
+              onChange={(val) => onUsageFilterChange(val as MediaUsageFilter)}
+              options={[
+                { value: "todos", label: "Todos los recursos", count: countsByUsage.todos },
+                { value: "usados", label: "En uso", count: countsByUsage.usados, dotColor: "#159447" },
+                { value: "sin_uso", label: "Sin usar", count: countsByUsage.sin_uso, dotColor: "#64748b" },
+                {
+                  value: "accesibilidad",
+                  label: "Accesibilidad pendiente",
+                  count: countsByUsage.accesibilidad,
+                  dotColor: "#d97706",
+                },
+              ]}
+            />
+          </div>
 
-          <label className="flex min-w-[180px] items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3">
-            <span className="text-xs font-extrabold text-slate-500">Orden</span>
-            <select
+          <div className="min-w-[185px]">
+            <AdminSelect
+              size="lg"
+              variant="filter"
+              ariaLabel="Ordenar recursos"
               value={selectedSort}
-              onChange={(event) => onSortChange(event.target.value)}
-              aria-label="Ordenar recursos"
-              className="h-10 flex-1 cursor-pointer bg-transparent py-2 text-sm font-bold text-slate-700 outline-none"
-            >
-              <option value="recientes">Más recientes</option>
-              <option value="antiguos">Más antiguos</option>
-              <option value="nombre">Nombre A–Z</option>
-            </select>
-          </label>
+              onChange={onSortChange}
+              options={[
+                { value: "recientes", label: "Más recientes" },
+                { value: "antiguos", label: "Más antiguos" },
+                { value: "nombre", label: "Nombre A–Z" },
+              ]}
+            />
+          </div>
 
           <div
             className="inline-flex h-11 items-center rounded-2xl border border-slate-200 bg-slate-50 p-1"

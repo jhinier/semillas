@@ -18,9 +18,15 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState(false);
 
-  const configuracion = actividad.configuracion as Partial<ConfiguracionArrastrarSoltar>;
-  const itemsOriginales = configuracion.items ?? [];
-  const ordenCorrecto = configuracion.orden_correcto ?? [];
+  const configuracion = (actividad.configuracion ?? {}) as Partial<ConfiguracionArrastrarSoltar>;
+  const itemsOriginales = Array.isArray(configuracion.items) ? configuracion.items : [];
+  const ordenCorrecto =
+    Array.isArray(configuracion.orden_correcto) &&
+    configuracion.orden_correcto.length === itemsOriginales.length
+      ? configuracion.orden_correcto
+      : itemsOriginales.map((_, indice) => indice);
+  const itemsKey = itemsOriginales.join("||");
+  const ordenKey = ordenCorrecto.join(",");
 
   // Estado de los items actuales (mezclados inicialmente)
   const [items, setItems] = useState<{ id: number; text: string }[]>([]);
@@ -31,22 +37,22 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
 
   // Mezclar los items solo al inicio, asegurando que no estén en el orden correcto
   useEffect(() => {
+    setCompleted(false);
+    setError(false);
     if (itemsOriginales.length > 0) {
       let mixed = itemsOriginales.map((text, id) => ({ id, text }));
-      // Mezclamos de forma simple (inversa o aleatoria)
       mixed = [...mixed].sort(() => Math.random() - 0.5);
       
-      // Si de casualidad se mezcló en el orden correcto, lo volvemos a desordenar
       const isPerfect = mixed.every((item, idx) => item.id === ordenCorrecto[idx]);
       if (isPerfect && mixed.length > 1) {
-        // Intercambiar los dos primeros
         const temp = mixed[0];
         mixed[0] = mixed[1]!;
         mixed[1] = temp!;
       }
       setItems(mixed);
     }
-  }, [itemsOriginales, ordenCorrecto]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actividad.id, itemsKey, ordenKey]);
 
   // Manejo de Drag and Drop
   const handleSort = () => {
@@ -135,6 +141,7 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
                 {/* Controles de Accesibilidad / Móvil (Flechitas gigantes) */}
                 <div className="flex flex-col sm:flex-row gap-1 sm:gap-2">
                   <button 
+                    type="button"
                     aria-label={`Mover ${item.text} hacia arriba`}
                     onClick={() => moveItem(index, 'up')}
                     disabled={index === 0}
@@ -143,6 +150,7 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
                     <ArrowUp size={24} className="md:w-6 md:h-6 w-7 h-7" />
                   </button>
                   <button 
+                    type="button"
                     aria-label={`Mover ${item.text} hacia abajo`}
                     onClick={() => moveItem(index, 'down')}
                     disabled={index === items.length - 1}
@@ -164,6 +172,7 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
 
           <div className="mt-6 md:mt-8 flex justify-center w-full">
             <button
+              type="button"
               onClick={handleVerificar}
               style={{ backgroundColor: '#059669', color: '#ffffff', borderColor: '#047857' }}
               className="px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-lg md:text-xl shadow-xl hover:scale-105 active:scale-95 transition-transform flex items-center gap-3 border-4 w-full sm:w-auto justify-center"

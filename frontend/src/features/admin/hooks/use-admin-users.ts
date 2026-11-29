@@ -1,32 +1,20 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import avatar1 from "@/assets/images/avatars/Avatar 1.webp";
-import avatar2 from "@/assets/images/avatars/Avatar 2.webp";
-import avatar3 from "@/assets/images/avatars/Avatar 3.webp";
-import avatar4 from "@/assets/images/avatars/Avatar 4.webp";
-import avatar5 from "@/assets/images/avatars/Avatar 5.webp";
-import avatar6 from "@/assets/images/avatars/Avatar 6.webp";
-import avatar7 from "@/assets/images/avatars/Avatar 7.webp";
-import avatar8 from "@/assets/images/avatars/Avatar 8.webp";
-import avatar9 from "@/assets/images/avatars/Avatar 9.webp";
-import avatar10 from "@/assets/images/avatars/Avatar 10.webp";
+import { obtenerAvatarRespaldo, resolverAvatar } from "@/shared/constants/avatares";
 import {
   obtenerUsuariosAdmin,
   type EstadoUsuarioAdmin,
   type UsuarioAdmin,
 } from "../admin.api";
 
-const avatars = [avatar1, avatar2, avatar3, avatar4, avatar5, avatar6, avatar7, avatar8, avatar9, avatar10];
-
-function indiceAvatar(id: string) {
-  let hash = 0;
-  for (const caracter of id) hash = (hash * 31 + caracter.charCodeAt(0)) >>> 0;
-  return hash % avatars.length;
+export function avatarUsuario(usuario: Pick<UsuarioAdmin, "id" | "perfil">) {
+  const preferido = usuario.perfil?.clave_avatar || usuario.perfil?.avatar_url;
+  return resolverAvatar(preferido, usuario.id);
 }
 
-export function avatarUsuario(usuario: Pick<UsuarioAdmin, "id" | "perfil">) {
-  return usuario.perfil?.avatar_url || avatars[indiceAvatar(usuario.id)]!;
+export function avatarRespaldoUsuario(usuarioId: string) {
+  return obtenerAvatarRespaldo(usuarioId);
 }
 
 export function etiquetaRol(rol: UsuarioAdmin["rol"]) {
@@ -39,7 +27,7 @@ export function etiquetaRol(rol: UsuarioAdmin["rol"]) {
 }
 
 export function etiquetaUltimoAcceso(fecha: string | null) {
-  if (!fecha) return "Nunca";
+  if (!fecha) return "Sin actividad";
   const valor = new Date(fecha);
   if (Number.isNaN(valor.getTime())) return "Sin registro";
   return new Intl.DateTimeFormat("es-EC", {
@@ -161,10 +149,14 @@ export function useAdminUsers() {
     total,
     resumen: usersQuery.data?.resumen ?? {
       total: 0,
+      registrados: 0,
+      invitados: 0,
       activos: 0,
+      inactivos: 0,
       pendientes: 0,
       bloqueados: 0,
       administradores: 0,
+      estudiantes: 0,
       padres: 0,
     },
     catalogos: usersQuery.data?.catalogos ?? {

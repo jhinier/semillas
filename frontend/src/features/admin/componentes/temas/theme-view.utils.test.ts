@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   esPaso1CompletoPublicacion,
   obtenerAccionesPendientesPublicacion,
+  resolverDestinoErrorTema,
   resolverFranjasDelTema,
   validarCamposObligatoriosPaso1,
 } from "./theme-view.utils";
@@ -153,5 +154,53 @@ describe("resolverFranjasDelTema y esPaso1CompletoPublicacion", () => {
         true,
       ),
     ).toBe(true);
+  });
+});
+
+describe("resolverDestinoErrorTema", () => {
+  it("dirige errores de versículo, portada, CRECER y actividades al paso y campo/franja exactos", () => {
+    const franjas = [
+      { grupo_edad_id: "sem", momentos_completos: 6, momentos_total: 6, actividades: 1 },
+      { grupo_edad_id: "exp", momentos_completos: 4, momentos_total: 6, actividades: 0 },
+    ];
+
+    expect(resolverDestinoErrorTema({ errorCodigo: "VERSICULO_REQUERIDO", franjas })).toEqual({
+      paso: 1,
+      tab: "general",
+      campo: "seccion-versiculo",
+      etiquetaAccion: "Ir al versículo (Paso 1)",
+    });
+
+    expect(resolverDestinoErrorTema({ criterioCodigo: "portada", franjas })).toEqual({
+      paso: 2,
+      tab: "portada",
+      etiquetaAccion: "Ir a Portada (Paso 2)",
+    });
+
+    expect(resolverDestinoErrorTema({ criterioCodigo: "crecer", franjas })).toEqual({
+      paso: 3,
+      grupoEdadId: "exp",
+      etiquetaAccion: "Ir a CRECER (Paso 3)",
+    });
+
+    expect(resolverDestinoErrorTema({ errorCodigo: "ACTIVIDAD_REQUERIDA", franjas })).toEqual({
+      paso: 4,
+      form: "nueva",
+      grupoEdadId: "exp",
+      etiquetaAccion: "Ir a Actividades (Paso 4)",
+    });
+
+    expect(
+      resolverDestinoErrorTema({
+        errorCodigo: "RESPUESTA_CORRECTA_REQUERIDA",
+        entidadId: "act-99",
+        franjas,
+      }),
+    ).toEqual({
+      paso: 4,
+      form: "editar",
+      actividadId: "act-99",
+      etiquetaAccion: "Revisar actividad (Paso 4)",
+    });
   });
 });

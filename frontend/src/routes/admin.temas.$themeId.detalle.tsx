@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -28,7 +29,11 @@ import {
   obtenerEstudioTemaAdmin,
   publicarTema,
 } from "../features/admin/admin.api";
-import { esPaso1CompletoPublicacion } from "../features/admin/componentes/temas";
+import {
+  esPaso1CompletoPublicacion,
+  resolverDestinoErrorTema,
+  type DestinoErrorTema,
+} from "../features/admin/componentes/temas";
 import { ThemeWorkflowStepper, type ThemeWorkflowStep } from "../features/admin/componentes/temas/theme-workflow-stepper";
 import { resolverPortadaTemaAdmin, usePortadasFirmadasAdmin } from "../features/admin/admin-theme-cover";
 import { obtenerNombreLibroBiblico, useLibrosBiblicos } from "../features/catalog/catalog.api";
@@ -167,6 +172,50 @@ function AdminThemeStudioPage() {
         : !paso4Listo
           ? 4
           : 5;
+
+  const irADestinoError = (destino: DestinoErrorTema) => {
+    if (destino.paso === 1) {
+      navigate({
+        to: "/admin/temas/$themeId/edit",
+        params: { themeId },
+        search: { tab: "general", campo: destino.campo },
+      });
+      return;
+    }
+    if (destino.paso === 2) {
+      navigate({
+        to: "/admin/temas/$themeId/edit",
+        params: { themeId },
+        search: { tab: "portada" },
+      });
+      return;
+    }
+    if (destino.paso === 3) {
+      navigate({
+        to: "/admin/temas/$themeId/crecer",
+        params: { themeId },
+        search: {
+          grupoEdadId: destino.grupoEdadId,
+          paso: destino.pasoCodigo,
+        },
+      });
+      return;
+    }
+    navigate({
+      to: "/admin/temas/$themeId/activities",
+      params: { themeId },
+      search: {
+        form: destino.form,
+        actividadId: destino.actividadId,
+        grupoEdadId: destino.grupoEdadId,
+      },
+    });
+  };
+
+  const franjasNormalizadas = (completitud?.franjas_detalle?.length
+    ? completitud.franjas_detalle.map((f) => ({ id: f.grupo_edad_id, nombre: f.nombre }))
+    : grupos.map((g) => (typeof g === "string" ? { id: g, nombre: g } : { id: g.id, nombre: g.nombre }))
+  ).filter((g) => Boolean(g.id));
 
   const navigateToStep = (step: ThemeWorkflowStep) => {
     if (step === 1) {
@@ -353,6 +402,14 @@ function AdminThemeStudioPage() {
               <span>Continuar en {nextStepShortLabel}</span>
               <ArrowRight size={17} />
             </button>
+            <button
+              type="button"
+              className="admin-secondary-button"
+              onClick={() => navigate({ to: "/admin/temas/$themeId/preview", params: { themeId } })}
+            >
+              <Eye size={16} />
+              <span>Visualizar como estudiante</span>
+            </button>
             {tema.estado !== "publicado" && completitud?.listo_para_revision ? (
               <button
                 type="button"
@@ -429,32 +486,71 @@ function AdminThemeStudioPage() {
             <p>Se verifica únicamente el recorrido CRECER y las actividades para las franjas elegidas en el Paso 1.</p>
             {completitud?.franjas_detalle?.length ? (
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {completitud.franjas_detalle.map((franja) => (
-                  <div
-                    key={franja.grupo_edad_id}
-                    className={`rounded-xl border p-3.5 text-xs ${
-                      franja.momentos_completos >= franja.momentos_total
-                        ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-100"
-                        : "border-slate-200 bg-slate-50/70 text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
-                    }`}
-                  >
-                    <strong className="block font-extrabold">{franja.nombre}</strong>
-                    <span className="mt-1 block opacity-85">
-                      {franja.momentos_completos}/{franja.momentos_total} momentos · {franja.actividades} act.
-                    </span>
-                    <small className="mt-1 block font-bold">
-                      {tema.estado === "publicado" && franja.lista_para_publicar
-                        ? "Publicada y activa"
-                        : franja.lista_para_publicar
-                          ? "Lista para publicar"
-                          : franja.momentos_completos >= franja.momentos_total
-                            ? "Solo falta 1 actividad"
-                            : franja.incluida === false && franja.momentos_completos === 0
-                              ? "Disponible (sin contenido aún)"
-                              : "En construcción"}
-                    </small>
-                  </div>
-                ))}
+                {completitud.franjas_detalle.map((franja) => {
+                  const lista = Boolean(franja.lista_para_publicar);
+                  const faltaCrecer = franja.momentos_completos < franja.momentos_total;
+                  return (
+                    <button
+                      key={franja.grupo_edad_id}
+                      type="button"
+                      onClick={() => {
+                        if (faltaCrecer) {
+                          const primerFaltante = stepsOrder.find(
+                            (code) =>
+                              !(pasos ?? []).some(
+                                (paso) =>
+                                  paso.tipo_paso?.codigo === code &&
+                                  (paso.contenidos ?? []).some(
+                                    (c) =>
+                                      c.grupo_edad_id === franja.grupo_edad_id &&
+                                      Boolean(c.titulo?.trim()) &&
+                                      Boolean(c.cuerpo?.trim()),
+                                  ),
+                              ),
+                          );
+                          irADestinoError({
+                            paso: 3,
+                            grupoEdadId: franja.grupo_edad_id,
+                            pasoCodigo: primerFaltante,
+                            etiquetaAccion: "Ir a CRECER",
+                          });
+                        } else if (!lista) {
+                          irADestinoError({
+                            paso: 4,
+                            form: "nueva",
+                            grupoEdadId: franja.grupo_edad_id,
+                            etiquetaAccion: "Agregar actividad",
+                          });
+                        } else {
+                          navigate({
+                            to: "/admin/temas/$themeId/preview",
+                            params: { themeId },
+                            search: { grupoEdadId: franja.grupo_edad_id },
+                          });
+                        }
+                      }}
+                      className={`rounded-xl border p-3.5 text-left text-xs transition hover:opacity-95 ${
+                        lista
+                          ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-100"
+                          : "border-rose-300 bg-rose-50/85 text-rose-950 dark:border-rose-500/45 dark:bg-rose-950/40 dark:text-rose-100"
+                      }`}
+                    >
+                      <strong className="block font-extrabold">{franja.nombre}</strong>
+                      <span className="mt-1 block opacity-90">
+                        {franja.momentos_completos}/{franja.momentos_total} momentos · {franja.actividades} act.
+                      </span>
+                      <small className="mt-1 block font-bold">
+                        {tema.estado === "publicado" && lista
+                          ? "Publicada y activa"
+                          : lista
+                            ? "Lista para publicar"
+                            : franja.momentos_completos >= franja.momentos_total
+                              ? "Falta al menos 1 actividad · Clic para agregar →"
+                              : "Faltan momentos CRECER · Clic para completar →"}
+                      </small>
+                    </button>
+                  );
+                })}
               </div>
             ) : null}
             <div className="admin-age-matrix mt-3">
@@ -468,12 +564,9 @@ function AdminThemeStudioPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(completitud?.franjas_detalle?.length
-                    ? completitud.franjas_detalle.map((f) => ({ id: f.grupo_edad_id, nombre: f.nombre }))
-                    : grupos
-                  ).map((grupo, idx) => {
-                    const gId = typeof grupo === "string" ? grupo : grupo.id;
-                    const gNombre = typeof grupo === "string" ? grupo : grupo.nombre;
+                  {franjasNormalizadas.map((grupo, idx) => {
+                    const gId = grupo.id;
+                    const gNombre = grupo.nombre;
                     return (
                       <tr key={gId || idx}>
                         <td>{gNombre}</td>
@@ -490,12 +583,27 @@ function AdminThemeStudioPage() {
                           );
                           return (
                             <td key={code}>
-                              <span
-                                title={ready ? "Momento completo" : "Pendiente"}
-                                className={`admin-matrix-dot ${ready ? "admin-matrix-dot--ready" : ""}`}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  irADestinoError({
+                                    paso: 3,
+                                    grupoEdadId: gId,
+                                    pasoCodigo: code,
+                                    etiquetaAccion: "Ir al momento",
+                                  })
+                                }
+                                title={
+                                  ready
+                                    ? `${stepLabels[code]}: Completo (clic para editar)`
+                                    : `${stepLabels[code]}: Falta completar (clic para ir al momento)`
+                                }
+                                className={`admin-matrix-dot cursor-pointer ${
+                                  ready ? "admin-matrix-dot--ready" : "admin-matrix-dot--missing"
+                                }`}
                               >
-                                {ready ? <Check size={13} /> : <Circle size={10} />}
-                              </span>
+                                {ready ? <Check size={13} /> : <AlertCircle size={12} />}
+                              </button>
                             </td>
                           );
                         })}
@@ -522,17 +630,43 @@ function AdminThemeStudioPage() {
                 const detalleFormateado = criterio.codigo === "publicacion"
                   ? formatearDetalleValidacionPublicacion(criterio.detalle)
                   : criterio.detalle;
+                if (criterio.completo) {
+                  return (
+                    <div
+                      key={criterio.codigo}
+                      className="admin-completeness-item admin-completeness-item--complete"
+                    >
+                      <span>
+                        {criterio.etiqueta}
+                        {detalleFormateado ? <small className="ml-1 opacity-80">· {detalleFormateado}</small> : null}
+                      </span>
+                      <CheckCircle2 size={16} />
+                    </div>
+                  );
+                }
+
+                const destino = resolverDestinoErrorTema({
+                  criterioCodigo: criterio.codigo,
+                  detalle: detalleFormateado,
+                  franjas: completitud?.franjas_detalle,
+                });
                 return (
-                  <div
+                  <button
                     key={criterio.codigo}
-                    className={`admin-completeness-item ${criterio.completo ? "admin-completeness-item--complete" : ""}`}
+                    type="button"
+                    onClick={() => irADestinoError(destino)}
+                    title={destino.etiquetaAccion}
+                    className="admin-completeness-item admin-completeness-item--attention"
                   >
                     <span>
-                      {criterio.etiqueta}
-                      {detalleFormateado ? <small className="ml-1 opacity-80">· {detalleFormateado}</small> : null}
+                      <strong>{criterio.etiqueta}</strong>
+                      {detalleFormateado ? <small className="ml-1 opacity-95">· {detalleFormateado}</small> : null}
+                      <small className="mt-0.5 block text-[11px] font-extrabold underline">
+                        Clic para ir a corregir →
+                      </small>
                     </span>
-                    {criterio.completo ? <CheckCircle2 size={16} /> : <Circle size={15} />}
-                  </div>
+                    <AlertCircle size={16} />
+                  </button>
                 );
               })}
             </div>

@@ -90,6 +90,7 @@ export const updateUserSchema = z.object({
   apodo: z.string().trim().min(2).max(100).optional(),
   grupo_edad_id: z.string().uuid().nullable().optional(),
   avatar_url: z.string().url().max(500).nullable().optional(),
+  clave_avatar: z.string().trim().min(1).max(40).nullable().optional(),
   prefiere_audio: z.boolean().optional(),
   tamano_texto_preferido: z.enum(["pequeno", "mediano", "grande"]).optional(),
   club_ids: z.array(z.string().uuid()).max(20).optional()
@@ -104,6 +105,7 @@ export const inviteUserSchema = z.object({
   apodo: z.string().trim().min(2).max(100).optional(),
   grupo_edad_id: z.string().uuid().nullable().optional(),
   club_id: z.string().uuid().nullable().optional(),
+  clave_avatar: z.string().trim().min(1).max(40).nullable().optional(),
   redirect_to: z.string().url().optional()
 });
 
@@ -114,6 +116,7 @@ export const createChildUserSchema = z.object({
   tutor_id: z.string().uuid().nullable().optional(),
   relacion: z.string().trim().min(2).max(50).optional(),
   club_id: z.string().uuid().nullable().optional(),
+  clave_avatar: z.string().trim().min(1).max(40).nullable().optional(),
   prefiere_audio: z.boolean().optional(),
   tamano_texto_preferido: z.enum(["pequeno", "mediano", "grande"]).optional()
 });

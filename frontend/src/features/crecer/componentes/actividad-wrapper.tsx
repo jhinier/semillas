@@ -66,7 +66,7 @@ export function ActividadWrapper({ actividad, onComplete, mode = "live" }: Activ
         ) : null}
       </header>
 
-      <ContenidoActividad actividad={actividad} onComplete={onComplete} mode={mode} />
+      <ContenidoActividad key={actividad.id} actividad={actividad} onComplete={onComplete} mode={mode} />
     </article>
   );
 }

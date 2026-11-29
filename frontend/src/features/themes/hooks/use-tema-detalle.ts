@@ -11,7 +11,7 @@ import {
   useOnlineStatus,
   useTemasLocales,
 } from "@/lib/offline";
-import { obtenerRutaFase } from "@/features/crecer/crecer-fases";
+import { FASES_CRECER, obtenerRutaFase } from "@/features/crecer/crecer-fases";
 
 export function useTemaDetalle(themeId: string) {
   const queryClient = useQueryClient();
@@ -59,16 +59,28 @@ export function useTemaDetalle(themeId: string) {
   const progresoActual = progressQuery.data?.progresos_tema?.find((p) => p.tema_id === temaDbId);
   const progresoReal = progresoActual ? progresoActual.porcentaje : 0;
   const ultimoPaso = stepsQuery.data?.find((paso) => paso.id === progresoActual?.ultimo_paso_id);
-  const rutaContinuacion =
-    progresoActual?.estado === "completado"
-      ? obtenerRutaFase("recompensar")
-      : obtenerRutaFase(ultimoPaso?.tipo_paso?.codigo);
-  const temaDescargado = Boolean(temaLocal);
   const pasosDisponibles = stepsQuery.data?.length ?? 6;
   const pasosEstimadosCompletados =
     progresoActual?.estado === "completado"
       ? pasosDisponibles
       : Math.min(pasosDisponibles, Math.floor((progresoReal / 100) * pasosDisponibles));
+
+  const rutaContinuacion = useMemo(() => {
+    if (!progresoActual || progresoActual.estado === "completado" || progresoReal >= 100) {
+      return obtenerRutaFase("conectar");
+    }
+    const codigoUltimo = ultimoPaso?.tipo_paso?.codigo;
+    if (!codigoUltimo) {
+      return obtenerRutaFase(FASES_CRECER[pasosEstimadosCompletados]?.codigo ?? "conectar");
+    }
+    const idxUltimo = FASES_CRECER.findIndex((f) => f.codigo === codigoUltimo);
+    if (idxUltimo >= 0 && pasosEstimadosCompletados > idxUltimo) {
+      const siguienteFase = FASES_CRECER[Math.min(idxUltimo + 1, FASES_CRECER.length - 1)];
+      return obtenerRutaFase(siguienteFase?.codigo);
+    }
+    return obtenerRutaFase(codigoUltimo);
+  }, [progresoActual, progresoReal, ultimoPaso?.tipo_paso?.codigo, pasosEstimadosCompletados]);
+  const temaDescargado = Boolean(temaLocal);
 
   const handleIniciarClick = () => playSound("iniciar");
 

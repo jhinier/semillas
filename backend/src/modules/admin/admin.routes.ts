@@ -145,9 +145,10 @@ export function crearModuloAdmin(
   adminRoutes.get("/usuarios", async (c) => responderExito(await obtenerCasosUso(c).usuarios.listar({
     q: c.req.query("q") ?? undefined,
     rol: c.req.query("rol") ?? undefined,
-    estado: (c.req.query("estado") as "activo" | "pendiente" | "bloqueado" | undefined) ?? undefined,
+    estado: (c.req.query("estado") as "activo" | "inactivo" | "pendiente" | "bloqueado" | undefined) ?? undefined,
     grupoEdadId: c.req.query("grupo_edad_id") ?? undefined,
     clubId: c.req.query("club_id") ?? undefined,
+    actorId: c.get("user")?.id,
     limit: Math.min(Math.max(Number(c.req.query("limit") ?? "20"), 1), 100),
     offset: Math.max(Number(c.req.query("offset") ?? "0"), 0)
   })));
@@ -161,7 +162,7 @@ export function crearModuloAdmin(
     responderExito(await obtenerCasosUso(c).usuarios.accionMasiva(c.req.valid("json"), c.get("user").id))
   );
   adminRoutes.get("/usuarios/:usuario_id", async (c) =>
-    responderExito(await obtenerCasosUso(c).usuarios.obtener(c.req.param("usuario_id")))
+    responderExito(await obtenerCasosUso(c).usuarios.obtener(c.req.param("usuario_id"), c.get("user")?.id))
   );
   adminRoutes.post("/usuarios/cuenta", zValidator("json", createAdminUserSchema), async (c) =>
     responderExito(await obtenerCasosUso(c).governance.crearUsuario(c.req.valid("json"), c.get("user").id), 201)

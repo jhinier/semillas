@@ -237,11 +237,13 @@ export function crearAdminGovernanceRepository({ supabase }: Dependencias) {
       let xpOtorgada = 0;
       let respuestasTotales = 0;
       let respuestasCorrectas = 0;
+      const usuariosConActividadEnRango = new Set<string>();
       const mapaDiario = new Map<string, { eventos: number; usuarios: Set<string>; xp: number }>();
       const mapaTemas = new Map<string, { eventos: number; completados: number; usuarios: Set<string> }>();
       const listaEventos = !eventosRes.error && Array.isArray(eventosRes.data) ? eventosRes.data : [];
 
       for (const ev of listaEventos) {
+        if (ev.usuario_id) usuariosConActividadEnRango.add(ev.usuario_id);
         const xp = typeof ev.xp_otorgada === "number" ? ev.xp_otorgada : 0;
         xpOtorgada += xp;
         if (typeof ev.correcta === "boolean") {
@@ -285,17 +287,39 @@ export function crearAdminGovernanceRepository({ supabase }: Dependencias) {
           usuarios: datos.usuarios.size,
         }));
 
+      let usuariosAuthEnRango = 0;
+      try {
+        const desdeMs = Date.parse(desdeIso);
+        const hastaMs = Date.parse(hastaIso);
+        const authRes = await supabase.auth?.admin?.listUsers?.({ page: 1, perPage: 1000 });
+        for (const u of authRes?.data?.users ?? []) {
+          if (u.last_sign_in_at) {
+            const ts = Date.parse(u.last_sign_in_at);
+            if (!Number.isNaN(ts) && ts >= desdeMs && ts <= hastaMs) {
+              usuariosAuthEnRango += 1;
+            }
+          }
+        }
+      } catch {
+        // continuar con eventos y tabla cuando auth.admin no está disponible
+      }
+
+      const usuariosActivosReales = Math.max(
+        countUsuarios,
+        usuariosConActividadEnRango.size,
+        usuariosAuthEnRango,
+      );
       const precisionRespuestas = respuestasTotales > 0 ? Math.round((respuestasCorrectas / respuestasTotales) * 100) : 0;
 
       return {
         desde: query.desde,
         hasta: query.hasta,
         rango: { desde: query.desde, hasta: query.hasta },
-        usuarios_activos: countUsuarios,
+        usuarios_activos: usuariosActivosReales,
         temas_publicados: countTemas,
         actividades_completadas: countActividades,
         metricas: {
-          usuarios_activos: countUsuarios,
+          usuarios_activos: usuariosActivosReales,
           usuarios_nuevos: countUsuariosNuevos,
           temas_completados: countTemasCompletados,
           actividades_completadas: countActividades,
@@ -318,13 +342,26 @@ export function crearAdminGovernanceRepository({ supabase }: Dependencias) {
 
     async actualizarAjustes(input: UpdatePlatformSettingsInput, adminId: string) {
       const valores = [
-        ["nombre_plataforma", input.nombre_plataforma], ["correo_soporte", input.correo_soporte], ["zona_horaria", input.zona_horaria],
-        ["notas_obligatorias_cambios", input.notas_obligatorias_cambios], ["notas_obligatorias_rechazo", input.notas_obligatorias_rechazo],
+        ["administracion.nombre_plataforma", input.nombre_plataforma],
+        ["administracion.correo_soporte", input.correo_soporte || null],
+        ["administracion.zona_horaria", input.zona_horaria],
+        ["administracion.notas_obligatorias_cambios", input.notas_obligatorias_cambios],
+        ["administracion.notas_obligatorias_rechazo", input.notas_obligatorias_rechazo],
       ] as const;
       if (sinCliente(supabase)) return { id: "principal", ...input, actualizado_por: adminId };
-      const { error } = await supabase.from("configuracion_plataforma").upsert(valores.map(([clave, valor]) => ({ clave, categoria: "administracion", valor, actualizado_por: adminId })), { onConflict: "clave" });
+      const ahora = new Date().toISOString();
+      const { error } = await supabase.from("configuracion_plataforma").upsert(
+        valores.map(([clave, valor]) => ({
+          clave,
+          categoria: "administracion",
+          valor,
+          actualizado_por: adminId,
+          actualizado_en: ahora,
+        })),
+        { onConflict: "clave" },
+      );
       if (error) throw aErrorReal(error);
-      return { id: "principal", ...input };
+      return { id: "principal", ...input, actualizado_en: ahora };
     },
 
     async crearUsuario(input: CreateAdminUserInput, adminId: string) {

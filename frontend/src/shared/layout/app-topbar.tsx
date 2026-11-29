@@ -5,7 +5,7 @@ import { AppAccountMenu } from "./app-account-menu";
 import { obtenerMiPerfil } from "../../features/perfil/profile.api";
 
 import type { Perfil, Usuario } from "@/shared/api/api";
-import { MAPA_AVATARES } from "@/shared/constants/avatares";
+import { resolverAvatar } from "@/shared/constants/avatares";
 
 type AppTopbarProps = {
   title: string;
@@ -19,12 +19,10 @@ export function obtenerDatosCuentaTopbar(perfil?: Perfil, usuario?: Usuario) {
   const esInvitado = usuario?.proveedor === "invitado";
   const nombre = perfil?.apodo || usuario?.nombre_visible || "Semillero";
   const nivelTexto = esInvitado ? "Invitado" : usuario?.correo || "Cuenta registrada";
-  const clave = perfil?.clave_avatar || perfil?.url_avatar || "1";
-  const avatarUrl =
-    MAPA_AVATARES[clave] ||
-    (perfil?.url_avatar && /^https?:\/\//i.test(perfil.url_avatar) ? perfil.url_avatar : "") ||
-    MAPA_AVATARES["1"] ||
-    "";
+  const avatarUrl = resolverAvatar(
+    perfil?.clave_avatar || perfil?.url_avatar,
+    usuario?.id || nombre,
+  );
 
   return { nombre, nivelTexto, avatarUrl };
 }

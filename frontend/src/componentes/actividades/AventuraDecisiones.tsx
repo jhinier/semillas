@@ -31,6 +31,7 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
   const [completed, setCompleted] = useState(false);
   const [escenaActualIndex, setEscenaActualIndex] = useState(0);
   const [opcionErroneaIndex, setOpcionErroneaIndex] = useState<number | null>(null);
+  const [transicionando, setTransicionando] = useState(false);
   const [imgFallbackMap, setImgFallbackMap] = useState<Record<number, string>>({});
 
   const configuracion = (actividad.configuracion ?? {}) as Partial<ConfiguracionAventuraDecisiones>;
@@ -49,7 +50,8 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
           },
         ];
 
-  const escenaActual = escenas[escenaActualIndex]!;
+  const safeIndex = Math.min(escenaActualIndex, Math.max(0, escenas.length - 1));
+  const escenaActual = escenas[safeIndex]!;
   const rawNormalizedUrl = escenaActual.imagen_url?.startsWith("/src/assets/")
     ? obtenerIlustracionFallback(escenaActual.imagen_url)
     : escenaActual.imagen_url || null;
@@ -59,23 +61,28 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
     fallbackHint: escenaActual.texto || actividad.titulo,
     useFallbackOnError: Boolean(rawNormalizedUrl || escenaActual.imagen_recurso_id),
   });
-  const imgSrc = imgFallbackMap[escenaActualIndex] || resolvedMedia.src || rawNormalizedUrl || imagenDefault;
+  const imgSrc = imgFallbackMap[safeIndex] || resolvedMedia.src || rawNormalizedUrl || imagenDefault;
 
   const handleSeleccionarOpcion = (opcion: OpcionDecision, index: number) => {
+    if (transicionando || completed) return;
+
     if (opcion.correcta) {
       void playSound("acertado");
       setOpcionErroneaIndex(null);
+      setTransicionando(true);
 
-      if (escenaActualIndex + 1 < escenas.length) {
+      if (safeIndex + 1 < escenas.length) {
         setTimeout(() => {
-          setEscenaActualIndex((prev) => prev + 1);
-        }, 800);
+          setEscenaActualIndex((prev) => Math.min(prev + 1, escenas.length - 1));
+          setTransicionando(false);
+        }, 750);
       } else {
         setTimeout(() => {
           setCompleted(true);
+          setTransicionando(false);
           void playSound("insignia");
           onComplete(actividad.id, actividad.xp_recompensa || 0);
-        }, 800);
+        }, 750);
       }
     } else {
       void playSound("error");
@@ -142,14 +149,15 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
                   <button
                     key={index}
                     type="button"
+                    disabled={transicionando}
                     onClick={() => handleSeleccionarOpcion(opcion, index)}
                     className={`relative flex items-center justify-between p-4 rounded-2xl border-2 text-left font-bold text-lg transition-all ${
                       esError
-                        ? "border-red-300 bg-red-50 text-red-700 animate-shake"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:-translate-y-1 hover:shadow-md"
+                        ? "border-red-300 bg-red-50 text-red-700 animate-shake dark:border-rose-500 dark:bg-rose-950/75 dark:text-rose-200"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:-translate-y-1 hover:shadow-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-rose-400 dark:hover:bg-rose-950/35"
                     }`}
                   >
-                    <span className="flex-1 font-bold text-base md:text-lg text-slate-700 text-left">
+                    <span className="flex-1 font-bold text-base md:text-lg text-slate-700 dark:text-slate-100 text-left">
                       {opcion.texto}
                     </span>
                     {esError ? (
@@ -163,7 +171,7 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
             </div>
 
             {opcionErroneaIndex !== null && (
-              <div className="mt-6 flex items-center gap-3 text-red-600 bg-red-50 p-4 rounded-xl border border-red-100 animate-in slide-in-from-top-2">
+              <div className="mt-6 flex items-center gap-3 text-red-600 bg-red-50 p-4 rounded-xl border border-red-100 animate-in slide-in-from-top-2 dark:bg-rose-950/75 dark:border-rose-800 dark:text-rose-200">
                 <ShieldAlert className="w-6 h-6 shrink-0" />
                 <p className="font-bold">
                   Esa no parece ser la mejor decisión... ¡Intenta la otra opción!

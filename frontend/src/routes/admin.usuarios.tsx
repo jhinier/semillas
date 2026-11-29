@@ -63,7 +63,15 @@ function AdminUsuariosPage() {
         </div>
       </header>
 
-      <AdminUsersSummary stats={users.resumen} />
+      <AdminUsersSummary
+        stats={users.resumen}
+        selectedRol={users.selectedRol}
+        selectedEstado={users.selectedEstado}
+        onSelectFilter={({ rol, estado }) => {
+          if (rol !== undefined) users.setSelectedRol(rol);
+          if (estado !== undefined) users.setSelectedEstado(estado);
+        }}
+      />
 
       <AdminUsersFilters
         searchValue={users.searchValue}
@@ -77,6 +85,7 @@ function AdminUsuariosPage() {
         selectedClub={users.selectedClub}
         onClubChange={users.setSelectedClub}
         catalogos={users.catalogos}
+        stats={users.resumen}
         tieneFiltros={users.tieneFiltros}
         onClear={users.clearFilters}
       />

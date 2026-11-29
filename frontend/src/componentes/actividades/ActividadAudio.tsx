@@ -55,17 +55,22 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
       : actividad.consigna || "Selecciona la respuesta correcta";
 
   const respuestaCorrecta = useMemo(() => {
+    const idxExplicita = opciones.findIndex((o) => Boolean(o.correcta ?? o.esCorrecta));
+    if (idxExplicita >= 0) return idxExplicita;
     if (typeof configuracion.respuesta_correcta === "number") {
       return configuracion.respuesta_correcta;
     }
-    const idx = opciones.findIndex((o) => Boolean(o.correcta ?? o.esCorrecta));
-    return idx >= 0 ? idx : 0;
+    return 0;
   }, [configuracion.respuesta_correcta, opciones]);
 
-  const letraCancion =
+  const transcripcionConfigurada =
+    typeof configuracion.transcripcion === "string" && configuracion.transcripcion.trim()
+      ? configuracion.transcripcion.trim()
+      : "";
+  const letraConfigurada =
     typeof configuracion.letra === "string" && configuracion.letra.trim()
-      ? configuracion.letra
-      : LETRA_DEFAULT;
+      ? configuracion.letra.trim()
+      : "";
 
   const audioRecursoId =
     (typeof configuracion.audio_recurso_id === "string" && configuracion.audio_recurso_id) ||
@@ -83,7 +88,12 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
     useFallbackOnError: false,
   });
 
+  const esAudioDemo = !resolvedAudio.src && !rawAudioUrl && !audioRecursoId;
   const audioUrl = resolvedAudio.src || rawAudioUrl || URL_AUDIO_DEMO;
+  const textoAcompanamiento = letraConfigurada || transcripcionConfigurada || (esAudioDemo ? LETRA_DEFAULT : "");
+  const tituloAcompanamiento = transcripcionConfigurada && !letraConfigurada
+    ? "Transcripción del audio"
+    : "Letra de la canción";
 
   const completarActividad = useCallback(async () => {
     if (completed) return;
@@ -124,43 +134,48 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
   return (
     <div className="flex flex-col gap-8 w-full mx-auto py-4 animate-in fade-in zoom-in-95">
       {audioUrl && (
-        <div className="w-full max-w-5xl flex flex-col md:flex-row md:items-stretch gap-6 mx-auto">
+        <div className="w-full max-w-5xl flex flex-col md:flex-row md:items-stretch justify-center gap-6 mx-auto">
           <ReproductorAudio
             src={audioUrl}
             onEnded={handleAudioEnded}
             onTimeUpdate={setCurrentTime}
           />
-          <LetraSincronizada letra={letraCancion} currentTime={currentTime} />
+          {textoAcompanamiento ? (
+            <LetraSincronizada
+              letra={textoAcompanamiento}
+              currentTime={currentTime}
+              titulo={tituloAcompanamiento}
+            />
+          ) : null}
         </div>
       )}
 
       {opciones.length > 0 && !completed && (
-        <div className="w-full max-w-5xl mx-auto bg-white p-5 md:p-8 rounded-[2rem] shadow-sm border border-slate-100 mt-2">
-          <h3 className="text-xl md:text-2xl font-bold text-slate-700 text-center mb-6 tracking-tight">
+        <div className="w-full max-w-5xl mx-auto bg-white dark:bg-slate-800 p-5 md:p-8 rounded-[2rem] shadow-sm border border-slate-100 dark:border-slate-700 mt-2">
+          <h3 className="text-xl md:text-2xl font-bold text-slate-700 dark:text-slate-100 text-center mb-6 tracking-tight">
             {pregunta}
           </h3>
 
           <div className="flex flex-col w-full gap-4">
             {opciones.map((opcion, index) => {
               const esSeleccionada = selectedOption === index;
-              const esCorrecta =
-                index === respuestaCorrecta || Boolean(opcion.correcta ?? opcion.esCorrecta);
+              const esCorrecta = index === respuestaCorrecta;
               const respondida = selectedOption !== null;
 
               let clases =
-                "border-slate-200 bg-slate-50 hover:border-amber-300 hover:bg-amber-50";
+                "border-slate-200 bg-slate-50 hover:border-amber-300 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-900/60 dark:hover:border-amber-400 dark:hover:bg-slate-700/60";
               let translateYClass = "hover:-translate-y-1 active:translate-y-0";
 
               if (respondida) {
                 translateYClass = "translate-y-0";
                 if (esCorrecta && esSeleccionada) {
-                  clases = "border-emerald-500 bg-emerald-50 text-emerald-700";
+                  clases = "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/75 dark:text-emerald-200";
                 } else if (esSeleccionada && !esCorrecta) {
-                  clases = "border-red-400 bg-red-50 text-red-700";
+                  clases = "border-red-400 bg-red-50 text-red-700 dark:bg-rose-950/75 dark:text-rose-200";
                 } else if (esCorrecta) {
-                  clases = "border-emerald-500 bg-emerald-50 opacity-60";
+                  clases = "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 opacity-60";
                 } else {
-                  clases = "border-slate-200 bg-slate-50 opacity-50";
+                  clases = "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 opacity-50";
                 }
               }
 
@@ -182,12 +197,12 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
                         ? esCorrecta
                           ? "bg-emerald-500 text-white"
                           : "bg-red-500 text-white"
-                        : "bg-white text-slate-500 border border-slate-200"
+                        : "bg-white text-slate-500 border border-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600"
                     }`}
                   >
                     {String.fromCharCode(65 + index)}
                   </span>
-                  <span className="flex-1 font-medium text-lg text-slate-700">
+                  <span className="flex-1 font-medium text-base md:text-lg text-slate-700 dark:text-slate-100">
                     {opcion.texto}
                   </span>
                   {respondida && esSeleccionada && esCorrecta && (

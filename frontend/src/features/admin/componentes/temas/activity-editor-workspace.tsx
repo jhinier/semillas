@@ -25,6 +25,7 @@ import {
 import { ActivityTypeConfigBuilder } from "./activity-type-config-builder";
 import { ActivityDraftPreview } from "./activity-draft-preview";
 import { getActivityTypeDefinition } from "./activity-type-catalog";
+import { AdminSelect } from "../admin-select";
 
 export type ActivityEditorTab = "contexto" | "contenido" | "mecanica" | "preview";
 
@@ -162,17 +163,46 @@ export function ActivityEditorWorkspace(props: ActivityEditorWorkspaceProps) {
                       <span className="text-[11px] font-bold opacity-80">Definida en Paso 1</span>
                     </div>
                   ) : (
-                    <select value={props.draft.grupo_edad_id} onChange={(event) => update("grupo_edad_id", event.target.value)}>
-                      <option value="">Selecciona una edad</option>
-                      {props.groups.map((group) => <option key={group.id} value={group.id}>{group.nombre}</option>)}
-                    </select>
+                    <AdminSelect
+                      variant="field"
+                      ariaLabel="Edad destinataria"
+                      placeholder="Selecciona una edad"
+                      value={props.draft.grupo_edad_id}
+                      onChange={(val) => update("grupo_edad_id", val)}
+                      options={[
+                        { value: "", label: "Selecciona una edad" },
+                        ...props.groups.map((group) => ({
+                          value: group.id,
+                          label: group.nombre,
+                        })),
+                      ]}
+                    />
                   )}
                 </Field>
-                <Field label="Momento CRECER" help="Elige en qué parte de la lección se presenta.">
-                  <select value={props.draft.paso_id} onChange={(event) => update("paso_id", event.target.value)}>
-                    <option value="">Selecciona un momento</option>
-                    {props.steps.map((step) => <option key={step.id} value={step.id}>{step.tipo_paso?.nombre ?? "Momento"}</option>)}
-                  </select>
+                <Field label="Fase de la metodología CRECER" wide={props.groups.length === 1} help="Elige en qué fase de la metodología aparece esta actividad.">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Fase de la metodología CRECER">
+                    {props.steps.map((step, index) => {
+                      const cleanName = (step.tipo_paso?.nombre ?? "Momento").replace(/\s*\(se creará al guardar\)\s*/gi, "").trim();
+                      const activeStep = step.id === props.draft.paso_id;
+                      return (
+                        <button
+                          key={step.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={activeStep}
+                          onClick={() => update("paso_id", step.id)}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-extrabold transition ${
+                            activeStep
+                              ? "border-violet-600 bg-violet-50 text-violet-900 ring-2 ring-violet-500/20 dark:border-violet-400 dark:bg-violet-950/50 dark:text-violet-100"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          }`}
+                        >
+                          <span className="truncate">{index + 1}. {cleanName}</span>
+                          {activeStep ? <Check size={15} className="shrink-0 text-violet-600 dark:text-violet-300" /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </Field>
               </div>
 
@@ -220,10 +250,29 @@ export function ActivityEditorWorkspace(props: ActivityEditorWorkspaceProps) {
                   <div className="activity-editor-input-suffix"><input type="number" min={1} value={props.draft.limite_tiempo_seg ?? ""} onChange={(event) => update("limite_tiempo_seg", event.target.value ? Number(event.target.value) : null)} /><span>seg</span></div>
                 </Field>
                 <Field label="Nivel">
-                  <select value={props.draft.dificultad} onChange={(event) => update("dificultad", event.target.value as ActivityDraft["dificultad"])}><option value="facil">Fácil</option><option value="normal">Normal</option><option value="dificil">Difícil</option></select>
+                  <AdminSelect
+                    variant="field"
+                    ariaLabel="Nivel de dificultad"
+                    value={props.draft.dificultad}
+                    onChange={(val) => update("dificultad", val as ActivityDraft["dificultad"])}
+                    options={[
+                      { value: "facil", label: "Fácil", dotColor: "#159447" },
+                      { value: "normal", label: "Normal", dotColor: "#6c37f5" },
+                      { value: "dificil", label: "Difícil", dotColor: "#d97706" },
+                    ]}
+                  />
                 </Field>
                 <Field label="Requisito">
-                  <select value={props.draft.obligatorio ? "obligatoria" : "opcional"} onChange={(event) => update("obligatorio", event.target.value === "obligatoria")}><option value="obligatoria">Obligatoria</option><option value="opcional">Opcional</option></select>
+                  <AdminSelect
+                    variant="field"
+                    ariaLabel="Requisito de la actividad"
+                    value={props.draft.obligatorio ? "obligatoria" : "opcional"}
+                    onChange={(val) => update("obligatorio", val === "obligatoria")}
+                    options={[
+                      { value: "obligatoria", label: "Obligatoria" },
+                      { value: "opcional", label: "Opcional" },
+                    ]}
+                  />
                 </Field>
               </div>
             </section>
@@ -298,20 +347,22 @@ export function ActivityEditorWorkspace(props: ActivityEditorWorkspaceProps) {
             {TABS.slice(0, 3).map((item) => {
               const issues = validation.byTab[item.id];
               return (
-                <div
+                <button
                   key={item.id}
-                  className={`activity-editor-checklist__item flex items-start gap-2.5 rounded-xl border p-3 text-xs ${
+                  type="button"
+                  onClick={() => props.onTabChange(item.id)}
+                  className={`activity-editor-checklist__item flex w-full items-start gap-2.5 rounded-xl border p-3 text-left text-xs transition hover:opacity-95 ${
                     issues.length
-                      ? "activity-editor-checklist__item--pending border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
+                      ? "activity-editor-checklist__item--pending border-rose-300 bg-rose-50/85 text-rose-900 dark:border-rose-500/45 dark:bg-rose-950/35 dark:text-rose-100"
                       : "activity-editor-checklist__item--complete border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-100"
                   }`}
                 >
-                  <span className="mt-0.5 shrink-0">{issues.length ? <CircleAlert size={15} className="text-amber-500 dark:text-amber-400" /> : <CircleCheck size={15} className="text-emerald-600 dark:text-emerald-400" />}</span>
-                  <div>
+                  <span className="mt-0.5 shrink-0">{issues.length ? <CircleAlert size={15} className="text-rose-600 dark:text-rose-400" /> : <CircleCheck size={15} className="text-emerald-600 dark:text-emerald-400" />}</span>
+                  <div className="min-w-0 flex-1">
                     <strong className="block font-bold">{item.label}</strong>
-                    <small className="block opacity-90">{issues.length ? issues[0] : "Listo"}</small>
+                    <small className="block opacity-90">{issues.length ? `${issues[0]} · Clic para corregir` : "Listo"}</small>
                   </div>
-                </div>
+                </button>
               );
             })}
           </section>

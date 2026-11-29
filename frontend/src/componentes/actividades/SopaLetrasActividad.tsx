@@ -4,7 +4,11 @@ import { SopaLetrasInstrucciones } from "./SopaLetrasInstrucciones";
 import { SopaLetrasListaPalabras } from "./SopaLetrasListaPalabras";
 import { SopaLetrasGrid } from "./SopaLetrasGrid";
 import { SopaLetrasCompletado } from "./SopaLetrasCompletado";
-import { generarSopaDeLetras, construirPalabraDesdeCelda } from "./SopaLetrasLogica";
+import {
+  generarSopaDeLetras,
+  construirPalabraDesdeCelda,
+  normalizarPalabraSopa,
+} from "./SopaLetrasLogica";
 
 interface SopaLetrasConfig {
   filas?: number;
@@ -38,9 +42,12 @@ export function SopaLetrasActividad({ actividad, onComplete }: SopaLetrasProps) 
   const [completed, setCompleted] = useState(false);
   const [errorFlash, setErrorFlash] = useState<Set<string>>(new Set());
 
-  const palabrasNormalizadas = (actividad.configuracion?.palabras || [])
-    .map((w: string) => w.trim().toUpperCase().replace(/\s+/g, ""))
+  const palabrasConfiguradas = (actividad.configuracion?.palabras || [])
+    .map(normalizarPalabraSopa)
     .filter((w: string) => w.length >= 2);
+  const palabrasNormalizadas =
+    palabrasConfiguradas.length > 0 ? palabrasConfiguradas : ["FE", "AMOR", "GRACIA"];
+  const palabrasKey = palabrasNormalizadas.join("|");
   const maxPalabra = Math.max(0, ...palabrasNormalizadas.map((w) => w.length));
   const numFilas = Math.min(18, Math.max(actividad.configuracion?.filas || 10, maxPalabra, 6));
   const numColumnas = Math.min(18, Math.max(actividad.configuracion?.columnas || 10, maxPalabra, 6));
@@ -53,7 +60,8 @@ export function SopaLetrasActividad({ actividad, onComplete }: SopaLetrasProps) 
     );
     setPalabras(palabrasColocadas);
     setGrid(newGrid);
-  }, [actividad, numFilas, numColumnas]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actividad.id, palabrasKey, numFilas, numColumnas]);
 
   useEffect(() => {
     generarSopa();

@@ -4,12 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   Copy,
   Eye,
   Image as ImageIcon,
   Layers3,
   Loader2,
   Volume2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,25 +22,51 @@ import {
   CrecerReuseDialog,
   CrecerStepSelector,
   resolverFranjasDelTema,
+  type AddMethodologyActivityParams,
 } from "@/features/admin/componentes/temas";
+import { getActivityTypeDefinition } from "@/features/admin/componentes/temas/activity-type-catalog";
+import {
+  renderizarEnCapaModalAdmin,
+  useContenedorModalAdmin,
+} from "@/features/admin/componentes/admin-modal-portal";
 import { ContenidoMarkdown } from "@/componentes/ui/contenido-markdown";
+import { obtenerTiposActividad } from "@/features/catalog/catalog.api";
+import { FASES_CRECER } from "@/features/crecer/crecer-fases";
 import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 import { obtenerEstudioTemaAdmin } from "../features/admin/admin.api";
 import { ThemeWorkflowStepper } from "../features/admin/componentes/temas/theme-workflow-stepper";
 import { useThemeCrecerPage } from "../features/admin/hooks/use-theme-crecer-page";
 
 export const Route = createFileRoute("/admin/temas/$themeId/crecer")({
+  validateSearch: (search: Record<string, unknown>): { grupoEdadId?: string; paso?: string } => ({
+    grupoEdadId: typeof search.grupoEdadId === "string" && search.grupoEdadId ? search.grupoEdadId : undefined,
+    paso: typeof search.paso === "string" && search.paso ? search.paso : undefined,
+  }),
   component: AdminThemeCrecerPage,
 });
 
 function AdminThemeCrecerPage() {
   const { themeId } = Route.useParams();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const [reuseDialogOpen, setReuseDialogOpen] = useState(false);
-  const editor = useThemeCrecerPage({ themeId });
+  const [quickActivityModalOpen, setQuickActivityModalOpen] = useState(false);
+  const [quickPhaseCode, setQuickPhaseCode] = useState("conectar");
+  const [quickTypeId, setQuickTypeId] = useState("");
+  const contenedorModal = useContenedorModalAdmin();
+  const editor = useThemeCrecerPage({
+    themeId,
+    initialAgeGroupId: search.grupoEdadId,
+    initialStepCode: search.paso,
+  });
   const estudioQuery = useQuery({
     queryKey: ["admin", "theme", themeId, "studio"],
     queryFn: () => obtenerEstudioTemaAdmin(themeId),
+  });
+  const typesQuery = useQuery({
+    queryKey: ["catalog", "activity-types"],
+    queryFn: obtenerTiposActividad,
+    staleTime: 1000 * 60 * 60,
   });
 
   if (editor.themeQuery.isLoading) {
@@ -152,6 +180,37 @@ function AdminThemeCrecerPage() {
       // toast mostrado por la mutación
     }
   };
+
+  const handleAddActivityFromMethodology = async (params: AddMethodologyActivityParams) => {
+    try {
+      if (editor.isCurrentDirty) {
+        await editor.saveCurrentDraftAsync();
+      }
+      navigate({
+        to: "/admin/temas/$themeId/activities",
+        params: { themeId },
+        search: {
+          form: "nueva",
+          tab: params.tipoCodigo ? "contenido" : "contexto",
+          pasoCodigo: params.pasoCodigo,
+          tipoCodigo: params.tipoCodigo,
+          grupoEdadId: editor.selectedAgeGroupId || undefined,
+        },
+      });
+    } catch {
+      // El hook saveMutation ya informa errores de guardado si el borrador es inválido
+    }
+  };
+
+  const ageActivities = (estudioQuery.data?.actividades ?? []).filter(
+    (act) => !editor.selectedAgeGroupId || act.grupo_edad_id === editor.selectedAgeGroupId,
+  );
+  const activeStepRecord = editor.stepsQuery.data?.find(
+    (step) => step.tipo_paso?.codigo === editor.activeStepCode,
+  );
+  const activeStepActivities = activeStepRecord
+    ? ageActivities.filter((act) => act.paso_id === activeStepRecord.id)
+    : [];
 
   return (
     <div className="admin-theme-studio admin-crecer-page">
@@ -297,6 +356,14 @@ function AdminThemeCrecerPage() {
             }
             onSave={editor.saveCurrentDraft}
             onOpenReuse={() => setReuseDialogOpen(true)}
+            onAddActivity={() => {
+              setQuickPhaseCode(editor.activeStepCode || "conectar");
+              if (!quickTypeId && typesQuery.data?.[0]) {
+                setQuickTypeId(typesQuery.data[0].id);
+              }
+              setQuickActivityModalOpen(true);
+            }}
+            activeStepActivityCount={activeStepActivities.length}
             nextStepLabel={nextMoment?.nombre ?? null}
             onNextStep={() => void (nextMoment ? handleSaveAndNextMoment() : handleContinueToActivities())}
             isPending={editor.saveMutation.isPending}
@@ -380,6 +447,152 @@ function AdminThemeCrecerPage() {
           </section>
         </aside>
       </div>
+
+      {quickActivityModalOpen
+        ? renderizarEnCapaModalAdmin(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="quick-crecer-activity-title"
+              className="fixed inset-0 z-[215] grid place-items-center overflow-y-auto p-4"
+            >
+              <button
+                type="button"
+                aria-label="Cerrar diálogo"
+                onClick={() => setQuickActivityModalOpen(false)}
+                className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]"
+              />
+              <section className="relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+                <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-700">
+                  <div>
+                    <span className="admin-eyebrow">Nueva actividad en CRECER</span>
+                    <h3
+                      id="quick-crecer-activity-title"
+                      className="mt-0.5 text-lg font-black text-slate-900 dark:text-slate-100"
+                    >
+                      Elige la fase y el tipo de actividad
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Si tienes cambios en el momento actual, se guardarán antes de abrir el editor de la actividad.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuickActivityModalOpen(false)}
+                    aria-label="Cerrar"
+                    className="admin-icon-button !h-9 !w-9"
+                  >
+                    <X size={17} />
+                  </button>
+                </header>
+
+                <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                  <div>
+                    <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      1. ¿De qué fase CRECER es la actividad?
+                    </span>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {FASES_CRECER.map((fase, idx) => {
+                        const code = fase.codigo ?? "conectar";
+                        const selected = code === quickPhaseCode;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setQuickPhaseCode(code)}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-extrabold transition ${
+                              selected
+                                ? "border-violet-600 bg-violet-600 text-white shadow-sm"
+                                : "border-slate-200 bg-slate-50 text-slate-800 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            }`}
+                          >
+                            <span>
+                              {fase.numero ?? idx + 1}. {fase.nombre}
+                            </span>
+                            {selected ? <Check size={14} /> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      2. ¿Qué actividad quieres agregar?
+                    </span>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(typesQuery.data ?? []).map((type) => {
+                        const def = getActivityTypeDefinition(type.codigo);
+                        const Icon = def.icono;
+                        const selected =
+                          (quickTypeId || typesQuery.data?.[0]?.id) === type.id;
+                        return (
+                          <button
+                            key={type.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setQuickTypeId(type.id)}
+                            className={`flex items-center gap-3 rounded-xl border p-3 text-left text-xs transition ${
+                              selected
+                                ? "border-violet-600 bg-violet-50/70 ring-2 ring-violet-500/20 dark:border-violet-400 dark:bg-violet-950/40"
+                                : "border-slate-200 bg-white hover:border-violet-300 dark:border-slate-700 dark:bg-slate-800/70"
+                            }`}
+                          >
+                            <span
+                              className={`admin-activity-type-icon admin-activity-type-icon--${def.tono} !h-9 !w-9 shrink-0`}
+                            >
+                              <Icon size={17} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <strong className="block truncate font-extrabold text-slate-900 dark:text-slate-100">
+                                {type.nombre}
+                              </strong>
+                              <small className="line-clamp-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                                {type.descripcion || def.descripcion}
+                              </small>
+                            </span>
+                            {selected ? (
+                              <Check size={16} className="shrink-0 text-violet-600 dark:text-violet-300" />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5 dark:border-slate-700 dark:bg-slate-950/60">
+                  <button
+                    type="button"
+                    onClick={() => setQuickActivityModalOpen(false)}
+                    className="admin-secondary-button !min-h-[2.45rem] !px-4 text-xs"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosenType =
+                        (typesQuery.data ?? []).find((t) => t.id === quickTypeId) ??
+                        typesQuery.data?.[0];
+                      setQuickActivityModalOpen(false);
+                      void handleAddActivityFromMethodology({
+                        pasoCodigo: quickPhaseCode,
+                        tipoCodigo: chosenType?.codigo,
+                        tipoActividadId: chosenType?.id,
+                      });
+                    }}
+                    className="admin-primary-button !min-h-[2.45rem] !px-4 text-xs"
+                  >
+                    Continuar a configurar actividad <ArrowRight size={15} />
+                  </button>
+                </footer>
+              </section>
+            </div>,
+            contenedorModal,
+          )
+        : null}
 
       <CrecerMatrixStatus
         ageGroups={themeAgeGroups}

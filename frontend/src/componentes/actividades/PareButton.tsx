@@ -33,9 +33,9 @@ export function PareButton({
   }
 
   return (
-    <button onClick={onClick} className={btnClass}>
+    <button type="button" onClick={onClick} className={btnClass}>
       <span>{texto}</span>
-      {isMatched && <CheckCircle2 className="text-green-600" />}
+      {isMatched && <CheckCircle2 className="shrink-0 text-green-600 dark:text-emerald-400" />}
     </button>
   );
 }

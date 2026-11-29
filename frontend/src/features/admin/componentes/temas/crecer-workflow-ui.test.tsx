@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AgeGroupSelector } from "./age-group-selector";
 import { CrecerStepSelector } from "./crecer-step-selector";
 import { ActivityEditorWorkspace } from "./activity-editor-workspace";
+import { AdminStudentPreviewWorkspace } from "./admin-student-preview-workspace";
+import { MethodologyActivitiesPanel } from "./methodology-activities-panel";
 
 let CrecerContentEditor: typeof import("./crecer-content-editor")["CrecerContentEditor"];
 let prevWindowDescriptor: PropertyDescriptor | undefined;
@@ -24,7 +26,7 @@ beforeAll(async () => {
     Reflect.deleteProperty(globalThis, "document");
   }
   ({ CrecerContentEditor } = await import("./crecer-content-editor"));
-});
+}, 20000);
 
 afterAll(() => {
   if (prevWindowDescriptor) {
@@ -105,6 +107,8 @@ describe("Flujo unificado CRECER y Quiz en editor admin", () => {
           onQuestionsChange={() => undefined}
           onUpload={() => undefined}
           onSave={() => undefined}
+          onAddActivity={() => undefined}
+          activeStepActivityCount={2}
           nextStepLabel="Enseñar"
           onNextStep={() => undefined}
           isPending={false}
@@ -119,10 +123,12 @@ describe("Flujo unificado CRECER y Quiz en editor admin", () => {
     expect(editorHtml).toContain("2. Escribe el contenido: Relatar");
     const idxVisual = editorHtml.indexOf("Recurso visual");
     const idxAudio = editorHtml.indexOf("Narración o audio");
+    const idxAddActBtn = editorHtml.indexOf("Agregar actividad en Relatar");
     const idxNextBtn = editorHtml.indexOf("Siguiente momento: Enseñar");
     expect(idxVisual).toBeGreaterThan(-1);
     expect(idxAudio).toBeGreaterThan(idxVisual);
-    expect(idxNextBtn).toBeGreaterThan(idxAudio);
+    expect(idxAddActBtn).toBeGreaterThan(idxAudio);
+    expect(idxNextBtn).toBeGreaterThan(idxAddActBtn);
   });
 
   it("ActivityEditorWorkspace muestra edad como solo lectura en contexto cuando el tema tiene una sola franja", () => {
@@ -233,5 +239,175 @@ describe("Flujo unificado CRECER y Quiz en editor admin", () => {
     expect(html.match(/<fieldset/g)?.length).toBe(1);
     expect(html).toContain("Opción A");
     expect(html).not.toContain("Opciones de respuesta");
+  });
+
+  it("MethodologyActivitiesPanel lista las 6 fases CRECER, permite editar existentes y agregar en fases vacías", () => {
+    const html = renderToStaticMarkup(
+      <MethodologyActivitiesPanel
+        steps={[
+          { id: "s1", tipo_paso: { codigo: "conectar", nombre: "Conectar" } },
+          { id: "s2", tipo_paso: { codigo: "relatar", nombre: "Relatar" } },
+        ]}
+        activities={[
+          {
+            id: "act-1",
+            tema_id: "t1",
+            paso_id: "s1",
+            grupo_edad_id: "exp",
+            tipo_actividad_id: "tipo-quiz",
+            titulo: "Reto inicial",
+            consigna: "Responde la pregunta",
+            orden: 1,
+            xp_recompensa: 25,
+            dificultad: "facil",
+            limite_tiempo_seg: null,
+            obligatorio: true,
+            retroalimentacion: null,
+            configuracion: {},
+            tipo_actividad: { id: "tipo-quiz", codigo: "cuestionario", nombre: "Quiz" },
+            opciones: [],
+          } as any,
+        ]}
+        activityTypes={[
+          { id: "tipo-quiz", codigo: "cuestionario", nombre: "Quiz", descripcion: "Preguntas" },
+        ]}
+        ageGroupName="Exploradores"
+        onAddActivity={() => undefined}
+        onEditActivity={() => undefined}
+      />,
+    );
+
+    expect(html).toContain("Agregar actividad (elegir fase y tipo)");
+    expect(html).toContain("Reto inicial");
+    expect(html).toContain("Editar");
+    expect(html).toContain("Agregar actividad en Relatar");
+    expect(html).toContain("Agregar actividad en Enseñar");
+    expect(html).toContain("Agregar actividad en Comprobar");
+    expect(html).toContain("Agregar actividad en Experimentar");
+    expect(html).toContain("Agregar actividad en Recompensar");
+  });
+
+  it("AdminStudentPreviewWorkspace ubica Continuar debajo del versículo y omite el aviso de sin actividades", () => {
+    const qc = new QueryClient();
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <AdminStudentPreviewWorkspace
+          theme={{
+            id: "t1",
+            titulo: "El Buen Pastor",
+            versiculo_clave: {
+              texto: "Jehová es mi pastor; nada me faltará.",
+              libro_id: 19,
+              capitulo: 23,
+              versiculo: 1,
+            },
+          }}
+          portadaUrl={null}
+          estado={{ clase: "", punto: "", etiqueta: "Borrador" }}
+          previewMode="lesson"
+          onPreviewModeChange={() => undefined}
+          ageGroups={[{ id: "exp", nombre: "Exploradores" }]}
+          selectedAgeGroup={{ id: "exp", nombre: "Exploradores" }}
+          selectedAgeGroupId="exp"
+          onAgeGroupChange={() => undefined}
+          steps={[
+            {
+              id: "s1",
+              orden: 1,
+              tipo_paso: { codigo: "conectar", nombre: "Conectar" },
+              contenidos: [{ grupo_edad_id: "exp", titulo: "Inicio", cuerpo: "Contenido del paso." }],
+            },
+          ]}
+          activeStepCode="conectar"
+          onStepChange={() => undefined}
+          selectedStep={{
+            id: "s1",
+            orden: 1,
+            tipo_paso: { codigo: "conectar", nombre: "Conectar" },
+          }}
+          selectedContent={{ grupo_edad_id: "exp", titulo: "Inicio", cuerpo: "Contenido del paso." }}
+          selectedQuestions={[]}
+          ageActivities={[
+            {
+              id: "act-other",
+              tema_id: "t1",
+              paso_id: "s4",
+              grupo_edad_id: "exp",
+              tipo_actividad_id: "tipo-quiz",
+              titulo: "Otra",
+              consigna: "Consigna",
+              orden: 1,
+              xp_recompensa: 10,
+              dificultad: "facil",
+              limite_tiempo_seg: null,
+              obligatorio: true,
+              retroalimentacion: null,
+              configuracion: {},
+              opciones: [],
+            } as any,
+          ]}
+          selectedStepActivities={[]}
+          completedStepCodes={new Set(["conectar"])}
+          onBack={() => undefined}
+          onEditTheme={() => undefined}
+          onEditCrecer={() => undefined}
+          onEditActivities={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+
+    const posVersiculo = html.indexOf("Versículo general");
+    const posContinuar = html.indexOf("Siguiente: Relatar");
+    expect(posVersiculo).toBeGreaterThan(-1);
+    expect(posContinuar).toBeGreaterThan(posVersiculo);
+    expect(html).not.toContain("Este momento no tiene actividades");
+  });
+
+  it("evita texto negro sobre imágenes de lección y elimina paneles duplicados de actividades en CRECER/Detalle", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const srcRoot = path.resolve(import.meta.dir, "../../../..");
+
+    const studioCss = fs.readFileSync(
+      path.join(srcRoot, "routes/admin-content-studio.css"),
+      "utf8",
+    );
+    const visualH2Block = studioCss.match(
+      /\.admin-student-lesson__visual-copy h1,[\s\S]*?\.admin-student-lesson__visual-copy strong\s*\{([\s\S]*?)\}/,
+    );
+    expect(visualH2Block).not.toBeNull();
+    expect(visualH2Block?.[1]).toContain("color:#ffffff !important");
+    expect(visualH2Block?.[1]).toContain("text-shadow:");
+
+    const crecerRoute = fs.readFileSync(
+      path.join(srcRoot, "routes/admin.temas.$themeId.crecer.tsx"),
+      "utf8",
+    );
+    expect(crecerRoute).not.toContain("MethodologyActivitiesPanel");
+    expect(crecerRoute).toContain("onAddActivity");
+
+    const detalleRoute = fs.readFileSync(
+      path.join(srcRoot, "routes/admin.temas.$themeId.detalle.tsx"),
+      "utf8",
+    );
+    expect(detalleRoute).not.toContain("MethodologyActivitiesPanel");
+
+    const activitiesRoute = fs.readFileSync(
+      path.join(srcRoot, "routes/admin.temas.$themeId.activities.tsx"),
+      "utf8",
+    );
+    expect(activitiesRoute).toContain("<MethodologyActivitiesPanel");
+    const heroMatch = activitiesRoute.match(
+      /<header className="admin-activity-studio-hero">([\s\S]*?)<\/header>/,
+    );
+    expect(heroMatch?.[1]).not.toContain("Agregar actividad");
+
+    const globalActivitiesRoute = fs.readFileSync(
+      path.join(srcRoot, "routes/admin.actividades.tsx"),
+      "utf8",
+    );
+    expect(globalActivitiesRoute).toContain("ActivityFilterDropdown");
+    expect(globalActivitiesRoute).toContain("activity-library-kpi-grid");
+    expect(globalActivitiesRoute).toContain("activity-library-cards-grid");
   });
 });

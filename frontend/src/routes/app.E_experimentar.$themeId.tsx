@@ -30,7 +30,7 @@ function EExperimentarPage() {
       isSavingProgress={fase.isSavingProgress}
       progressError={fase.progressError}
       onCompleteStep={fase.completeStep}
-      emptyMessage="No hay preguntas ni actividades disponibles para esta fase."
+      emptyMessage="Reflexiona sobre lo aprendido y continúa al último paso."
       botonesAccion={{
         siguiente: { to: "/app/R_recompensar/$themeId", themeId, label: "Finalizar tema" },
         regresar: { to: "/app/C_comprobar/$themeId", themeId, label: "Anterior" },

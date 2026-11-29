@@ -1,11 +1,13 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
   CheckCircle2,
+  ClipboardList,
   Copy,
   Eye,
   FilePenLine,
@@ -41,7 +43,9 @@ import {
   claseTarjetaSelectorPaso1,
   enfocarCampoPaso1,
   obtenerAccionesPendientesPublicacion,
+  resolverDestinoErrorTema,
   validarCamposObligatoriosPaso1,
+  type DestinoErrorTema,
 } from "../features/admin/componentes/temas";
 import {
   obtenerGruposEdad,
@@ -61,17 +65,19 @@ import {
   useResolvedMediaUrl,
 } from "../features/media/use-resolved-media-url";
 import { CoverImageUpload } from "../features/admin/componentes/temas/cover-image-upload";
+import { AdminSelect } from "../features/admin/componentes/admin-select";
 import { obtenerSendas } from "../features/sendas/sendas.api";
 
 type EditorTab = "general" | "portada" | "publicacion";
 
 export const Route = createFileRoute("/admin/temas/$themeId/edit")({
-  validateSearch: (search: Record<string, unknown>): { tab?: EditorTab } => {
+  validateSearch: (search: Record<string, unknown>): { tab?: EditorTab; campo?: string } => {
     const t = search.tab;
+    const campo = typeof search.campo === "string" && search.campo ? search.campo : undefined;
     if (t === "general" || t === "portada" || t === "publicacion") {
-      return { tab: t };
+      return { tab: t, campo };
     }
-    return {};
+    return campo ? { campo } : {};
   },
   component: ThemeMetadataEditorPage,
 });
@@ -530,6 +536,61 @@ function ThemeMetadataEditorPage() {
   const paso1Validacion = validarCamposObligatoriosPaso1(form);
   const faltaVersiculoOBiblia = paso1Validacion.pendientesVersiculo.length > 0;
   const accionesPendientes = obtenerAccionesPendientesPublicacion(completitud);
+  const revisiones = estudioQuery.data?.revisiones ?? [];
+
+  useEffect(() => {
+    if (activeTab !== "general" || !search.campo) return;
+    const timer = window.setTimeout(() => {
+      if (search.campo === "seccion-versiculo") {
+        const targetId = paso1Validacion.pendientesVersiculo[0]?.id ?? "tema-versiculo-texto";
+        enfocarCampoPaso1(targetId);
+        return;
+      }
+      if (search.campo === "seccion-general") {
+        const targetId = paso1Validacion.pendientesGeneral[0]?.id ?? "tema-titulo";
+        enfocarCampoPaso1(targetId);
+        return;
+      }
+      enfocarCampoPaso1(search.campo!);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, paso1Validacion.pendientesGeneral, paso1Validacion.pendientesVersiculo, search.campo]);
+
+  const navegarADestinoError = (destino: DestinoErrorTema) => {
+    if (destino.paso === 1) {
+      navigate({
+        to: "/admin/temas/$themeId/edit",
+        params: { themeId },
+        search: { tab: "general", campo: destino.campo },
+        replace: true,
+      });
+      return;
+    }
+    if (destino.paso === 2) {
+      setActiveTab("portada");
+      return;
+    }
+    if (destino.paso === 3) {
+      navigate({
+        to: "/admin/temas/$themeId/crecer",
+        params: { themeId },
+        search: {
+          grupoEdadId: destino.grupoEdadId,
+          paso: destino.pasoCodigo,
+        },
+      });
+      return;
+    }
+    navigate({
+      to: "/admin/temas/$themeId/activities",
+      params: { themeId },
+      search: {
+        form: destino.form,
+        actividadId: destino.actividadId,
+        grupoEdadId: destino.grupoEdadId,
+      },
+    });
+  };
 
   return (
     <div className="admin-theme-studio">
@@ -576,6 +637,7 @@ function ThemeMetadataEditorPage() {
           {activeTab === "general" ? (
             <>
               <section
+                id="seccion-general"
                 className={`admin-editor-section ${paso1Validacion.pendientesGeneral.length > 0 ? "admin-editor-section--attention" : ""}`}
               >
                 <div className="admin-editor-section__header">
@@ -587,6 +649,10 @@ function ThemeMetadataEditorPage() {
                     cantidadFaltantes={paso1Validacion.pendientesGeneral.length}
                     singular="Falta 1 campo obligatorio"
                     plural="campos obligatorios por completar"
+                    onClick={() => {
+                      const id = paso1Validacion.pendientesGeneral[0]?.id;
+                      if (id) enfocarCampoPaso1(id);
+                    }}
                   />
                 </div>
                 <div className="admin-form-grid">
@@ -747,21 +813,21 @@ function ThemeMetadataEditorPage() {
                         : undefined
                     }
                   >
-                    <select
+                    <AdminSelect
                       id="tema-version"
+                      variant="field"
+                      ariaLabel="Versión de la Biblia"
+                      placeholder="Selecciona una versión"
                       value={form.version_biblica_id}
-                      onChange={(event) =>
-                        updateForm("version_biblica_id", event.target.value)
-                      }
-                      aria-invalid={paso1Validacion.versionBiblicaInvalida || undefined}
-                    >
-                      <option value="">Selecciona una versión</option>
-                      {versionesQuery.data?.map((version) => (
-                        <option key={version.id} value={version.id}>
-                          {version.nombre}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => updateForm("version_biblica_id", val)}
+                      options={[
+                        { value: "", label: "Selecciona una versión" },
+                        ...(versionesQuery.data ?? []).map((version) => ({
+                          value: version.id,
+                          label: version.nombre,
+                        })),
+                      ]}
+                    />
                   </AdminStudioField>
                   <AdminStudioField
                     htmlFor="tema-resumen"
@@ -838,6 +904,7 @@ function ThemeMetadataEditorPage() {
               </section>
 
               <section
+                id="seccion-versiculo"
                 className={`admin-editor-section ${faltaVersiculoOBiblia ? "admin-editor-section--attention" : ""}`}
               >
                 <div className="admin-editor-section__header">
@@ -849,6 +916,10 @@ function ThemeMetadataEditorPage() {
                     cantidadFaltantes={paso1Validacion.pendientesVersiculo.length}
                     singular="Falta completar versículo obligatorio"
                     plural="campos del versículo por completar"
+                    onClick={() => {
+                      const id = paso1Validacion.pendientesVersiculo[0]?.id;
+                      if (id) enfocarCampoPaso1(id);
+                    }}
                   />
                 </div>
                 <div className="admin-form-grid">
@@ -859,20 +930,19 @@ function ThemeMetadataEditorPage() {
                     invalid={paso1Validacion.libroInvalido}
                     help={paso1Validacion.libroInvalido ? "Obligatorio: selecciona un libro." : undefined}
                   >
-                    <select
+                    <AdminSelect
                       id="tema-libro"
-                      value={form.libro_id}
-                      onChange={(event) =>
-                        updateForm("libro_id", Number(event.target.value))
-                      }
-                      aria-invalid={paso1Validacion.libroInvalido || undefined}
-                    >
-                      {libros.map((libro) => (
-                        <option key={libro.id} value={libro.id}>
-                          {libro.nombre} ({libro.testamento})
-                        </option>
-                      ))}
-                    </select>
+                      variant="field"
+                      ariaLabel="Libro de la Biblia"
+                      searchable
+                      searchPlaceholder="Buscar libro bíblico…"
+                      value={String(form.libro_id)}
+                      onChange={(val) => updateForm("libro_id", Number(val))}
+                      options={libros.map((libro) => ({
+                        value: String(libro.id),
+                        label: `${libro.nombre} (${libro.testamento})`,
+                      }))}
+                    />
                   </AdminStudioField>
                   <div className="grid grid-cols-2 gap-3">
                     <AdminStudioField
@@ -1110,17 +1180,41 @@ function ThemeMetadataEditorPage() {
                   const detalle = item.codigo === "publicacion"
                     ? formatearDetalleValidacionPublicacion(item.detalle)
                     : item.detalle;
+                  if (item.completo) {
+                    return (
+                      <div
+                        key={item.codigo}
+                        className="admin-completeness-item admin-completeness-item--complete"
+                      >
+                        <span>
+                          {item.etiqueta}
+                          {detalle ? ` · ${detalle}` : ""}
+                        </span>
+                        <Check size={16} />
+                      </div>
+                    );
+                  }
+
+                  const destino = resolverDestinoErrorTema({
+                    criterioCodigo: item.codigo,
+                    detalle,
+                    franjas: completitud?.franjas_detalle,
+                  });
                   return (
-                    <div
+                    <button
                       key={item.codigo}
-                      className={`admin-completeness-item ${item.completo ? "admin-completeness-item--complete" : ""}`}
+                      type="button"
+                      onClick={() => navegarADestinoError(destino)}
+                      className="admin-completeness-item admin-completeness-item--attention"
                     >
                       <span>
-                        {item.etiqueta}
+                        <strong>{item.etiqueta}</strong>
                         {detalle ? ` · ${detalle}` : ""}
                       </span>
-                      {item.completo ? <Check size={16} /> : <span>Pendiente</span>}
-                    </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold">
+                        <AlertCircle size={15} /> {destino.etiquetaAccion} →
+                      </span>
+                    </button>
                   );
                 })}
               </div>
@@ -1151,62 +1245,128 @@ function ThemeMetadataEditorPage() {
                           : "sm:grid-cols-3"
                     }`}
                   >
-                    {completitud.franjas_detalle.map((franja) => (
-                      <div
-                        key={franja.grupo_edad_id}
-                        className={`rounded-xl border p-3.5 text-xs ${
-                          franja.momentos_completos >= franja.momentos_total
-                            ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-100"
-                            : "border-slate-200 bg-slate-50/70 text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
-                        }`}
-                      >
-                        <strong className="block font-extrabold">{franja.nombre}</strong>
-                        <span className="mt-0.5 block opacity-85">
-                          {franja.momentos_completos}/{franja.momentos_total} momentos · {franja.actividades} act.
-                        </span>
-                        <small className="mt-1 block font-bold">
-                          {tema.estado === "publicado" && franja.lista_para_publicar
-                            ? "Publicada y activa"
-                            : franja.lista_para_publicar
-                              ? "Lista para publicar"
-                              : franja.momentos_completos >= franja.momentos_total
-                                ? "Solo falta 1 actividad"
-                                : franja.incluida === false && franja.momentos_completos === 0
-                                  ? "Disponible (sin contenido aún)"
-                                  : "En construcción"}
-                        </small>
-                      </div>
-                    ))}
+                    {completitud.franjas_detalle.map((franja) => {
+                      const lista = Boolean(franja.lista_para_publicar);
+                      const faltaCrecer = franja.momentos_completos < franja.momentos_total;
+                      return (
+                        <button
+                          key={franja.grupo_edad_id}
+                          type="button"
+                          onClick={() => {
+                            if (faltaCrecer) {
+                              navegarADestinoError({
+                                paso: 3,
+                                grupoEdadId: franja.grupo_edad_id,
+                                etiquetaAccion: "Ir a CRECER",
+                              });
+                            } else if (!lista) {
+                              navegarADestinoError({
+                                paso: 4,
+                                form: "nueva",
+                                grupoEdadId: franja.grupo_edad_id,
+                                etiquetaAccion: "Agregar actividad",
+                              });
+                            } else {
+                              navigate({
+                                to: "/admin/temas/$themeId/preview",
+                                params: { themeId },
+                                search: { grupoEdadId: franja.grupo_edad_id },
+                              });
+                            }
+                          }}
+                          className={`rounded-xl border p-3.5 text-left text-xs transition hover:opacity-95 ${
+                            lista
+                              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-100"
+                              : "border-rose-300 bg-rose-50/85 text-rose-950 dark:border-rose-500/45 dark:bg-rose-950/40 dark:text-rose-100"
+                          }`}
+                        >
+                          <strong className="block font-extrabold">{franja.nombre}</strong>
+                          <span className="mt-0.5 block opacity-90">
+                            {franja.momentos_completos}/{franja.momentos_total} momentos · {franja.actividades} act.
+                          </span>
+                          <small className="mt-1 block font-bold">
+                            {tema.estado === "publicado" && lista
+                              ? "Publicada y activa"
+                              : lista
+                                ? "Lista para publicar"
+                                : franja.momentos_completos >= franja.momentos_total
+                                  ? "Falta al menos 1 actividad · Clic para agregar →"
+                                  : "Faltan momentos CRECER · Clic para completar →"}
+                          </small>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : null}
 
               {tema.estado !== "publicado" && !completitud?.listo_para_revision ? (
-                <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-100">
-                  <strong className="block text-sm font-extrabold">
-                    ¿Por qué todavía no se habilita “Publicar ahora”?
+                <div className="mt-5 rounded-2xl border border-rose-300 bg-rose-50/90 p-4 text-xs text-rose-950 dark:border-rose-500/45 dark:bg-rose-950/40 dark:text-rose-100">
+                  <strong className="flex items-center gap-2 text-sm font-extrabold text-rose-900 dark:text-rose-100">
+                    <AlertCircle size={16} className="shrink-0 text-rose-600 dark:text-rose-300" />
+                    Errores o puntos pendientes antes de publicar (haz clic en cualquiera para corregirlo)
                   </strong>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 opacity-95">
-                    {(completitud?.criterios ?? [])
-                      .filter((c) => !c.completo)
-                      .map((c) => {
-                        const detalle = c.codigo === "publicacion"
-                          ? formatearDetalleValidacionPublicacion(c.detalle)
-                          : c.detalle;
-                        return (
-                          <li key={c.codigo}>
-                            <strong>{c.etiqueta}</strong>
-                            {detalle ? `: ${detalle}` : " pendiente"}
-                          </li>
-                        );
-                      })}
-                  </ul>
+                  <div className="mt-2.5 flex flex-col gap-2">
+                    {(completitud?.errores_publicacion?.length
+                      ? completitud.errores_publicacion.map((err, idx) => {
+                          const textoErr = err.mensaje?.trim()
+                            ? err.mensaje
+                            : formatearDetalleValidacionPublicacion(err.codigo);
+                          const destino = resolverDestinoErrorTema({
+                            errorCodigo: err.codigo,
+                            detalle: textoErr,
+                            entidadId: (err as { entidad_id?: string | null }).entidad_id ?? null,
+                            franjas: completitud?.franjas_detalle,
+                          });
+                          return (
+                            <button
+                              key={`${err.codigo}-${idx}`}
+                              type="button"
+                              onClick={() => navegarADestinoError(destino)}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-white/90 px-3.5 py-2.5 text-left text-xs font-bold text-rose-900 transition hover:border-rose-500 hover:bg-white dark:border-rose-500/50 dark:bg-slate-900/80 dark:text-rose-100"
+                            >
+                              <span>{textoErr}</span>
+                              <span className="font-extrabold text-rose-700 underline dark:text-rose-300">
+                                {destino.etiquetaAccion} →
+                              </span>
+                            </button>
+                          );
+                        })
+                      : (completitud?.criterios ?? [])
+                          .filter((c) => !c.completo)
+                          .map((c) => {
+                            const detalle = c.codigo === "publicacion"
+                              ? formatearDetalleValidacionPublicacion(c.detalle)
+                              : c.detalle;
+                            const destino = resolverDestinoErrorTema({
+                              criterioCodigo: c.codigo,
+                              detalle,
+                              franjas: completitud?.franjas_detalle,
+                            });
+                            return (
+                              <button
+                                key={c.codigo}
+                                type="button"
+                                onClick={() => navegarADestinoError(destino)}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-white/90 px-3.5 py-2.5 text-left text-xs font-bold text-rose-900 transition hover:border-rose-500 hover:bg-white dark:border-rose-500/50 dark:bg-slate-900/80 dark:text-rose-100"
+                              >
+                                <span>
+                                  <strong>{c.etiqueta}</strong>
+                                  {detalle ? `: ${detalle}` : " pendiente"}
+                                </span>
+                                <span className="font-extrabold text-rose-700 underline dark:text-rose-300">
+                                  {destino.etiquetaAccion} →
+                                </span>
+                              </button>
+                            );
+                          }))}
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {accionesPendientes.map((accion) => (
                       <button
                         key={accion.paso}
                         type="button"
-                        className="admin-secondary-button !py-1.5 !px-3 text-xs"
+                        className="admin-secondary-button !border-rose-300 !text-rose-800 dark:!border-rose-500/50 dark:!text-rose-200 !py-1.5 !px-3 text-xs font-bold"
                         onClick={() => {
                           if (accion.paso === 1) {
                             setActiveTab("general");
@@ -1235,6 +1395,52 @@ function ThemeMetadataEditorPage() {
                   </div>
                 </div>
               ) : null}
+
+              <div
+                id="detalles-revision-publicacion"
+                className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-slate-700 dark:bg-slate-900/60"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                    Detalles de revisión editorial
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ to: "/admin/revision" })}
+                    className="text-xs font-bold text-violet-600 hover:underline dark:text-violet-300"
+                  >
+                    Ir a bandeja de revisión →
+                  </button>
+                </div>
+                {revisiones.length > 0 ? (
+                  <div className="mt-2.5 flex flex-col gap-2">
+                    {revisiones.map((rev, idx) => (
+                      <div
+                        key={rev.id ?? idx}
+                        className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="font-bold text-slate-800 dark:text-slate-100">
+                            Estado: {rev.estado}
+                          </strong>
+                          {rev.creado_en ? (
+                            <span className="text-slate-500">
+                              {new Date(rev.creado_en).toLocaleString("es-EC")}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-slate-600 dark:text-slate-300">
+                          {rev.notas || "Sin notas de revisión registradas."}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-1.5 text-slate-500 dark:text-slate-400">
+                    Aún no se registran envíos a revisión para este tema.
+                  </p>
+                )}
+              </div>
 
               <div className="admin-step-footer-bar">
                 <div className="flex flex-wrap gap-2">
@@ -1337,6 +1543,34 @@ function ThemeMetadataEditorPage() {
                     : "El versículo clave se mostrará aquí."}
                 </span>
               </blockquote>
+            </div>
+            <div className="mt-4 grid gap-2">
+              <button
+                type="button"
+                className="admin-secondary-button w-full"
+                onClick={() =>
+                  navigate({
+                    to: "/admin/temas/$themeId/preview",
+                    params: { themeId },
+                  })
+                }
+              >
+                <Eye size={16} /> Visualizar como estudiante
+              </button>
+              <button
+                type="button"
+                className="admin-secondary-button w-full"
+                onClick={() => {
+                  setActiveTab("publicacion");
+                  window.setTimeout(() => {
+                    document
+                      .getElementById("detalles-revision-publicacion")
+                      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }, 80);
+                }}
+              >
+                <ClipboardList size={16} /> Detalles de revisión
+              </button>
             </div>
           </section>
 

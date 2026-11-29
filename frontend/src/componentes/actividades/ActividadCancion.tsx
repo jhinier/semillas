@@ -23,12 +23,19 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
   const [completed, setCompleted] = useState(false);
   const [accionesRealizadas, setAccionesRealizadas] = useState<Set<number>>(new Set());
 
-  const configuracion = actividad.configuracion as Partial<ConfiguracionCancion>;
-  const letra = configuracion.letra ?? [];
-  const acciones = configuracion.acciones ?? [];
+  const configuracion = (actividad.configuracion ?? {}) as Partial<ConfiguracionCancion>;
+  const letra = Array.isArray(configuracion.letra)
+    ? configuracion.letra
+    : typeof configuracion.letra === "string"
+      ? (configuracion.letra as string).split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+      : [];
+  const acciones = Array.isArray(configuracion.acciones) ? configuracion.acciones : [];
   
   const rawUrl = (configuracion.audio_url as string) || (configuracion.cancion_url as string) || "";
-  const isYoutube = rawUrl.includes("youtube.com") || rawUrl.includes("youtu.be");
+  const youtubeMatch = rawUrl.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+  );
+  const isYoutube = Boolean(youtubeMatch?.[1]);
   const resolvedAudio = useResolvedMediaUrl({
     resourceId: configuracion.cancion_url_recurso_id || configuracion.audio_recurso_id || null,
     rawUrl: isYoutube ? null : rawUrl || null,
@@ -36,16 +43,10 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
   });
   const playableAudioUrl = !isYoutube ? resolvedAudio.src || rawUrl : "";
   
-  let embedUrl = "";
-  let isEmbeddable = false;
-  
-  if (isYoutube) {
-    const videoId = rawUrl.split("v=")[1]?.split("&")[0] || rawUrl.split("youtu.be/")[1]?.split("?")[0];
-    if (videoId) {
-      embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0&showinfo=0&modestbranding=1`;
-      isEmbeddable = true;
-    }
-  }
+  const embedUrl = youtubeMatch?.[1]
+    ? `https://www.youtube.com/embed/${youtubeMatch[1]}?rel=0&modestbranding=1`
+    : "";
+  const isEmbeddable = Boolean(embedUrl);
 
   const handleToggleAccion = (index: number) => {
     setAccionesRealizadas(prev => {
@@ -75,7 +76,7 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
   return (
     <div className="flex flex-col gap-6 items-center w-full max-w-4xl mx-auto py-4 animate-in fade-in zoom-in-95">
       {!completed ? (
-        <div className="w-full bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+        <div className="w-full bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden flex flex-col">
           
           <div className="p-5 md:p-8 flex flex-col md:flex-row gap-8">
             
@@ -83,7 +84,7 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
             <div className="flex-1 flex flex-col gap-6">
               
               {/* Reproductor de Video o Botones Externos */}
-              <div className="w-full bg-gradient-to-br from-amber-50 to-orange-100 rounded-2xl overflow-hidden shadow-sm border-2 border-amber-200 relative flex flex-col items-center justify-center">
+              <div className="w-full bg-gradient-to-br from-amber-50 to-orange-100 dark:from-amber-950/60 dark:to-slate-900 rounded-2xl overflow-hidden shadow-sm border-2 border-amber-200 dark:border-amber-500/40 relative flex flex-col items-center justify-center">
                 {isEmbeddable ? (
                   <div className="w-full aspect-video bg-slate-900">
                     <iframe
@@ -98,8 +99,8 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
                   <div className="w-full p-5 sm:p-8 md:p-12 flex flex-col items-center justify-center text-amber-900 gap-4 md:gap-6">
                     <Music className="w-12 h-12 md:w-16 md:h-16 text-amber-500 opacity-90 animate-bounce" />
                     <div className="text-center">
-                      <p className="font-black text-xl md:text-3xl text-amber-800 mb-1 md:mb-2">¡Hora de cantar!</p>
-                      <p className="font-medium text-amber-700/80 max-w-md mx-auto text-sm md:text-base px-2">
+                      <p className="font-black text-xl md:text-3xl text-amber-800 dark:text-amber-200 mb-1 md:mb-2">¡Hora de cantar!</p>
+                      <p className="font-medium text-amber-700/80 dark:text-amber-300/90 max-w-md mx-auto text-sm md:text-base px-2">
                         {playableAudioUrl
                           ? "Reproduce el audio aquí mismo o ábrelo en una nueva pestaña. ¡Canta bien fuerte!"
                           : "Toca uno de los botones para abrir la canción. ¡Canta bien fuerte!"}
@@ -154,13 +155,13 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
 
               {/* Letra de la canción */}
               {letra.length > 0 && (
-                <div className="bg-slate-50 rounded-2xl p-5 md:p-6 border border-slate-100 text-center">
+                <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-5 md:p-6 border border-slate-100 dark:border-slate-700 text-center">
                   <h4 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">
                     Letra de la Canción
                   </h4>
                   <div className="flex flex-col gap-2">
                     {letra.map((linea, index) => (
-                      <p key={index} className="text-base md:text-xl font-medium text-slate-700">
+                      <p key={index} className="text-base md:text-xl font-medium text-slate-700 dark:text-slate-200">
                         {linea}
                       </p>
                     ))}
@@ -174,8 +175,8 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
               
               {/* Acciones */}
               {acciones.length > 0 && (
-                <div className="bg-amber-50/50 rounded-2xl p-5 md:p-6 border border-amber-100">
-                  <h4 className="text-xs md:text-sm font-bold text-amber-600 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <div className="bg-amber-50/50 dark:bg-amber-950/30 rounded-2xl p-5 md:p-6 border border-amber-100 dark:border-amber-500/30">
+                  <h4 className="text-xs md:text-sm font-bold text-amber-600 dark:text-amber-300 uppercase tracking-widest mb-4 flex items-center gap-2">
                     <Star size={16} /> ¡Marca lo que ya hiciste!
                   </h4>
                   <div className="flex flex-col gap-3">
@@ -184,15 +185,16 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
                       return (
                         <button
                           key={index}
+                          type="button"
                           onClick={() => handleToggleAccion(index)}
                           className={`flex items-center gap-3 px-3 md:px-4 py-2 md:py-3 border-2 font-bold rounded-xl shadow-sm text-left transition-all active:scale-95 text-sm md:text-base ${
                             realizada 
                               ? 'bg-emerald-500 border-emerald-600 text-white shadow-md' 
-                              : 'bg-white border-amber-200 text-amber-700 hover:border-amber-400'
+                              : 'bg-white border-amber-200 text-amber-700 hover:border-amber-400 dark:bg-slate-800 dark:border-slate-600 dark:text-amber-200 dark:hover:border-amber-400'
                           }`}
                         >
                           <div className={`w-5 h-5 md:w-6 md:h-6 rounded-full flex items-center justify-center shrink-0 border-2 ${
-                            realizada ? 'bg-white border-white text-emerald-500' : 'border-amber-300 bg-amber-50'
+                            realizada ? 'bg-white border-white text-emerald-500' : 'border-amber-300 bg-amber-50 dark:bg-slate-700 dark:border-slate-500'
                           }`}>
                             {realizada && <Check size={16} strokeWidth={4} />}
                           </div>
@@ -207,6 +209,7 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
               {/* Botón de Completar */}
               <div className="flex-1 flex flex-col justify-end mt-2 md:mt-0">
                 <button
+                  type="button"
                   onClick={handleCompletar}
                   disabled={!puedeCompletar}
                   style={puedeCompletar ? { backgroundColor: '#f59e0b', color: '#ffffff', borderColor: '#d97706' } : {}}

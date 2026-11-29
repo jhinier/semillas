@@ -24,31 +24,31 @@ export function OpcionButton({
   let iconClass = "text-slate-400";
 
   if (isSelected === null) {
-    btnClass += isTrueButton
-      ? "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50 cursor-pointer shadow-sm"
-      : "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50 cursor-pointer shadow-sm";
-    iconClass = isTrueButton ? "text-blue-500" : "text-blue-500";
+    btnClass +=
+      "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50 dark:bg-slate-800 dark:border-slate-700 dark:hover:border-blue-400 dark:hover:bg-slate-700/70 cursor-pointer shadow-sm";
+    iconClass = "text-blue-500 dark:text-blue-400";
   } else {
     if (selected && isCorrectAnswer) {
-      btnClass += "bg-green-50 border-green-500 z-10 shadow-sm";
-      textClass = "text-slate-800 font-bold";
-      iconClass = "text-green-500";
+      btnClass += "bg-green-50 border-green-500 dark:bg-emerald-950/75 dark:border-emerald-500 z-10 shadow-sm";
+      textClass = "text-slate-800 dark:text-emerald-100 font-bold";
+      iconClass = "text-green-500 dark:text-emerald-400";
     } else if (selected && !isCorrectAnswer) {
-      btnClass += "bg-red-50 border-red-400";
-      textClass = "text-slate-800 font-bold";
-      iconClass = "text-red-500";
+      btnClass += "bg-red-50 border-red-400 dark:bg-rose-950/75 dark:border-rose-500";
+      textClass = "text-slate-800 dark:text-rose-100 font-bold";
+      iconClass = "text-red-500 dark:text-rose-400";
     } else if (isCorrectAnswer) {
-      btnClass += "bg-green-50/50 border-green-400 opacity-80";
-      textClass = "text-slate-700 font-semibold";
+      btnClass += "bg-green-50/50 border-green-400 dark:bg-emerald-950/40 dark:border-emerald-500/70 opacity-80";
+      textClass = "text-slate-700 dark:text-emerald-200 font-semibold";
       iconClass = "text-green-400";
     } else {
-      btnClass += "bg-white border-slate-200 opacity-50";
-      textClass = "text-slate-500";
+      btnClass += "bg-white border-slate-200 dark:bg-slate-800/60 dark:border-slate-700 opacity-50";
+      textClass = "text-slate-500 dark:text-slate-400";
     }
   }
 
   return (
     <button
+      type="button"
       onClick={() => onSelect(isTrueButton)}
       disabled={disabled}
       className={btnClass}

@@ -104,6 +104,7 @@ export function esUrlDirectaValida(url?: string | null): boolean {
   if (MEDIA_ENDPOINT_URL_REGEX.test(limpia)) return false;
   if (limpia.startsWith("privada://")) return false;
   if (limpia.startsWith("/__offline_media/")) return false;
+  if (/\/storage\/v1\/object\/public\/media\//i.test(limpia)) return false;
   return (
     limpia.startsWith("http://") ||
     limpia.startsWith("https://") ||
@@ -190,7 +191,11 @@ export function useResolvedMediaUrl({
           const firmada = await obtenerUrlFirmadaRecurso(mediaId);
           if (!cancelled && firmada?.url) {
             setTriedSignedRefresh(true);
-            setResolvedUrl(firmada.url);
+            setResolvedUrl(
+              firmada.url.startsWith("/src/assets/")
+                ? obtenerIlustracionFallback(firmada.url)
+                : firmada.url,
+            );
             setIsLoading(false);
             return;
           }

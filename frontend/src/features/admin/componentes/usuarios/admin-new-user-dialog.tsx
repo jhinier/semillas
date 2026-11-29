@@ -3,12 +3,14 @@ import { Copy, MailPlus, UserRoundPlus, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { MAPA_AVATARES } from "@/shared/constants/avatares";
 import {
   crearMenorAdmin,
   invitarUsuarioAdmin,
   type CatalogosUsuariosAdmin,
   type RolUsuarioAdmin,
 } from "../../admin.api";
+import { AdminSelect } from "../admin-select";
 
 type Props = {
   open: boolean;
@@ -16,6 +18,8 @@ type Props = {
   catalogos: CatalogosUsuariosAdmin;
   onClose: () => void;
 };
+
+const CLAVES_AVATAR = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
 
 export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
   const queryClient = useQueryClient();
@@ -27,6 +31,7 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
   const [clubId, setClubId] = useState("");
   const [tutorId, setTutorId] = useState("");
   const [relacion, setRelacion] = useState("representante");
+  const [claveAvatar, setClaveAvatar] = useState("1");
   const [credencial, setCredencial] = useState<{ usuario_id: string; token: string } | null>(null);
 
   useEffect(() => {
@@ -39,6 +44,7 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
       setClubId("");
       setTutorId("");
       setRelacion("representante");
+      setClaveAvatar("1");
       setCredencial(null);
     }
   }, [open]);
@@ -52,14 +58,16 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
         apodo: apodo.trim() || undefined,
         grupo_edad_id: grupoEdadId || null,
         club_id: clubId || null,
+        clave_avatar: claveAvatar,
         redirect_to: `${window.location.origin}/login`,
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
-      toast.success("Invitación enviada");
+      toast.success("Invitación enviada correctamente");
       onClose();
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo enviar la invitación"),
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "No se pudo enviar la invitación"),
   });
 
   const childMutation = useMutation({
@@ -71,13 +79,15 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
         tutor_id: tutorId || null,
         relacion,
         club_id: clubId || null,
+        clave_avatar: claveAvatar,
       }),
     onSuccess: async (resultado) => {
       setCredencial(resultado.credencial_temporal);
       await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       toast.success("Perfil del menor creado");
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo crear el perfil"),
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "No se pudo crear el perfil"),
   });
 
   if (!open) return null;
@@ -98,16 +108,25 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
   async function copiarCredencial() {
     if (!credencial) return;
     await navigator.clipboard.writeText(
-      `Usuario: ${credencial.usuario_id}\nToken: ${credencial.token}`
+      `Usuario: ${credencial.usuario_id}\nToken: ${credencial.token}`,
     );
     toast.success("Credencial copiada");
   }
 
   return (
-    <div className="admin-users-dialog-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.currentTarget === event.target && !enviando) onClose();
-    }}>
-      <section className="admin-users-dialog" role="dialog" aria-modal="true" aria-labelledby="new-user-title">
+    <div
+      className="admin-users-dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.currentTarget === event.target && !enviando) onClose();
+      }}
+    >
+      <section
+        className="admin-users-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-user-title"
+      >
         <header>
           <div className="admin-users-dialog__heading">
             <span>{esMenor ? <UserRoundPlus /> : <MailPlus />}</span>
@@ -117,7 +136,7 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
               <p>
                 {esMenor
                   ? "Crea un perfil infantil y entrega su credencial una sola vez."
-                  : "La persona recibirá un enlace para configurar su acceso."}
+                  : "La persona recibirá un enlace en su correo para activar su cuenta."}
               </p>
             </div>
           </div>
@@ -131,8 +150,14 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
             <strong>Guarda esta credencial ahora</strong>
             <p>El token no volverá a mostrarse. Entrégalo únicamente al tutor responsable.</p>
             <dl>
-              <div><dt>ID de usuario</dt><dd>{credencial.usuario_id}</dd></div>
-              <div><dt>Token temporal</dt><dd>{credencial.token}</dd></div>
+              <div>
+                <dt>ID de usuario</dt>
+                <dd>{credencial.usuario_id}</dd>
+              </div>
+              <div>
+                <dt>Token temporal</dt>
+                <dd>{credencial.token}</dd>
+              </div>
             </dl>
             <button type="button" onClick={copiarCredencial}>
               <Copy size={16} /> Copiar credencial
@@ -141,88 +166,158 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
         ) : (
           <form onSubmit={submit}>
             <div className="admin-users-form-grid">
+              <div className="admin-users-avatar-field is-wide">
+                <span>Avatar del perfil</span>
+                <div className="admin-users-avatar-picker" role="radiogroup" aria-label="Elegir avatar">
+                  {CLAVES_AVATAR.map((clave) => (
+                    <button
+                      key={clave}
+                      type="button"
+                      role="radio"
+                      aria-checked={claveAvatar === clave}
+                      aria-label={`Avatar ${clave}`}
+                      className={claveAvatar === clave ? "is-selected" : undefined}
+                      onClick={() => setClaveAvatar(clave)}
+                    >
+                      <img src={MAPA_AVATARES[clave]} alt="" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <label className="is-wide">
                 <span>Nombre visible</span>
-                <input value={nombre} onChange={(event) => setNombre(event.target.value)} autoFocus />
+                <input
+                  value={nombre}
+                  onChange={(event) => setNombre(event.target.value)}
+                  placeholder="Ej. María Fernanda López"
+                  autoFocus
+                />
               </label>
 
               {esMenor ? (
                 <label>
                   <span>Apodo</span>
-                  <input value={apodo} onChange={(event) => setApodo(event.target.value)} />
+                  <input
+                    value={apodo}
+                    onChange={(event) => setApodo(event.target.value)}
+                    placeholder="Ej. Fer"
+                  />
                 </label>
               ) : (
                 <label>
-                  <span>Correo</span>
-                  <input type="email" value={correo} onChange={(event) => setCorreo(event.target.value)} />
+                  <span>Correo electrónico</span>
+                  <input
+                    type="email"
+                    value={correo}
+                    onChange={(event) => setCorreo(event.target.value)}
+                    placeholder="nombre@correo.com"
+                  />
                 </label>
               )}
 
               {!esMenor ? (
-                <label>
-                  <span>Rol</span>
-                  <select value={rol} onChange={(event) => setRol(event.target.value as Exclude<RolUsuarioAdmin, "invitado">)}>
-                    <option value="usuario">Estudiante</option>
-                    <option value="administrador">Administrador</option>
-                  </select>
-                </label>
+                <div className="admin-users-field-block">
+                  <span>Rol en la plataforma</span>
+                  <AdminSelect
+                    variant="field"
+                    ariaLabel="Rol del usuario invitado"
+                    value={rol}
+                    onChange={(val) => setRol(val as Exclude<RolUsuarioAdmin, "invitado">)}
+                    options={[
+                      { value: "usuario", label: "Estudiante", dotColor: "#3f63b8" },
+                      { value: "padre", label: "Padre o tutor", dotColor: "#b95b1a" },
+                      { value: "administrador", label: "Administrador", dotColor: "#147d3e" },
+                    ]}
+                  />
+                </div>
               ) : null}
 
-              <label>
-                <span>Franja</span>
-                <select value={grupoEdadId} onChange={(event) => setGrupoEdadId(event.target.value)} required={esMenor}>
-                  <option value="">Sin franja</option>
-                  {catalogos.grupos_edad.map((grupo) => (
-                    <option key={grupo.id} value={grupo.id}>
-                      {grupo.nombre} ({grupo.edad_minima}–{grupo.edad_maxima})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="admin-users-field-block">
+                <span>{esMenor ? "Franja etaria *" : "Franja etaria"}</span>
+                <AdminSelect
+                  variant="field"
+                  ariaLabel="Franja etaria"
+                  value={grupoEdadId}
+                  onChange={setGrupoEdadId}
+                  options={[
+                    { value: "", label: esMenor ? "Selecciona una franja…" : "Sin franja asignada" },
+                    ...catalogos.grupos_edad.map((grupo) => ({
+                      value: grupo.id,
+                      label: `${grupo.nombre} (${grupo.edad_minima}–${grupo.edad_maxima} años)`,
+                    })),
+                  ]}
+                />
+              </div>
 
-              <label>
+              <div className="admin-users-field-block">
                 <span>Club</span>
-                <select value={clubId} onChange={(event) => setClubId(event.target.value)}>
-                  <option value="">Sin club</option>
-                  {catalogos.clubes.map((club) => (
-                    <option key={club.id} value={club.id}>{club.nombre}</option>
-                  ))}
-                </select>
-              </label>
+                <AdminSelect
+                  variant="field"
+                  ariaLabel="Club inicial"
+                  value={clubId}
+                  onChange={setClubId}
+                  options={[
+                    { value: "", label: "Sin club inicial" },
+                    ...catalogos.clubes.map((club) => ({
+                      value: club.id,
+                      label: club.nombre,
+                    })),
+                  ]}
+                />
+              </div>
 
               {esMenor ? (
                 <>
-                  <label>
+                  <div className="admin-users-field-block">
                     <span>Tutor responsable</span>
-                    <select value={tutorId} onChange={(event) => setTutorId(event.target.value)}>
-                      <option value="">Vincular después</option>
-                      {catalogos.tutores.map((tutor) => (
-                        <option key={tutor.id} value={tutor.id}>
-                          {tutor.nombre_visible}{tutor.correo ? ` · ${tutor.correo}` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Relación</span>
-                    <select value={relacion} onChange={(event) => setRelacion(event.target.value)}>
-                      <option value="representante">Representante</option>
-                      <option value="madre">Madre</option>
-                      <option value="padre">Padre</option>
-                      <option value="tutor">Tutor</option>
-                    </select>
-                  </label>
+                    <AdminSelect
+                      variant="field"
+                      ariaLabel="Tutor responsable"
+                      value={tutorId}
+                      onChange={setTutorId}
+                      options={[
+                        { value: "", label: "Vincular después" },
+                        ...catalogos.tutores.map((tutor) => ({
+                          value: tutor.id,
+                          label: tutor.nombre_visible,
+                          sublabel: tutor.correo ?? undefined,
+                        })),
+                      ]}
+                    />
+                  </div>
+                  <div className="admin-users-field-block">
+                    <span>Relación familiar</span>
+                    <AdminSelect
+                      variant="field"
+                      ariaLabel="Relación familiar"
+                      value={relacion}
+                      onChange={setRelacion}
+                      options={[
+                        { value: "representante", label: "Representante" },
+                        { value: "madre", label: "Madre" },
+                        { value: "padre", label: "Padre" },
+                        { value: "tutor", label: "Tutor" },
+                      ]}
+                    />
+                  </div>
                 </>
               ) : (
                 <label>
                   <span>Apodo opcional</span>
-                  <input value={apodo} onChange={(event) => setApodo(event.target.value)} />
+                  <input
+                    value={apodo}
+                    onChange={(event) => setApodo(event.target.value)}
+                    placeholder="Nombre corto opcional"
+                  />
                 </label>
               )}
             </div>
 
             <footer>
-              <button type="button" className="secondary" onClick={onClose} disabled={enviando}>Cancelar</button>
+              <button type="button" className="secondary" onClick={onClose} disabled={enviando}>
+                Cancelar
+              </button>
               <button type="submit" className="primary" disabled={!valido || enviando}>
                 {enviando ? "Guardando…" : esMenor ? "Crear perfil" : "Enviar invitación"}
               </button>
@@ -232,7 +327,9 @@ export function AdminNewUserDialog({ open, mode, catalogos, onClose }: Props) {
 
         {credencial ? (
           <footer className="admin-users-dialog__standalone-footer">
-            <button type="button" className="primary" onClick={onClose}>Terminar</button>
+            <button type="button" className="primary" onClick={onClose}>
+              Terminar
+            </button>
           </footer>
         ) : null}
       </section>

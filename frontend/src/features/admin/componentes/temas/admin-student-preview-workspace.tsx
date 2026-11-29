@@ -551,6 +551,14 @@ function ThemeOverviewPreview({
       </section>
 
       <GeneralVerseFooterCard theme={theme} />
+
+      <div className="theme-detail__actions mt-6 flex justify-end">
+        <button type="button" className="theme-detail__primary" onClick={onStartLesson}>
+          <Play fill="currentColor" />
+          {startLabel}
+          <ArrowRight />
+        </button>
+      </div>
     </div>
   );
 }
@@ -623,17 +631,6 @@ function LessonPreview({
     ].filter((v): v is string => Boolean(v && v.trim()));
     return partes.length > 0 ? partes.join(". ") : null;
   }, [selectedContent]);
-
-  const stepsConActividades = useMemo(() => {
-    return FASES_CRECER.map((item) => {
-      const codigo = item.codigo ?? "conectar";
-      const stepRec = steps.find((s) => s.tipo_paso?.codigo === codigo);
-      const total = stepRec
-        ? ageActivities.filter((a) => a.paso_id === stepRec.id).length
-        : 0;
-      return { codigo, nombre: item.nombre, total };
-    }).filter((item) => item.total > 0);
-  }, [ageActivities, steps]);
 
   const style = {
     "--preview-phase": phase.colorAccent,
@@ -869,25 +866,6 @@ function LessonPreview({
                 </div>
               ) : null}
             </section>
-          ) : stepsConActividades.length > 0 ? (
-            <div className="admin-student-lesson__activity-note flex-wrap">
-              <Gamepad2 size={17} />
-              <span>
-                Este momento no tiene actividades, pero esta franja tiene actividades en:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {stepsConActividades.map((item) => (
-                  <button
-                    key={item.codigo}
-                    type="button"
-                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-violet-700 hover:bg-violet-50 dark:border-amber-500/40 dark:bg-slate-900 dark:text-violet-300"
-                    onClick={() => onStepChange(item.codigo)}
-                  >
-                    {item.nombre} ({item.total})
-                  </button>
-                ))}
-              </div>
-            </div>
           ) : null}
 
           {lessonCompleted && phaseIndex === 5 ? (
@@ -916,7 +894,11 @@ function LessonPreview({
             </section>
           ) : null}
 
-          <div className="admin-student-lesson__continue">
+          <div className="mt-6">
+            <GeneralVerseFooterCard theme={theme} />
+          </div>
+
+          <div className="admin-student-lesson__continue mt-5">
             <button type="button" onClick={onContinueStep}>
               <span>
                 <small>{phaseIndex < 5 ? `Siguiente: ${FASES_CRECER[phaseIndex + 1]?.nombre}` : "Último paso del recorrido"}</small>
@@ -925,20 +907,8 @@ function LessonPreview({
               <ArrowRight />
             </button>
           </div>
-
-          <div className="mt-6">
-            <GeneralVerseFooterCard theme={theme} />
-          </div>
         </section>
       </div>
-
-      {selectedStep && activities.length === 0 ? (
-        <div className="admin-student-lesson__activity-note">
-          <Gamepad2 size={17} />
-          <span>Este momento no tiene actividades asociadas para la franja seleccionada.</span>
-          <button type="button" onClick={onEditActivities}>Agregar actividad</button>
-        </div>
-      ) : null}
     </div>
   );
 }

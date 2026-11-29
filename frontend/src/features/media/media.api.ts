@@ -1,6 +1,12 @@
 import { obtenerApiUrlPublica } from "../../shared/config/env";
 import { RUTAS_API, peticion } from "../../shared/api/api";
 import { sessionStorageApi } from "../../shared/api/session";
+import conectarAssetImg from "@/assets/images/Ilustraciones/Conectar.webp";
+import embajadoresAssetImg from "@/assets/images/Ilustraciones/Embajadores.webp";
+import exploradoresAssetImg from "@/assets/images/Ilustraciones/Exploradores.webp";
+import semillaAssetImg from "@/assets/images/Ilustraciones/Semilla.webp";
+import tema1AssetImg from "@/assets/images/Ilustraciones/Tema1.webp";
+import versiculoAssetImg from "@/assets/images/Ilustraciones/Versiculo del dia.webp";
 
 export type TipoRecursoMultimedia = "imagen" | "audio" | "video" | "documento";
 
@@ -226,7 +232,7 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
     tipo: "imagen",
     bucket_almacenamiento: "semillas-media",
     clave_almacenamiento: "ilustraciones/Semilla.webp",
-    url_publica: "/src/assets/images/Ilustraciones/Semilla.webp",
+    url_publica: semillaAssetImg,
     texto_alternativo: "Ilustración de la semilla inicial",
     titulo: "Semilla y brote inicial",
     tipo_mime: "image/webp",
@@ -245,7 +251,7 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
     tipo: "imagen",
     bucket_almacenamiento: "semillas-media",
     clave_almacenamiento: "ilustraciones/Exploradores.webp",
-    url_publica: "/src/assets/images/Ilustraciones/Exploradores.webp",
+    url_publica: exploradoresAssetImg,
     texto_alternativo: "Ilustración de la franja exploradores",
     titulo: "Franja Exploradores (9 a 12 años)",
     tipo_mime: "image/webp",
@@ -264,7 +270,7 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
     tipo: "imagen",
     bucket_almacenamiento: "semillas-media",
     clave_almacenamiento: "ilustraciones/Embajadores.webp",
-    url_publica: "/src/assets/images/Ilustraciones/Embajadores.webp",
+    url_publica: embajadoresAssetImg,
     texto_alternativo: "Ilustración de la franja embajadores",
     titulo: "Franja Embajadores (13 a 17 años)",
     tipo_mime: "image/webp",
@@ -283,7 +289,7 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
     tipo: "imagen",
     bucket_almacenamiento: "semillas-media",
     clave_almacenamiento: "ilustraciones/Tema1.webp",
-    url_publica: "/src/assets/images/Ilustraciones/Tema1.webp",
+    url_publica: tema1AssetImg,
     texto_alternativo: "Portada del tema El Amor de Dios",
     titulo: "Portada - El Amor de Dios",
     tipo_mime: "image/webp",
@@ -302,7 +308,7 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
     tipo: "imagen",
     bucket_almacenamiento: "semillas-media",
     clave_almacenamiento: "ilustraciones/Versiculo del dia.webp",
-    url_publica: "/src/assets/images/Ilustraciones/Versiculo del dia.webp",
+    url_publica: versiculoAssetImg,
     texto_alternativo: "Insignia de Versículo del Día",
     titulo: "Insignia - Versículo del Día",
     tipo_mime: "image/webp",
@@ -321,7 +327,7 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
     tipo: "imagen",
     bucket_almacenamiento: "semillas-media",
     clave_almacenamiento: "ilustraciones/Conectar.webp",
-    url_publica: "/src/assets/images/Ilustraciones/Conectar.webp",
+    url_publica: conectarAssetImg,
     texto_alternativo: "CRECER paso Conectar",
     titulo: "CRECER - Conectar",
     tipo_mime: "image/webp",
@@ -403,7 +409,7 @@ export async function obtenerRecursoMultimedia(id: string): Promise<DetalleRecur
       tipo: "imagen" as const,
       bucket_almacenamiento: null,
       clave_almacenamiento: null,
-      url_publica: "/src/assets/images/Ilustraciones/Semilla.webp",
+      url_publica: semillaAssetImg,
       texto_alternativo: "Recurso multimedia",
       titulo: "Recurso multimedia",
       tipo_mime: "image/webp",
@@ -449,7 +455,7 @@ export async function obtenerUrlFirmadaRecurso(id: string) {
   } catch {
     const item = RECURSOS_MULTIMEDIA_PREDETERMINADOS.find((r) => r.id === id);
     return {
-      url: item?.url_publica || "/src/assets/images/Ilustraciones/Semilla.webp",
+      url: item?.url_publica || semillaAssetImg,
       expira_en_segundos: 3600,
     };
   }

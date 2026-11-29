@@ -232,6 +232,14 @@ function ThemeDetailPage() {
           </section>
         ) : null}
 
+        <div className="theme-detail__actions mt-6 flex justify-end">
+          <Link to={detalle.rutaContinuacion} params={{ themeId }} className="theme-detail__primary" onClick={detalle.handleIniciarClick}>
+            <Play fill="currentColor" aria-hidden="true" />
+            {detalle.progresoReal === 0 ? "Comenzar lección" : detalle.progresoReal === 100 ? "Repasar lección" : "Continuar"}
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </div>
+
         <div className="theme-detail__mobile-dock">
           <Link to={detalle.rutaContinuacion} params={{ themeId }} onClick={detalle.handleIniciarClick}>
             <Play fill="currentColor" aria-hidden="true" />

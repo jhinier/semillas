@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Eye, BookOpenText, Sparkles, Clock3 } from "lucide-react";
+import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 
 interface ThemeSummary {
   titulo?: string | null;
@@ -8,7 +9,8 @@ interface ThemeSummary {
   xp_recompensa?: number | null;
   minutos_estimados?: number | null;
   actualizado_en?: string | null;
-  portada_recurso?: { url_publica?: string | null } | null;
+  portada_recurso_id?: string | null;
+  portada_recurso?: { id?: string | null; url_publica?: string | null } | null;
 }
 
 interface ActiveStepContent {
@@ -51,8 +53,15 @@ export function ThemeCrecerSidebar({
           <div className="mt-4 rounded-2xl bg-[#f7f4ec] p-4">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Portada</p>
             <div className="mt-3 overflow-hidden rounded-2xl border border-slate-100 bg-white">
-              {portadaUrl ? (
-                <img src={portadaUrl} alt={`Portada de ${theme?.titulo ?? "tema"}`} className="aspect-[4/3] w-full object-cover" />
+              {portadaUrl || theme?.portada_recurso_id || theme?.portada_recurso?.id ? (
+                <ResolvedMediaImage
+                  resourceId={theme?.portada_recurso_id ?? theme?.portada_recurso?.id}
+                  rawUrl={portadaUrl}
+                  fallbackHint={theme?.titulo}
+                  useIlustracionFallback
+                  alt={`Portada de ${theme?.titulo ?? "tema"}`}
+                  className="aspect-[4/3] w-full object-cover"
+                />
               ) : (
                 <div className="flex aspect-[4/3] items-center justify-center text-slate-300">
                   <Eye size={24} />

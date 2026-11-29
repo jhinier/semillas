@@ -44,6 +44,12 @@ export function RelacionarParesActividad({
   );
   const [completed, setCompleted] = useState(false);
 
+  const firmaPares = JSON.stringify({
+    id: actividad.id,
+    pares: actividad.configuracion?.pares ?? null,
+    opciones: actividad.opciones ?? null,
+  });
+
   useEffect(() => {
     setCompleted(false);
     setMatchedPairs([]);
@@ -82,8 +88,14 @@ export function RelacionarParesActividad({
     setParesIzquierda([...paresConId]);
 
     const barajados = [...paresConId].sort(() => Math.random() - 0.5);
+    if (barajados.length > 1 && barajados.every((item, idx) => item.id === paresConId[idx]?.id)) {
+      const primero = barajados[0]!;
+      barajados[0] = barajados[1]!;
+      barajados[1] = primero;
+    }
     setParesDerecha(barajados);
-  }, [actividad]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firmaPares]);
 
   const handleLeftClick = (index: number, parId: string) => {
     if (matchedPairs.includes(parId) || completed || errorPair) return;

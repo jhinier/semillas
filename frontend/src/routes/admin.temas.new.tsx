@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { crearTema, type CrearTemaSolicitud } from "../features/admin/admin.api";
+import { AdminSelect } from "../features/admin/componentes/admin-select";
 import {
   AdminStudioField,
   AvisoSeccionObligatoria,
@@ -365,17 +366,21 @@ function NewThemePage() {
                     : undefined
                 }
               >
-                <select
+                <AdminSelect
                   id="tema-version"
+                  variant="field"
+                  ariaLabel="Versión de la Biblia"
+                  placeholder="Selecciona una versión"
                   value={form.version_biblica_id}
-                  onChange={(event) => update("version_biblica_id", event.target.value)}
-                  aria-invalid={paso1Validacion.versionBiblicaInvalida || undefined}
-                >
-                  <option value="">Selecciona una versión</option>
-                  {versionesQuery.data?.map((version) => (
-                    <option key={version.id} value={version.id}>{version.nombre}</option>
-                  ))}
-                </select>
+                  onChange={(val) => update("version_biblica_id", val)}
+                  options={[
+                    { value: "", label: "Selecciona una versión" },
+                    ...(versionesQuery.data ?? []).map((version) => ({
+                      value: version.id,
+                      label: version.nombre,
+                    })),
+                  ]}
+                />
               </AdminStudioField>
               <AdminStudioField
                 htmlFor="tema-resumen"
@@ -466,16 +471,19 @@ function NewThemePage() {
                 invalid={paso1Validacion.libroInvalido}
                 help={paso1Validacion.libroInvalido ? "Obligatorio: selecciona un libro." : undefined}
               >
-                <select
+                <AdminSelect
                   id="tema-libro"
-                  value={libroSeleccionadoId}
-                  onChange={(event) => setLibroId(Number(event.target.value))}
-                  aria-invalid={paso1Validacion.libroInvalido || undefined}
-                >
-                  {libros.map((libro) => (
-                    <option key={libro.id} value={libro.id}>{libro.nombre} ({libro.testamento})</option>
-                  ))}
-                </select>
+                  variant="field"
+                  ariaLabel="Libro de la Biblia"
+                  searchable
+                  searchPlaceholder="Buscar libro bíblico…"
+                  value={String(libroSeleccionadoId)}
+                  onChange={(val) => setLibroId(Number(val))}
+                  options={libros.map((libro) => ({
+                    value: String(libro.id),
+                    label: `${libro.nombre} (${libro.testamento})`,
+                  }))}
+                />
               </AdminStudioField>
               <div className="grid grid-cols-2 gap-3">
                 <AdminStudioField

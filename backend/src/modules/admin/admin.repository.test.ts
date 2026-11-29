@@ -317,5 +317,7 @@ describe("admin.repository", () => {
     expect(estudio.completitud.estadisticas.contenidos_esperados).toBe(6);
     expect(estudio.completitud.estadisticas.contenidos_creados).toBe(0);
     expect(estudio.completitud.estadisticas.actividades).toBe(0);
+    expect(estudio.completitud.criterios.find((c) => c.codigo === "informacion")?.completo).toBe(false);
+    expect(estudio.completitud.criterios.find((c) => c.codigo === "actividades")?.completo).toBe(false);
   });
 });

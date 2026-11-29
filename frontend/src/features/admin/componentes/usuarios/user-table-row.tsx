@@ -1,7 +1,12 @@
-import { ChevronRight, Mail, MoreHorizontal } from "lucide-react";
+import { ChevronRight, Mail, MoreHorizontal, Sparkles } from "lucide-react";
 
 import type { UsuarioAdmin } from "../../admin.api";
-import { avatarUsuario, etiquetaRol, etiquetaUltimoAcceso } from "../../hooks/use-admin-users";
+import {
+  avatarRespaldoUsuario,
+  avatarUsuario,
+  etiquetaRol,
+  etiquetaUltimoAcceso,
+} from "../../hooks/use-admin-users";
 
 type Props = {
   usuario: UsuarioAdmin;
@@ -14,9 +19,19 @@ type Props = {
 function estadoLabel(estado: UsuarioAdmin["estado"]) {
   return {
     activo: "Activo",
+    inactivo: "Inactivo",
     pendiente: "Pendiente",
     bloqueado: "Bloqueado",
   }[estado];
+}
+
+function etiquetaProveedor(proveedor: UsuarioAdmin["proveedor"]) {
+  return {
+    google: "Google",
+    facebook: "Facebook",
+    correo: "Correo",
+    invitado: "Sesión invitado",
+  }[proveedor];
 }
 
 export type UserTableRow = UsuarioAdmin;
@@ -29,6 +44,11 @@ export function FilaUsuario({ usuario, selected, onToggle, onView, onEdit }: Pro
   const xpTotal = usuario.progreso?.xp_total ?? 0;
   const eventos = usuario.progreso?.eventos ?? 0;
   const estadoActual = usuario.estado ?? (usuario.activo ? "activo" : "bloqueado");
+  const apodoDistinto =
+    usuario.perfil?.apodo &&
+    usuario.perfil.apodo.trim().toLowerCase() !== usuario.nombre_visible.trim().toLowerCase()
+      ? usuario.perfil.apodo.trim()
+      : null;
 
   return (
     <tr className={selected ? "is-selected" : undefined}>
@@ -42,9 +62,22 @@ export function FilaUsuario({ usuario, selected, onToggle, onView, onEdit }: Pro
       </td>
       <td>
         <button type="button" className="admin-users-person" onClick={onView}>
-          <img src={avatarUsuario(usuario)} alt="" />
+          <img
+            src={avatarUsuario(usuario)}
+            alt={`Avatar de ${usuario.nombre_visible}`}
+            loading="lazy"
+            onError={(event) => {
+              const fallback = avatarRespaldoUsuario(usuario.id);
+              if (event.currentTarget.src !== fallback) {
+                event.currentTarget.src = fallback;
+              }
+            }}
+          />
           <span>
-            <strong>{usuario.nombre_visible}</strong>
+            <strong>
+              {usuario.nombre_visible}
+              {apodoDistinto ? <em> · {apodoDistinto}</em> : null}
+            </strong>
             <small>
               {usuario.correo ? (
                 <>
@@ -52,7 +85,10 @@ export function FilaUsuario({ usuario, selected, onToggle, onView, onEdit }: Pro
                   {usuario.correo}
                 </>
               ) : (
-                "Cuenta sin correo"
+                <>
+                  <Sparkles size={11} />
+                  Cuenta sin correo · {etiquetaProveedor(usuario.proveedor)}
+                </>
               )}
             </small>
           </span>

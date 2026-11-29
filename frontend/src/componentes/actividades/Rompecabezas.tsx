@@ -62,7 +62,7 @@ export function Rompecabezas({
             )}
 
             <div className="w-full text-center">
-              <p id="rompecabezas-ayuda" className="text-sm font-medium text-slate-600 bg-white inline-block px-4 py-2 rounded-xl shadow-sm border border-slate-100">
+              <p id="rompecabezas-ayuda" className="text-sm font-medium text-slate-600 bg-white inline-block px-4 py-2 rounded-xl shadow-sm border border-slate-100 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
                 Toca o arrastra dos piezas para intercambiarlas.
               </p>
             </div>
@@ -71,7 +71,7 @@ export function Rompecabezas({
           <div className="w-full md:w-2/3 max-w-md mx-auto">
             <div
               role="group"
-              className="grid aspect-square w-full overflow-hidden rounded-[1.75rem] border-4 border-slate-200 bg-slate-100 shadow-inner"
+              className="grid aspect-square w-full overflow-hidden rounded-[1.75rem] border-4 border-slate-200 bg-slate-100 shadow-inner dark:border-slate-700 dark:bg-slate-900"
               style={{ gridTemplateColumns: `repeat(${dimensiones.columnas}, 1fr)`, gridTemplateRows: `repeat(${dimensiones.filas}, 1fr)` }}
               aria-label={`Rompecabezas de ${dimensiones.filas} por ${dimensiones.columnas}`}
               aria-describedby="rompecabezas-ayuda"

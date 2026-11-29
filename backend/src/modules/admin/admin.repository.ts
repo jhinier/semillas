@@ -206,13 +206,49 @@ function evaluarCompletitudDesdeDatos({
       ? "Tema publicado y visible para los estudiantes"
       : resumirErroresPublicacion(publicacion.errores);
 
+  const fichaValida = Boolean(
+    String(tema.titulo ?? "").trim().length >= 3 &&
+      tema.slug &&
+      String(tema.objetivo ?? "").trim().length >= 10 &&
+      String(tema.resumen ?? "").trim().length >= 10 &&
+      tema.senda_id,
+  );
+  const versiculoValido = Boolean(
+    versiculo &&
+      String(versiculo.texto ?? "").trim().length >= 3 &&
+      Number(versiculo.libro_id) > 0 &&
+      Number(versiculo.capitulo) > 0 &&
+      Number(versiculo.versiculo) > 0,
+  );
+  const erroresActividad = publicacion.errores.filter((err) =>
+    [
+      "ACTIVIDAD_REQUERIDA",
+      "ACTIVIDAD_TITULO_REQUERIDO",
+      "ACTIVIDAD_CONSIGNA_REQUERIDA",
+      "RESPUESTA_CORRECTA_REQUERIDA",
+      "MEDIA_INVALIDA",
+      "CONFIGURACION_ACTIVIDAD_INVALIDA",
+    ].includes(err.codigo),
+  );
+  const infoDetalle = !fichaValida
+    ? "Completa título, senda, resumen y objetivo"
+    : !versiculoValido
+      ? "Falta completar el versículo clave"
+      : undefined;
+  const actividadesDetalle =
+    actividadesDeFranjas.length === 0
+      ? "Falta agregar al menos 1 actividad"
+      : erroresActividad.length > 0
+        ? erroresActividad[0]?.mensaje || "Revisa la configuración de una actividad"
+        : `${actividadesDeFranjas.length} actividad(es)`;
+
   const criterios = [
-    { codigo: "informacion", etiqueta: "Información general", completo: Boolean(tema.titulo && tema.slug && tema.objetivo && tema.resumen && tema.senda_id) },
-    { codigo: "portada", etiqueta: "Portada", completo: Boolean(tema.portada_recurso_id) },
-    { codigo: "publico", etiqueta: "Público objetivo", completo: grupos.length > 0 },
+    { codigo: "informacion", etiqueta: "Información general y versículo", completo: fichaValida && versiculoValido, ...(infoDetalle ? { detalle: infoDetalle } : {}) },
+    { codigo: "portada", etiqueta: "Portada", completo: Boolean(tema.portada_recurso_id), ...(!tema.portada_recurso_id ? { detalle: "Falta elegir imagen de portada" } : {}) },
+    { codigo: "publico", etiqueta: "Público objetivo", completo: grupos.length > 0, ...(grupos.length === 0 ? { detalle: "Elige al menos una franja de edad" } : {}) },
     { codigo: "crecer", etiqueta: "Recorrido CRECER", completo: algunaFranjaCrecerCompleta, detalle: crecimientoDetalle },
-    { codigo: "actividades", etiqueta: "Actividades", completo: actividadesDeFranjas.length > 0, detalle: `${actividadesDeFranjas.length} actividad(es)` },
-    { codigo: "configuracion", etiqueta: "Configuración", completo: Boolean(tema.version_biblica_id && tema.minutos_estimados > 0 && tema.xp_recompensa >= 0) },
+    { codigo: "actividades", etiqueta: "Actividades", completo: actividadesDeFranjas.length > 0 && erroresActividad.length === 0, detalle: actividadesDetalle },
+    { codigo: "configuracion", etiqueta: "Configuración", completo: Boolean(tema.version_biblica_id && tema.minutos_estimados > 0 && tema.xp_recompensa >= 0), ...(!tema.version_biblica_id ? { detalle: "Selecciona la versión bíblica" } : {}) },
     { codigo: "publicacion", etiqueta: "Validación de publicación", completo: publicacion.valido, detalle: publicacionDetalle },
   ];
 
@@ -413,6 +449,30 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
     return completitudMap;
   }
 
+  function limpiarTextoConfiguracion(valor: unknown, porDefecto: string | null): string | null {
+    if (valor === null || valor === undefined) return porDefecto;
+    if (typeof valor !== "string") return porDefecto;
+    const limpio = valor.trim();
+    if (!limpio || limpio === "null") return porDefecto;
+    if (limpio.length >= 2 && limpio.startsWith('"') && limpio.endsWith('"')) {
+      try {
+        const parseado = JSON.parse(limpio);
+        if (parseado === null) return porDefecto;
+        if (typeof parseado === "string") return parseado.trim() || porDefecto;
+      } catch {
+        return limpio.slice(1, -1).trim() || porDefecto;
+      }
+    }
+    return limpio;
+  }
+
+  function limpiarBooleanoConfiguracion(valor: unknown, porDefecto: boolean): boolean {
+    if (typeof valor === "boolean") return valor;
+    if (valor === "true") return true;
+    if (valor === "false") return false;
+    return porDefecto;
+  }
+
   async function leerAjustesSistema() {
     const { data, error } = await supabase
       .from("configuracion_plataforma")
@@ -426,21 +486,20 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
 
     return {
       id: "principal",
-      nombre_plataforma: typeof valores.get(CLAVES_AJUSTES_SISTEMA.nombrePlataforma) === "string"
-        ? valores.get(CLAVES_AJUSTES_SISTEMA.nombrePlataforma) as string
-        : "Semillas",
-      correo_soporte: typeof valores.get(CLAVES_AJUSTES_SISTEMA.correoSoporte) === "string"
-        ? valores.get(CLAVES_AJUSTES_SISTEMA.correoSoporte) as string
-        : null,
-      zona_horaria: typeof valores.get(CLAVES_AJUSTES_SISTEMA.zonaHoraria) === "string"
-        ? valores.get(CLAVES_AJUSTES_SISTEMA.zonaHoraria) as string
-        : "America/Guayaquil",
-      notas_obligatorias_cambios: typeof valores.get(CLAVES_AJUSTES_SISTEMA.notasObligatoriasCambios) === "boolean"
-        ? valores.get(CLAVES_AJUSTES_SISTEMA.notasObligatoriasCambios) as boolean
-        : true,
-      notas_obligatorias_rechazo: typeof valores.get(CLAVES_AJUSTES_SISTEMA.notasObligatoriasRechazo) === "boolean"
-        ? valores.get(CLAVES_AJUSTES_SISTEMA.notasObligatoriasRechazo) as boolean
-        : true,
+      nombre_plataforma:
+        limpiarTextoConfiguracion(valores.get(CLAVES_AJUSTES_SISTEMA.nombrePlataforma), "Semillas") ?? "Semillas",
+      correo_soporte: limpiarTextoConfiguracion(valores.get(CLAVES_AJUSTES_SISTEMA.correoSoporte), null),
+      zona_horaria:
+        limpiarTextoConfiguracion(valores.get(CLAVES_AJUSTES_SISTEMA.zonaHoraria), "America/Guayaquil") ??
+        "America/Guayaquil",
+      notas_obligatorias_cambios: limpiarBooleanoConfiguracion(
+        valores.get(CLAVES_AJUSTES_SISTEMA.notasObligatoriasCambios),
+        true,
+      ),
+      notas_obligatorias_rechazo: limpiarBooleanoConfiguracion(
+        valores.get(CLAVES_AJUSTES_SISTEMA.notasObligatoriasRechazo),
+        true,
+      ),
       creado_en: actualizadoEn,
       actualizado_en: actualizadoEn
     };
@@ -508,19 +567,67 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
       const inicioSemana = new Date(ahora);
       inicioSemana.setDate(ahora.getDate() - 6);
       inicioSemana.setHours(0, 0, 0, 0);
+      const hace30DiasIso = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-      const [temasResult, usuariosResult, actividadesResult, clubesResult, revisionesResult, auditoriaResult] = await Promise.all([
+      const [temasResult, usuariosResult, actividadesResult, clubesResult, revisionesResult, auditoriaResult, eventos30dResult] = await Promise.all([
         supabase.from("tema").select("id, titulo, estado, actualizado_en, publicado_en, senda:senda_id(nombre), autor:creado_por(nombre_visible)").order("actualizado_en", { ascending: false }),
-        supabase.from("usuario_app").select("id", { count: "exact", head: true }).eq("activo", true),
+        supabase.from("usuario_app").select("id, id_externo, correo, rol, activo, ultimo_login_en"),
         supabase.from("actividad").select("id", { count: "exact", head: true }),
         supabase.from("club").select("id", { count: "exact", head: true }).eq("activo", true),
         supabase.from("revision_contenido").select("id, tema_id, estado, notas, creado_en, revisado_en, tema:tema_id(titulo, senda:senda_id(nombre)), enviado:enviado_por(nombre_visible)").in("estado", ["enviado", "cambios_solicitados"]).order("creado_en", { ascending: false }).limit(8),
-        supabase.from("registro_auditoria").select("id, accion, tipo_entidad, entidad_id, creado_en, actor:actor_usuario_id(nombre_visible)").order("creado_en", { ascending: false }).limit(10)
+        supabase.from("registro_auditoria").select("id, accion, tipo_entidad, entidad_id, creado_en, actor:actor_usuario_id(nombre_visible)").order("creado_en", { ascending: false }).limit(10),
+        supabase.from("evento_progreso").select("usuario_id, ocurrido_en_cliente").gte("ocurrido_en_cliente", hace30DiasIso)
       ]);
 
       for (const resultado of [temasResult, usuariosResult, actividadesResult, clubesResult, revisionesResult, auditoriaResult]) {
         if (resultado.error) throw resultado.error;
       }
+
+      const usuariosData = Array.isArray(usuariosResult.data) ? usuariosResult.data : [];
+      const usuariosConEventos30d = new Set<string>();
+      for (const ev of eventos30dResult.data ?? []) {
+        if (ev.usuario_id) usuariosConEventos30d.add(ev.usuario_id);
+      }
+
+      const authRecientesPorExterno = new Set<string>();
+      const authRecientesPorCorreo = new Set<string>();
+      const hace30DiasMs = Date.parse(hace30DiasIso);
+      try {
+        const authRes = await supabase.auth?.admin?.listUsers?.({ page: 1, perPage: 1000 });
+        for (const u of authRes?.data?.users ?? []) {
+          if (u.last_sign_in_at && Date.parse(u.last_sign_in_at) >= hace30DiasMs) {
+            authRecientesPorExterno.add(u.id);
+            if (u.email) authRecientesPorCorreo.add(u.email.toLowerCase());
+          }
+        }
+      } catch {
+        // continuar sin auth.admin en entornos mockeados
+      }
+
+      let usuariosActivosReales = 0;
+      let usuariosRegistrados = 0;
+      for (const u of usuariosData) {
+        if (u.rol !== "invitado" || Boolean(u.correo)) {
+          usuariosRegistrados += 1;
+        }
+        if (!u.activo) continue;
+        const loginTablaReciente = Boolean(
+          u.ultimo_login_en && Date.parse(u.ultimo_login_en) >= hace30DiasMs,
+        );
+        const loginAuthReciente =
+          (u.id_externo ? authRecientesPorExterno.has(u.id_externo) : false) ||
+          (u.correo ? authRecientesPorCorreo.has(u.correo.toLowerCase()) : false);
+        const progresoReciente = usuariosConEventos30d.has(u.id);
+        if (loginTablaReciente || loginAuthReciente || progresoReciente) {
+          usuariosActivosReales += 1;
+        }
+      }
+
+      const conteoFallback = typeof (usuariosResult as { count?: number | null }).count === "number"
+        ? (usuariosResult as { count: number }).count
+        : 0;
+      const totalUsuariosActivosMetric =
+        usuariosData.length > 0 ? usuariosActivosReales : conteoFallback;
 
       const temas = temasResult.data ?? [];
       const estados = ["borrador", "revision", "aprobado", "publicado", "archivado"].reduce<Record<string, number>>((acumulado, estado) => {
@@ -543,7 +650,9 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
         metricas: {
           temas: temas.length,
           publicados: estados.publicado ?? 0,
-          usuarios_activos: usuariosResult.count ?? 0,
+          usuarios_activos: totalUsuariosActivosMetric,
+          usuarios_registrados: usuariosRegistrados,
+          usuarios_totales: usuariosData.length || conteoFallback,
           actividades: actividadesResult.count ?? 0,
           clubes_activos: clubesResult.count ?? 0,
           pendientes_revision: revisionesResult.data?.length ?? 0

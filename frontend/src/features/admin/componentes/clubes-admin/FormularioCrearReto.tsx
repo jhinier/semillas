@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { CrearRetoClubAdminSolicitud } from "../../admin-clubes.api";
+import { AdminSelect } from "../admin-select";
 
 export function enviarRetoDesdeFormulario({
   clubId,
@@ -114,20 +115,24 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
       </label>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="grid gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-metrica-${clubId}`}>
-          Métrica
-          <select
+        <div className="grid gap-1.5 text-sm font-bold text-slate-700">
+          <span>Métrica</span>
+          <AdminSelect
             id={`reto-metrica-${clubId}`}
-            value={metrica}
-            onChange={(evento) => establecerMetrica(evento.target.value as CrearRetoClubAdminSolicitud["codigo_metrica"])}
+            variant="field"
+            ariaLabel="Métrica"
             disabled={deshabilitado}
-            className={claseCampo}
-          >
-            <option value="xp_grupal">XP grupal</option>
-            <option value="actividades_completadas">Actividades completadas</option>
-            <option value="temas_completados">Temas completados</option>
-          </select>
-        </label>
+            value={metrica}
+            onChange={(val) =>
+              establecerMetrica(val as CrearRetoClubAdminSolicitud["codigo_metrica"])
+            }
+            options={[
+              { value: "xp_grupal", label: "XP grupal" },
+              { value: "actividades_completadas", label: "Actividades completadas" },
+              { value: "temas_completados", label: "Temas completados" },
+            ]}
+          />
+        </div>
 
         <label className="grid gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-objetivo-${clubId}`}>
           Meta

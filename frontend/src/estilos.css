@@ -179,45 +179,89 @@
 
   button, input, select, textarea { font-family: inherit; font-size: inherit; }
   button { cursor: pointer; border: none; }
+
+  h1 {
+    font-size     : var(--fuente-tam-3xl);
+    font-weight   : var(--fuente-peso-negrita);
+    line-height   : var(--linea-apretada);
+    letter-spacing: var(--letra-apretada);
+    color         : var(--color-neutro-oscuro-max);
+  }
+  h2 {
+    font-size     : var(--fuente-tam-2xl);
+    font-weight   : var(--fuente-peso-negrita);
+    line-height   : var(--linea-apretada);
+    letter-spacing: var(--letra-apretada);
+    color         : var(--color-neutro-oscuro-max);
+  }
+  h3 {
+    font-size  : var(--fuente-tam-xl);
+    font-weight: var(--fuente-peso-seminegrita);
+    line-height: var(--linea-ajustada);
+    color      : var(--color-neutro-oscuro-max);
+  }
+  h4 {
+    font-size  : var(--fuente-tam-lg);
+    font-weight: var(--fuente-peso-seminegrita);
+    line-height: var(--linea-ajustada);
+    color      : var(--color-neutro-oscuro-max);
+  }
+  h5 {
+    font-size  : var(--fuente-tam-md);
+    font-weight: var(--fuente-peso-medio);
+    line-height: var(--linea-ajustada);
+    color      : var(--color-neutro-oscuro-max);
+  }
+  h6 {
+    font-size  : var(--fuente-tam-base);
+    font-weight: var(--fuente-peso-medio);
+    line-height: var(--linea-ajustada);
+    color      : var(--color-neutro-oscuro-max);
+  }
+  p {
+    font-size  : var(--fuente-tam-base);
+    font-weight: var(--fuente-peso-normal);
+    line-height: var(--linea-normal);
+  }
 }
 
 /* ── Escala tipografica ──────────────────────────────────────
    Clases de utilidad para aplicar jerarquia textual.
    ─────────────────────────────────────────────────────────── */
 
-h1, .titulo-1 {
+.titulo-1 {
   font-size     : var(--fuente-tam-3xl);
   font-weight   : var(--fuente-peso-negrita);
   line-height   : var(--linea-apretada);
   letter-spacing: var(--letra-apretada);
   color         : var(--color-neutro-oscuro-max);
 }
-h2, .titulo-2 {
+.titulo-2 {
   font-size     : var(--fuente-tam-2xl);
   font-weight   : var(--fuente-peso-negrita);
   line-height   : var(--linea-apretada);
   letter-spacing: var(--letra-apretada);
   color         : var(--color-neutro-oscuro-max);
 }
-h3, .titulo-3 {
+.titulo-3 {
   font-size  : var(--fuente-tam-xl);
   font-weight: var(--fuente-peso-seminegrita);
   line-height: var(--linea-ajustada);
   color      : var(--color-neutro-oscuro-max);
 }
-h4, .titulo-4 {
+.titulo-4 {
   font-size  : var(--fuente-tam-lg);
   font-weight: var(--fuente-peso-seminegrita);
   line-height: var(--linea-ajustada);
   color      : var(--color-neutro-oscuro-max);
 }
-h5, .titulo-5 {
+.titulo-5 {
   font-size  : var(--fuente-tam-md);
   font-weight: var(--fuente-peso-medio);
   line-height: var(--linea-ajustada);
   color      : var(--color-neutro-oscuro-max);
 }
-h6, .titulo-6 {
+.titulo-6 {
   font-size  : var(--fuente-tam-base);
   font-weight: var(--fuente-peso-medio);
   line-height: var(--linea-ajustada);
@@ -225,9 +269,9 @@ h6, .titulo-6 {
 }
 
 /* Cuerpo de texto */
-.cuerpo-lg          { font-size: var(--fuente-tam-md);   font-weight: var(--fuente-peso-normal); line-height: var(--linea-relajada); }
-.cuerpo-md, p       { font-size: var(--fuente-tam-base); font-weight: var(--fuente-peso-normal); line-height: var(--linea-normal); }
-.cuerpo-sm          { font-size: var(--fuente-tam-sm);   font-weight: var(--fuente-peso-normal); line-height: var(--linea-normal); }
+.cuerpo-lg { font-size: var(--fuente-tam-md);   font-weight: var(--fuente-peso-normal); line-height: var(--linea-relajada); }
+.cuerpo-md { font-size: var(--fuente-tam-base); font-weight: var(--fuente-peso-normal); line-height: var(--linea-normal); }
+.cuerpo-sm { font-size: var(--fuente-tam-sm);   font-weight: var(--fuente-peso-normal); line-height: var(--linea-normal); }
 
 /* Etiquetas en mayusculas */
 .etiqueta-lg {
