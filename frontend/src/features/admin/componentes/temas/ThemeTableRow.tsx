@@ -1,3 +1,4 @@
+import defaultTemaImg from "@/assets/images/temas/default-tema.webp";
 import { AvatarTexto } from "@/componentes/ui/avatar-texto";
 import { BadgeEstado } from "@/componentes/ui/badge-estado";
 import { FilaTabla } from "@/componentes/ui/tabla-base";
@@ -56,7 +57,7 @@ export function ThemeTableRow({
           className="text-left w-full"
         >
           <AvatarTexto
-            src={tema.portadaUrl || "https://api.dicebear.com/7.x/identicon/svg?seed=Tema"}
+            src={tema.portadaUrl || defaultTemaImg}
             alt={tema.titulo}
             titulo={tema.titulo}
             subtitulo={tema.resumen || "Sin descripción..."}

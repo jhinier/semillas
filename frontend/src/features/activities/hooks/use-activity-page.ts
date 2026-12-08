@@ -37,7 +37,7 @@ export function useActivityPage(activityId: string) {
   const activity = activityQuery.data;
   const completionResult = completionMutation.data;
 
-  const handleComplete = async () => {
+  const handleComplete = async (_actividadId?: string, xp?: number) => {
     const usesServerOptions =
       activity?.tipo_actividad?.codigo === "cuestionario" &&
       Boolean(activity.opciones.length);
@@ -45,11 +45,34 @@ export function useActivityPage(activityId: string) {
     if (usesServerOptions) {
       setCompleted(true);
       invalidateProgress();
-      return;
+      return {
+        xp_otorgada: xp ?? 0,
+        ya_completada: (xp ?? 0) === 0,
+        offline: typeof navigator !== "undefined" && !navigator.onLine,
+      };
     }
 
     if (!completionMutation.isPending && !completionResult) {
-      await completionMutation.mutateAsync();
+      const res = await completionMutation.mutateAsync();
+      return {
+        xp_otorgada: res.resultado.xp_otorgada,
+        ya_completada: Boolean(res.ya_completada || res.duplicado || res.resultado.ya_completada),
+        duplicado: res.duplicado,
+        offline: Boolean("offline" in res && res.offline),
+      };
+    }
+
+    if (completionResult) {
+      return {
+        xp_otorgada: completionResult.resultado.xp_otorgada,
+        ya_completada: Boolean(
+          completionResult.ya_completada ||
+            completionResult.duplicado ||
+            completionResult.resultado.ya_completada,
+        ),
+        duplicado: completionResult.duplicado,
+        offline: Boolean("offline" in completionResult && completionResult.offline),
+      };
     }
   };
 

@@ -65,20 +65,35 @@ function serializarLogro(logro: LogroFila | Record<string, unknown>) {
 
 export function crearCasoObtenerMiGamificacion(repositorio: GamificationRepository) {
   return async function obtenerMiGamificacion(usuarioId: string) {
+    if (
+      "reconciliarLogrosUsuario" in repositorio &&
+      typeof repositorio.reconciliarLogrosUsuario === "function"
+    ) {
+      await repositorio.reconciliarLogrosUsuario(usuarioId).catch(() => undefined);
+    }
+
     const listarCatalogo =
       "listarCatalogoLogrosActivos" in repositorio &&
       typeof repositorio.listarCatalogoLogrosActivos === "function"
         ? repositorio.listarCatalogoLogrosActivos()
         : Promise.resolve([]);
 
-    const [nivel, logros, pendientes_reclamar, reglas_nivel, racha, catalogo] = await Promise.all([
-      repositorio.obtenerNivelUsuario(usuarioId),
-      repositorio.listarLogrosUsuario(usuarioId),
-      repositorio.contarLogrosPendientesReclamar(usuarioId),
-      repositorio.listarReglasNivel(),
-      repositorio.obtenerRachaUsuario(usuarioId),
-      listarCatalogo,
-    ]);
+    const listarHistorial =
+      "listarHistorialXp" in repositorio &&
+      typeof repositorio.listarHistorialXp === "function"
+        ? repositorio.listarHistorialXp(usuarioId)
+        : Promise.resolve([]);
+
+    const [nivel, logros, pendientes_reclamar, reglas_nivel, racha, catalogo, historial_xp] =
+      await Promise.all([
+        repositorio.obtenerNivelUsuario(usuarioId),
+        repositorio.listarLogrosUsuario(usuarioId),
+        repositorio.contarLogrosPendientesReclamar(usuarioId),
+        repositorio.listarReglasNivel(),
+        repositorio.obtenerRachaUsuario(usuarioId),
+        listarCatalogo,
+        listarHistorial,
+      ]);
 
     const logrosTipados = logros as LogroUsuarioFila[];
     const reglasTipadas = reglas_nivel as ReglaNivelFila[];
@@ -108,6 +123,7 @@ export function crearCasoObtenerMiGamificacion(repositorio: GamificationReposito
       })),
       racha: { actual: racha.actual, mejor: racha.mejor },
       pendientes_reclamar,
+      historial_xp,
     };
   };
 }

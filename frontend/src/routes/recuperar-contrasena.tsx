@@ -1,8 +1,9 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Globe, Mail, ArrowLeft, LoaderCircle } from "lucide-react";
-import { supabase } from "@/shared/auth/supabase";
+import { AlertCircle, ArrowLeft, CheckCircle2, Globe, LoaderCircle, Mail } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/shared/auth/supabase";
+import { obtenerMensajeError } from "@/features/auth/utils/auth-errors.utils";
 import logoImg from "@/assets/images/logos/Logotipo.webp";
 import "../estilos.css";
 import "./login.css";
@@ -11,32 +12,58 @@ export const Route = createFileRoute("/recuperar-contrasena")({
   component: RecuperarContrasenaPage,
 });
 
+const EMAIL_BASICO_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function RecuperarContrasenaPage() {
   const [email, setEmail] = useState("");
   const [isPending, setIsPending] = useState(false);
-  const navigate = useNavigate();
+  const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
+  const [correoEnviado, setCorreoEnviado] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!email.trim()) {
-      toast.error("Por favor, ingresa tu correo electrónico.");
+    const correoLimpio = email.trim();
+    setErrorMensaje(null);
+
+    if (!correoLimpio) {
+      const msg = "Por favor, ingresa tu correo electrónico.";
+      setErrorMensaje(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!EMAIL_BASICO_REGEX.test(correoLimpio)) {
+      const msg = "Ingresa un correo electrónico válido (ejemplo@correo.com).";
+      setErrorMensaje(msg);
+      toast.error(msg);
       return;
     }
 
     setIsPending(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error } = await supabase.auth.resetPasswordForEmail(correoLimpio, {
         redirectTo: `${window.location.origin}/restablecer-contrasena`,
       });
 
       if (error) {
-        toast.error(error.message || "No se pudo enviar el correo de recuperación.");
-      } else {
-        toast.success("Correo de recuperación enviado. Revisa tu bandeja de entrada.");
-        void navigate({ to: "/login", search: { redirect: "/onboarding" } });
+        const msg = obtenerMensajeError(
+          error,
+          "No se pudo enviar el correo de recuperación en este momento. Inténtalo de nuevo en unos minutos.",
+        );
+        setErrorMensaje(msg);
+        toast.error(msg);
+        return;
       }
+
+      setCorreoEnviado(correoLimpio);
+      toast.success("Correo de recuperación enviado. Revisa tu bandeja de entrada.");
     } catch (err) {
-      toast.error("Ocurrió un error inesperado.");
+      const msg = obtenerMensajeError(
+        err,
+        "Ocurrió un error al conectar con el servicio de recuperación.",
+      );
+      setErrorMensaje(msg);
+      toast.error(msg);
     } finally {
       setIsPending(false);
     }
@@ -60,67 +87,103 @@ function RecuperarContrasenaPage() {
           </div>
         </header>
 
-        <main className="login-main flex items-center justify-center py-10" id="main-content" role="main">
-          <section className="login-panel login-panel--form max-w-md w-full bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-100">
-            <div className="login-welcome mb-6">
-              <span className="login-welcome__eyebrow font-bold text-verde-brote uppercase tracking-wider text-xs">
-                Seguridad de tu cuenta
-              </span>
-              <h1 className="text-xl md:text-2xl font-black text-green-950 mt-1">
-                Recuperar Contraseña
-              </h1>
-              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                Ingresa tu correo registrado y te enviaremos un enlace para restablecer tu contraseña.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="email" className="text-xs font-bold text-slate-500">
-                  Correo Electrónico
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-3 text-slate-400">
-                    <Mail size={16} />
-                  </span>
-                  <input
-                    id="email"
-                    type="email"
-                    required
-                    placeholder="ejemplo@correo.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-verde-brote bg-slate-50"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isPending}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-verde-brote hover:bg-verde-brote/90 text-white font-bold py-3.5 text-sm shadow-sm transition mt-2"
-              >
-                {isPending ? (
-                  <>
-                    <LoaderCircle className="animate-spin" size={16} />
-                    <span>Enviando...</span>
-                  </>
-                ) : (
-                  <span>Enviar instrucciones</span>
-                )}
-              </button>
-
-              <div className="flex justify-center mt-4">
+        <main className="login-main login-main--centered" id="main-content" role="main">
+          <section className="login-recovery-card" aria-labelledby="recuperar-titulo">
+            {correoEnviado ? (
+              <div className="login-recovery-success" role="status">
+                <span className="login-recovery-success__icon" aria-hidden="true">
+                  <CheckCircle2 size={28} />
+                </span>
+                <h1 id="recuperar-titulo" className="login-recovery-title">
+                  Revisa tu correo
+                </h1>
+                <p>
+                  Si existe una cuenta registrada con <strong>{correoEnviado}</strong>, te enviamos un enlace para restablecer tu contraseña. Revisa también tu carpeta de spam.
+                </p>
                 <Link
                   to="/login"
                   search={{ redirect: "/onboarding" }}
-                  className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-green-950 transition"
+                  className="login-submit mt-2"
                 >
-                  <ArrowLeft size={14} />
                   Volver al inicio de sesión
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCorreoEnviado(null);
+                    setErrorMensaje(null);
+                  }}
+                  className="login-recovery-back"
+                >
+                  Probar con otro correo
+                </button>
               </div>
-            </form>
+            ) : (
+              <>
+                <div className="login-recovery-header">
+                  <span className="login-welcome__eyebrow">Seguridad de tu cuenta</span>
+                  <h1 id="recuperar-titulo" className="login-recovery-title">
+                    Recuperar contraseña
+                  </h1>
+                  <p className="login-recovery-subtitle">
+                    Ingresa tu correo registrado y te enviaremos un enlace para crear una nueva contraseña.
+                  </p>
+                </div>
+
+                {errorMensaje ? (
+                  <div className="login-recovery-alert" role="alert">
+                    <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{errorMensaje}</span>
+                  </div>
+                ) : null}
+
+                <form onSubmit={handleSubmit} noValidate className="login-email-form">
+                  <div className="login-field-group">
+                    <label htmlFor="email" className="login-recovery-label">
+                      Correo electrónico
+                    </label>
+                    <div className="login-field">
+                      <Mail size={18} className="login-field__icon" aria-hidden="true" />
+                      <input
+                        id="email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        inputMode="email"
+                        placeholder="ejemplo@correo.com"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (errorMensaje) setErrorMensaje(null);
+                        }}
+                        className="login-field__input"
+                        aria-invalid={errorMensaje ? true : undefined}
+                      />
+                    </div>
+                  </div>
+
+                  <button type="submit" disabled={isPending} className="login-submit">
+                    {isPending ? (
+                      <>
+                        <LoaderCircle className="animate-spin" size={18} aria-hidden="true" />
+                        <span>Enviando instrucciones...</span>
+                      </>
+                    ) : (
+                      <span>Enviar instrucciones</span>
+                    )}
+                  </button>
+
+                  <Link
+                    to="/login"
+                    search={{ redirect: "/onboarding" }}
+                    className="login-recovery-back"
+                  >
+                    <ArrowLeft size={15} aria-hidden="true" />
+                    Volver al inicio de sesión
+                  </Link>
+                </form>
+              </>
+            )}
           </section>
         </main>
       </div>

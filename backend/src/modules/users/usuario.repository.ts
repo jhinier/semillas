@@ -119,6 +119,7 @@ export function crearUsuarioRepository(db: DbClient) {
           .set({
             idExterno,
             proveedor,
+            rol: "usuario",
             correo,
             nombreVisible,
             tokenInvitadoHash: null,

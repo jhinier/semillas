@@ -21,7 +21,11 @@ export function notificarErrorVisible({
 
   erroresNotificados.add(clave);
 
-  const mensaje = error instanceof Error && error.message.trim() ? error.message : mensajeFallback;
+  const crudo = error instanceof Error ? error.message.trim() : "";
+  const mensaje =
+    crudo && crudo !== "{}" && crudo !== "[]" && crudo !== "[object Object]"
+      ? crudo
+      : mensajeFallback;
   toast.error(mensaje, descripcion ? { description: descripcion } : undefined);
   setTimeout(() => {
     erroresNotificados.delete(clave);

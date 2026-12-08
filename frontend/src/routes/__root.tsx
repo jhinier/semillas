@@ -1,4 +1,5 @@
 import { Outlet, createRootRoute } from "@tanstack/react-router";
+import { ProveedorConfirmacionGlobal } from "@/componentes/ui/dialogo-confirmacion-global";
 import { PantallaNoEncontrado } from "@/componentes/estados/pantalla-no-encontrado";
 import { InstalacionPrompt } from "@/features/instalacion";
 
@@ -12,6 +13,7 @@ function RootLayout() {
     <>
       <Outlet />
       <InstalacionPrompt />
+      <ProveedorConfirmacionGlobal />
     </>
   );
 }

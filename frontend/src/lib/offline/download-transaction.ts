@@ -1,5 +1,15 @@
+import { peticion } from "@/shared/api/api";
 import { db, type MediaCache, type MediaCacheReference } from "./db";
 import { construirRutaMediaOffline, type PaqueteOfflineRespuesta } from "./offline-package";
+
+async function resolverUrlDescargaMedia(urlDescarga: string): Promise<string> {
+  if (!urlDescarga.startsWith("/media/")) return urlDescarga;
+  const respuesta = await peticion<{ url?: string }>(urlDescarga);
+  if (!respuesta?.url) {
+    throw new Error(`No se pudo resolver la URL de descarga para ${urlDescarga}`);
+  }
+  return respuesta.url;
+}
 
 export const OFFLINE_MEDIA_STAGING_CACHE = "semillas-offline-media-staging-v1";
 const OFFLINE_MEDIA_CACHE = "semillas-offline-media-v1";
@@ -82,18 +92,22 @@ export async function descargarMediosTransaccional(
   for (const request of await staging.keys()) await staging.delete(request);
   const todosRegistros = crearRegistrosMedia(paquete, temaLocalId);
   const idsDescargadosConExito = new Set<string>();
+  const tamanoRealPorId = new Map<string, number>();
 
   try {
     for (const [indice, medio] of paquete.medios.entries()) {
       try {
-        if (
-          medio.url_descarga &&
-          !medio.url_descarga.startsWith("privada://") &&
-          !medio.url_descarga.startsWith("/media/")
-        ) {
-          const response = await fetch(medio.url_descarga, { mode: "cors", credentials: "omit" });
+        if (medio.url_descarga && !medio.url_descarga.startsWith("privada://")) {
+          const urlFinal = await resolverUrlDescargaMedia(medio.url_descarga);
+          const response = await fetch(urlFinal, { mode: "cors", credentials: "omit" });
           validarRespuestaMedia(response, medio);
           await staging.put(requestLocal(construirRutaMediaOffline(medio.id)), response.clone());
+          if (response.type !== "opaque") {
+            const blob = await response.clone().blob().catch(() => null);
+            if (blob && blob.size > 0) {
+              tamanoRealPorId.set(medio.id, blob.size);
+            }
+          }
           idsDescargadosConExito.add(medio.id);
         }
       } catch (error) {
@@ -115,7 +129,12 @@ export async function descargarMediosTransaccional(
         await principal.put(request, response.clone());
       }
     }
-    return todosRegistros.filter((r) => idsDescargadosConExito.has(r.serverId));
+    return todosRegistros
+      .filter((r) => idsDescargadosConExito.has(r.serverId))
+      .map((r) => ({
+        ...r,
+        tamanoBytes: tamanoRealPorId.get(r.serverId) ?? r.tamanoBytes,
+      }));
   } finally {
     for (const request of await staging.keys()) await staging.delete(request);
   }

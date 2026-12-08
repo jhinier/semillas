@@ -7,7 +7,15 @@ function crearRepositorio(overrides: Record<string, unknown> = {}) {
     listarMisClubes: async () => [],
     listarClubes: async () => [],
     obtenerMembresia: async () => ({ rolMiembro: "lider", unidoEn: new Date() }),
-    obtenerClub: async () => null,
+    obtenerClub: async () => ({
+      id: "club-1",
+      nombre: "Club",
+      descripcion: null,
+      codigoInvitacion: "ABCDEFGH",
+      creadoPor: "user-1",
+      activo: true,
+      creadoEn: new Date(),
+    }),
     obtenerCreadorClub: async () => null,
     listarMiembrosClub: async () => [],
     buscarCodigoInvitacion: async () => null,
@@ -29,6 +37,10 @@ function crearRepositorio(overrides: Record<string, unknown> = {}) {
     actualizarRolMiembro: async (...args: unknown[]) => {
       calls.push({ method: "actualizarRolMiembro", args });
       return { clubId: args[1], usuarioId: args[0], rolMiembro: args[2], unidoEn: new Date() };
+    },
+    transferirResponsabilidadClub: async (...args: unknown[]) => {
+      calls.push({ method: "transferirResponsabilidadClub", args });
+      return { resultado: "transferido" as const };
     },
     desactivarClub: async () => null,
     obtenerRanking: async () => [],
@@ -59,8 +71,7 @@ describe("clubes", () => {
 
     expect(result).toEqual({ transferred: true, usuario_id: "member-2" });
     expect(calls).toEqual([
-      { method: "actualizarRolMiembro", args: ["member-2", "club-1", "lider"] },
-      { method: "actualizarRolMiembro", args: ["lider-1", "club-1", "miembro"] },
+      { method: "transferirResponsabilidadClub", args: ["club-1", "member-2"] },
     ]);
   });
 

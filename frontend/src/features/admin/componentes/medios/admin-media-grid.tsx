@@ -235,7 +235,7 @@ function MediaPreview({
   item: MediaCardItem;
   compact?: boolean;
 }) {
-  if (item.tipo === "imagen") {
+  if (item.tipo === "imagen" || item.tipo === "icono") {
     return <ImageResourcePreview item={item} />;
   }
 
@@ -273,7 +273,11 @@ function ImageResourcePreview({ item }: { item: MediaCardItem }) {
       alt=""
       loading="lazy"
       onError={() => void resolved.handleImageError()}
-      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+      className={
+        item.tipo === "icono"
+          ? "h-full w-full bg-white object-contain p-3 transition duration-300 group-hover:scale-[1.02]"
+          : "h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+      }
     />
   );
 }

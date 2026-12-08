@@ -1,4 +1,5 @@
 import { getSendaIcon } from "../componentes/dashboard/admin.helpers";
+import { obtenerAvatarRespaldo } from "@/shared/constants/avatares";
 import type { Tema } from "@/shared/api/api";
 import type { TemaTableRow } from "../componentes/temas/admin-themes-table.types";
 
@@ -50,7 +51,7 @@ export function mapearTemaParaTabla(
     fechaEdicion: fecha,
     horaEdicion: hora,
     autorNombre,
-    autorAvatar: `https://api.dicebear.com/7.x/adventurer/svg?seed=${avatarSeed}`,
+    autorAvatar: obtenerAvatarRespaldo(avatarSeed),
   };
 }
 

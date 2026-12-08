@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Award, Zap } from "lucide-react";
+import { Award, ChevronRight, History, Zap } from "lucide-react";
 
 export interface ProgresoXpWidgetProps {
   xpTotal: number;
@@ -10,6 +10,7 @@ export interface ProgresoXpWidgetProps {
   nombreSiguienteNivel?: string | null;
   esNivelMaximo?: boolean;
   onVerDetalles?: () => void;
+  etiquetaAccion?: string;
 }
 
 export const ProgresoXpWidget: React.FC<ProgresoXpWidgetProps> = ({
@@ -21,9 +22,10 @@ export const ProgresoXpWidget: React.FC<ProgresoXpWidgetProps> = ({
   nombreSiguienteNivel,
   esNivelMaximo = false,
   onVerDetalles,
+  etiquetaAccion = "Ver registro",
 }) => {
-  return (
-    <section className="logros-progress-card" aria-labelledby="logros-progress-title">
+  const contenido = (
+    <>
       <div className="logros-progress-card__header">
         <span className="logros-progress-card__icon" aria-hidden="true">
           <Award size={21} />
@@ -33,9 +35,11 @@ export const ProgresoXpWidget: React.FC<ProgresoXpWidgetProps> = ({
           <h2 id="logros-progress-title">Nivel {numNivel} · {nombreNivel}</h2>
         </div>
         {onVerDetalles ? (
-          <button type="button" className="logros-progress-card__details" onClick={onVerDetalles}>
-            Ver perfil
-          </button>
+          <span className="logros-progress-card__details" aria-hidden="true">
+            <History size={13} />
+            {etiquetaAccion}
+            <ChevronRight size={13} />
+          </span>
         ) : null}
       </div>
 
@@ -64,6 +68,25 @@ export const ProgresoXpWidget: React.FC<ProgresoXpWidgetProps> = ({
           ? "Alcanzaste el nivel máximo disponible."
           : `${xpRestantes} XP para ${nombreSiguienteNivel ?? "el siguiente nivel"}`}
       </p>
+    </>
+  );
+
+  if (onVerDetalles) {
+    return (
+      <button
+        type="button"
+        onClick={onVerDetalles}
+        className="logros-progress-card logros-progress-card--clickable text-left"
+        aria-labelledby="logros-progress-title"
+      >
+        {contenido}
+      </button>
+    );
+  }
+
+  return (
+    <section className="logros-progress-card" aria-labelledby="logros-progress-title">
+      {contenido}
     </section>
   );
 };

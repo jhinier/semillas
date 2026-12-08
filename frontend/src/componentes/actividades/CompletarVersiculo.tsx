@@ -17,6 +17,7 @@ interface CompletarVersiculoProps {
 
 interface ConfiguracionCompletarVersiculo {
   frase?: string;
+  versiculo_con_huecos?: string;
   texto_completo?: string;
   respuesta?: string;
   palabras_ocultas?: string[];
@@ -30,19 +31,26 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
 
   const { partes, bancoPalabras } = useMemo(() => {
     let fraseBase =
-      configuracion.frase ||
-      configuracion.texto_completo ||
-      "Porque de tal manera ____ Dios al mundo, que ha dado a su Hijo unigénito.";
-    const respuestaUnica =
-      configuracion.respuesta ||
-      configuracion.palabras_ocultas?.[0] ||
-      actividad.opciones?.find((o) => o.correcta)?.texto ||
-      "amó";
+      configuracion.versiculo_con_huecos?.trim() ||
+      configuracion.frase?.trim() ||
+      configuracion.texto_completo?.trim() ||
+      "";
+    if (!fraseBase) {
+      return { partes: [] as ParteVersiculo[], bancoPalabras: [] as string[] };
+    }
 
-    if (!/_{2,}/.test(fraseBase) && fraseBase.includes(respuestaUnica)) {
+    const respuestaUnica =
+      configuracion.respuesta?.trim() ||
+      configuracion.palabras_ocultas?.[0]?.trim() ||
+      actividad.opciones?.find((o) => o.correcta)?.texto?.trim() ||
+      "";
+
+    if (!/_{2,}/.test(fraseBase) && respuestaUnica && fraseBase.includes(respuestaUnica)) {
       fraseBase = fraseBase.replace(respuestaUnica, "____");
-    } else if (!/_{2,}/.test(fraseBase)) {
-      fraseBase = `${fraseBase} ____`;
+    }
+
+    if (!/_{2,}/.test(fraseBase)) {
+      return { partes: [] as ParteVersiculo[], bancoPalabras: [] as string[] };
     }
 
     const fragmentos = fraseBase.split(/_{2,}/);
@@ -53,7 +61,7 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
       partesCalculadas.push({ tipo: "texto", valor: fragmento });
       if (index < fragmentos.length - 1) {
         const resp = configuracion.palabras_ocultas?.[index] || respuestaUnica;
-        respuestasEsperadas.push(resp);
+        if (resp) respuestasEsperadas.push(resp);
         partesCalculadas.push({ tipo: "hueco", respuesta: resp });
       }
     });
@@ -62,12 +70,12 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
       ? configuracion.opciones
       : Array.isArray(actividad.opciones) && actividad.opciones.length > 0
         ? actividad.opciones.map((o) => o.texto)
-        : ["amó", "olvidó", "juzgó"];
+        : [];
 
     const conjunto = new Set<string>([...desdeConfig, ...respuestasEsperadas]);
     return {
       partes: partesCalculadas,
-      bancoPalabras: Array.from(conjunto),
+      bancoPalabras: Array.from(conjunto).filter(Boolean),
     };
   }, [configuracion, actividad.opciones]);
 
@@ -160,6 +168,14 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
   const todosLlenos =
     cantidadHuecos > 0 && Object.keys(respuestasUsuario).length === cantidadHuecos;
 
+  if (cantidadHuecos === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene un versículo configurado.
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6 items-center w-full max-w-4xl mx-auto py-4 animate-in fade-in zoom-in-95">
       {!completed ? (
@@ -201,8 +217,8 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
                       type="button"
                       onClick={() => !esAcierto && handleQuitarRespuesta(index, palabraSeleccionada)}
                       style={colorStyles}
-                      className={`inline-block mx-1 md:mx-2 px-3 md:px-6 h-10 md:h-12 align-middle font-bold text-base md:text-xl rounded-lg md:rounded-xl shadow-sm border-b-4 
-                        ${esAcierto ? "pointer-events-none" : "hover:scale-105 active:scale-95 cursor-pointer transition-transform"}
+                      className={`inline-flex items-center justify-center mx-1.5 px-4 min-h-[44px] align-middle font-bold text-base sm:text-lg rounded-xl shadow-sm border-b-4 
+                        ${esAcierto ? "pointer-events-none" : "hover:scale-[1.03] active:scale-95 cursor-pointer transition-transform"}
                         ${esError ? "animate-shake" : ""}`}
                     >
                       {palabraSeleccionada}
@@ -220,22 +236,22 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
             </div>
 
             <div className="flex flex-col gap-4 items-center">
-              <h4 className="text-slate-400 font-bold uppercase tracking-widest text-sm">
+              <h4 className="text-slate-600 dark:text-slate-300 font-bold uppercase tracking-widest text-sm">
                 Palabras Disponibles
               </h4>
-              <div className="flex flex-wrap justify-center gap-4">
+              <div className="flex flex-wrap justify-center gap-3.5">
                 {opcionesDisponibles.map((opcion, index) => (
                   <button
                     key={`${opcion}-${index}`}
                     type="button"
                     onClick={() => handleSeleccionarOpcion(opcion, index)}
-                    className="px-4 md:px-6 py-2 md:py-3 border-2 border-slate-300 bg-slate-50 text-slate-900 rounded-xl md:rounded-2xl font-black text-base md:text-xl shadow-sm hover:border-violet-400 hover:text-violet-600 hover:-translate-y-1 hover:shadow-md active:translate-y-0 transition-all cursor-pointer dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:border-violet-400 dark:hover:text-violet-300"
+                    className="min-h-[44px] px-4 py-2.5 border-2 border-slate-300 bg-slate-50 text-slate-900 rounded-xl font-bold text-base shadow-sm hover:border-violet-500 hover:text-violet-700 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 transition-all cursor-pointer dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:border-violet-400 dark:hover:text-violet-300"
                   >
                     {opcion}
                   </button>
                 ))}
                 {opcionesDisponibles.length === 0 && (
-                  <span className="text-slate-400 italic">No quedan más palabras.</span>
+                  <span className="text-slate-600 dark:text-slate-300 text-sm italic">No quedan más palabras.</span>
                 )}
               </div>
             </div>
@@ -245,9 +261,9 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
                 <button
                   type="button"
                   onClick={handleResetear}
-                  className="px-6 md:px-8 py-3 md:py-4 rounded-full font-bold text-lg md:text-xl flex items-center justify-center gap-2 md:gap-3 border-4 border-slate-200 text-slate-500 bg-white hover:bg-slate-50 hover:text-slate-700 transition-all active:scale-95 shadow-sm dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="min-h-[48px] px-6 py-3 rounded-full font-bold text-base flex items-center justify-center gap-2.5 border-2 border-slate-300 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 transition-all active:scale-95 shadow-sm dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
-                  <RefreshCcw size={24} className="md:w-7 md:h-7" strokeWidth={3} />
+                  <RefreshCcw size={20} strokeWidth={2.5} />
                   Resetear
                 </button>
               )}
@@ -258,17 +274,17 @@ export function CompletarVersiculo({ actividad, onComplete }: CompletarVersiculo
                 disabled={!todosLlenos}
                 style={
                   todosLlenos
-                    ? { backgroundColor: "#7c3aed", color: "#ffffff", borderColor: "#5b21b6" }
+                    ? { backgroundColor: "#6d28d9", color: "#ffffff", borderColor: "#5b21b6" }
                     : {}
                 }
-                className={`px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-lg md:text-xl flex items-center justify-center gap-2 md:gap-3 border-4 transition-all w-full sm:w-auto
+                className={`min-h-[48px] px-8 py-3 rounded-full font-black text-base flex items-center justify-center gap-2.5 border-4 transition-all w-full sm:w-auto
                   ${
                     todosLlenos
-                      ? "shadow-xl hover:scale-105 active:scale-95 cursor-pointer"
-                      : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-70"
+                      ? "shadow-xl hover:scale-[1.02] active:scale-95 cursor-pointer"
+                      : "bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed"
                   }`}
               >
-                <Check size={24} className="md:w-7 md:h-7" strokeWidth={4} />
+                <Check size={20} strokeWidth={3.5} />
                 Comprobar
               </button>
             </div>

@@ -1,4 +1,4 @@
-import { enviarEventosProgreso } from "@/features/progress/progress.api";
+import { enviarEventosProgreso, type ResultadoEnvioProgreso } from "@/features/progress/progress.api";
 import { db, queueEventoProgreso } from "@/lib/offline";
 import { claveCacheScope } from "@/lib/offline/scoped-cache";
 import { obtenerScopeOffline } from "@/lib/offline/user-scope";
@@ -21,26 +21,28 @@ function normalizarEventosParaServidor(eventos: EventoProgreso[]): EventoProgres
  * Registra progreso en línea y, cuando el tema fue descargado o no hay red, lo encola en
  * IndexedDB y actualiza el caché local sin bloquear el avance del usuario.
  */
-export async function registrarEventosCrecer(eventos: EventoProgreso[]): Promise<void> {
+export async function registrarEventosCrecer(
+  eventos: EventoProgreso[],
+): Promise<ResultadoEnvioProgreso | undefined> {
   // Siempre actualizar el caché local inmediatamente para que la barra de progreso, XP e insignias respondan al instante
   await actualizarCacheProgresoLocal(eventos);
 
   const eventosRemotos = normalizarEventosParaServidor(eventos);
   if (eventosRemotos.length === 0) {
-    return;
+    return undefined;
   }
 
   if (typeof navigator !== "undefined" && navigator.onLine) {
     try {
-      await enviarEventosProgreso(eventosRemotos);
-      return;
+      return await enviarEventosProgreso(eventosRemotos);
     } catch {
       await encolarEventosLocales(eventosRemotos).catch(() => false);
-      return;
+      return undefined;
     }
   }
 
   await encolarEventosLocales(eventosRemotos).catch(() => false);
+  return undefined;
 }
 
 async function encolarEventosLocales(eventos: EventoProgreso[]): Promise<boolean> {
@@ -94,6 +96,7 @@ async function actualizarCacheProgresoLocal(eventos: EventoProgreso[]): Promise<
               iniciado_en: string | null;
               completado_en: string | null;
               ultimo_paso_id: string | null;
+              pasos_completados?: string[];
               actualizado_en: string;
             }>;
             progresos_actividad: Array<{
@@ -116,29 +119,41 @@ async function actualizarCacheProgresoLocal(eventos: EventoProgreso[]): Promise<
       if (ev.tema_id) {
         const idx = data.progresos_tema.findIndex((t) => t.tema_id === ev.tema_id);
         const esCompletado = ev.tipo_evento === "tema_completado";
-        const incremento = ev.tipo_evento === "bloque_completado" ? 17 : 0;
         if (idx >= 0) {
           const actual = data.progresos_tema[idx]!;
-          const nuevoPorcentaje = esCompletado
-            ? 100
-            : Math.min(99, Math.max(actual.porcentaje, actual.porcentaje + incremento));
+          const yaCompletoTema = actual.estado === "completado";
+          const pasosPrevios = new Set(actual.pasos_completados ?? []);
+          if (actual.ultimo_paso_id) pasosPrevios.add(actual.ultimo_paso_id);
+          const pasoEsNuevo = Boolean(ev.paso_id && !pasosPrevios.has(ev.paso_id));
+          if (ev.tipo_evento === "bloque_completado" && ev.paso_id) {
+            pasosPrevios.add(ev.paso_id);
+          }
+          const incremento =
+            ev.tipo_evento === "bloque_completado" && (!ev.paso_id || pasoEsNuevo) ? 17 : 0;
+          const nuevoPorcentaje =
+            esCompletado || yaCompletoTema
+              ? 100
+              : Math.min(95, Math.max(actual.porcentaje, actual.porcentaje + incremento));
           data.progresos_tema[idx] = {
             ...actual,
-            estado: esCompletado || nuevoPorcentaje >= 100 ? "completado" : "en_progreso",
+            estado: esCompletado || yaCompletoTema ? "completado" : "en_progreso",
             porcentaje: nuevoPorcentaje,
             ultimo_paso_id: ev.paso_id ?? actual.ultimo_paso_id,
-            completado_en: esCompletado ? now : actual.completado_en,
+            pasos_completados: Array.from(pasosPrevios),
+            completado_en: esCompletado ? actual.completado_en ?? now : actual.completado_en,
             actualizado_en: now,
           };
         } else {
+          const incrementoInicial = ev.tipo_evento === "bloque_completado" ? 17 : 0;
           data.progresos_tema.push({
             usuario_id: scope,
             tema_id: ev.tema_id,
             estado: esCompletado ? "completado" : "en_progreso",
-            porcentaje: esCompletado ? 100 : incremento,
+            porcentaje: esCompletado ? 100 : incrementoInicial,
             iniciado_en: now,
             completado_en: esCompletado ? now : null,
             ultimo_paso_id: ev.paso_id ?? null,
+            pasos_completados: ev.tipo_evento === "bloque_completado" && ev.paso_id ? [ev.paso_id] : [],
             actualizado_en: now,
           });
         }

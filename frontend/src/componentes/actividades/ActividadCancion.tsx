@@ -156,12 +156,12 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
               {/* Letra de la canción */}
               {letra.length > 0 && (
                 <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-5 md:p-6 border border-slate-100 dark:border-slate-700 text-center">
-                  <h4 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">
+                  <h4 className="text-sm font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest mb-4">
                     Letra de la Canción
                   </h4>
                   <div className="flex flex-col gap-2">
                     {letra.map((linea, index) => (
-                      <p key={index} className="text-base md:text-xl font-medium text-slate-700 dark:text-slate-200">
+                      <p key={index} className="text-base sm:text-lg font-medium text-slate-800 dark:text-slate-100">
                         {linea}
                       </p>
                     ))}
@@ -176,7 +176,7 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
               {/* Acciones */}
               {acciones.length > 0 && (
                 <div className="bg-amber-50/50 dark:bg-amber-950/30 rounded-2xl p-5 md:p-6 border border-amber-100 dark:border-amber-500/30">
-                  <h4 className="text-xs md:text-sm font-bold text-amber-600 dark:text-amber-300 uppercase tracking-widest mb-4 flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-amber-800 dark:text-amber-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                     <Star size={16} /> ¡Marca lo que ya hiciste!
                   </h4>
                   <div className="flex flex-col gap-3">
@@ -187,10 +187,10 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
                           key={index}
                           type="button"
                           onClick={() => handleToggleAccion(index)}
-                          className={`flex items-center gap-3 px-3 md:px-4 py-2 md:py-3 border-2 font-bold rounded-xl shadow-sm text-left transition-all active:scale-95 text-sm md:text-base ${
+                          className={`flex min-h-[48px] items-center gap-3 px-4 py-3 border-2 font-bold rounded-xl shadow-sm text-left transition-all active:scale-95 text-base ${
                             realizada 
-                              ? 'bg-emerald-500 border-emerald-600 text-white shadow-md' 
-                              : 'bg-white border-amber-200 text-amber-700 hover:border-amber-400 dark:bg-slate-800 dark:border-slate-600 dark:text-amber-200 dark:hover:border-amber-400'
+                              ? 'bg-emerald-700 border-emerald-800 text-white shadow-md' 
+                              : 'bg-white border-amber-300 text-amber-900 hover:border-amber-500 dark:bg-slate-800 dark:border-slate-600 dark:text-amber-200 dark:hover:border-amber-400'
                           }`}
                         >
                           <div className={`w-5 h-5 md:w-6 md:h-6 rounded-full flex items-center justify-center shrink-0 border-2 ${
@@ -212,11 +212,11 @@ export function ActividadCancion({ actividad, onComplete }: ActividadCancionProp
                   type="button"
                   onClick={handleCompletar}
                   disabled={!puedeCompletar}
-                  style={puedeCompletar ? { backgroundColor: '#f59e0b', color: '#ffffff', borderColor: '#d97706' } : {}}
-                  className={`w-full py-3 md:py-4 rounded-2xl font-black text-base md:text-xl flex items-center justify-center gap-2 md:gap-3 border-b-4 transition-all ${
+                  style={puedeCompletar ? { backgroundColor: '#b45309', color: '#ffffff', borderColor: '#92400e' } : {}}
+                  className={`w-full min-h-[52px] py-3.5 px-6 rounded-2xl font-black text-base sm:text-lg flex items-center justify-center gap-3 border-b-4 transition-all ${
                     puedeCompletar 
-                      ? 'shadow-lg hover:scale-105 active:scale-95 cursor-pointer' 
-                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-70'
+                      ? 'shadow-lg hover:scale-[1.02] active:scale-95 cursor-pointer' 
+                      : 'bg-slate-200 text-slate-600 border-slate-300 cursor-not-allowed'
                   }`}
                 >
                   <Check size={28} strokeWidth={4} />

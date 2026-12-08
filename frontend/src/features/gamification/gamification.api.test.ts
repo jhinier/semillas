@@ -1,12 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
-  CATALOGO_LOGROS_DEFAULT,
   REGLAS_NIVEL_DEFAULT,
   crearGamificacionOffline,
 } from "./gamification.utils";
 
 describe("API de gamificación", () => {
-  it("mantiene un resumen offline seguro y completo", () => {
+  it("mantiene un resumen offline sin catálogo inventado", () => {
     expect(crearGamificacionOffline()).toEqual({
       nivel: {
         usuario_id: "local",
@@ -15,7 +14,7 @@ describe("API de gamificación", () => {
         nombre_nivel: "Brote",
       },
       logros: [],
-      catalogo_logros: CATALOGO_LOGROS_DEFAULT,
+      catalogo_logros: [],
       reglas_nivel: REGLAS_NIVEL_DEFAULT,
       racha: { actual: 0, mejor: 0 },
       pendientes_reclamar: 0,

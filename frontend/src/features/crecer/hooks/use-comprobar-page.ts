@@ -4,6 +4,7 @@ import { obtenerTema, obtenerPasos, obtenerActividades } from "../../themes/them
 import { obtenerMiPerfil } from "../../perfil/profile.api";
 import { obtenerGruposEdad } from "../../catalog/catalog.api";
 import { enviarEventosProgreso } from "../../progress/progress.api";
+import { registrarEventosCrecer } from "../services/crecer-progress";
 import type { EventoProgreso } from "../../../shared/api/api";
 import { playSound } from "../../../lib/audio";
 
@@ -13,20 +14,24 @@ export function useComprobarPage({ themeId }: { themeId: string }) {
   const themeQuery = useQuery({ queryKey: ["theme", themeId], queryFn: () => obtenerTema(themeId) });
   const temaDbId = themeQuery.data?.id;
 
+  const profileQuery = useQuery({ queryKey: ["me"], queryFn: obtenerMiPerfil });
+  const ageGroupsQuery = useQuery({ queryKey: ["ageGroups"], queryFn: obtenerGruposEdad });
+  const grupoEdadActivoId =
+    profileQuery.data?.perfil?.grupo_edad_id ||
+    (typeof localStorage !== "undefined" ? localStorage.getItem("onboarding_grupo_edad_id") : null) ||
+    undefined;
+
   const stepsQuery = useQuery({
-    queryKey: ["theme", temaDbId, "steps"],
-    queryFn: () => obtenerPasos(temaDbId!),
+    queryKey: ["theme", temaDbId, "steps", grupoEdadActivoId ?? "all"],
+    queryFn: () => obtenerPasos(temaDbId!, grupoEdadActivoId),
     enabled: !!temaDbId
   });
 
   const activitiesQuery = useQuery({
-    queryKey: ["theme", temaDbId, "activities"],
-    queryFn: () => obtenerActividades(temaDbId!),
+    queryKey: ["theme", temaDbId, "activities", grupoEdadActivoId ?? "all"],
+    queryFn: () => obtenerActividades(temaDbId!, grupoEdadActivoId),
     enabled: !!temaDbId
   });
-
-  const profileQuery = useQuery({ queryKey: ["me"], queryFn: obtenerMiPerfil });
-  const ageGroupsQuery = useQuery({ queryKey: ["ageGroups"], queryFn: obtenerGruposEdad });
 
   const pasoActual = stepsQuery.data?.find((p) => p.tipo_paso?.codigo === 'comprobar');
   const contenidoPaso = pasoActual?.contenidos?.[0];
@@ -37,7 +42,8 @@ export function useComprobarPage({ themeId }: { themeId: string }) {
   const eventMutation = useMutation({
     mutationFn: enviarEventosProgreso,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["progress"] });
+      void queryClient.invalidateQueries({ queryKey: ["progress"] });
+      void queryClient.invalidateQueries({ queryKey: ["gamification", "me"] });
     }
   });
 
@@ -56,20 +62,32 @@ export function useComprobarPage({ themeId }: { themeId: string }) {
     }
   }, [isLoading, isError, temaDbId, pasoActual, eventMutation]);
 
-  const handleLegacyComplete = (actividadId: string) => {
+  const handleLegacyComplete = async (actividadId: string, xp?: number) => {
     playSound("insignia");
 
-    if (temaDbId) {
-      const evento: EventoProgreso = {
-        evento_id_cliente: crypto.randomUUID(),
-        tipo_evento: "actividad_completada",
-        tema_id: temaDbId,
-        actividad_id: actividadId,
-        ocurrido_en_cliente: new Date().toISOString(),
-        datos: { origen: "juego_configuracion_cliente" }
-      };
-      eventMutation.mutate([evento]);
+    if (!temaDbId) return;
+    const evento: EventoProgreso = {
+      evento_id_cliente: crypto.randomUUID(),
+      tipo_evento: "actividad_completada",
+      tema_id: temaDbId,
+      paso_id: pasoActual?.id,
+      actividad_id: actividadId,
+      xp_otorgada: xp,
+      ocurrido_en_cliente: new Date().toISOString(),
+      datos: { origen: "juego_configuracion_cliente" }
+    };
+    const res = await registrarEventosCrecer([evento]);
+    void queryClient.invalidateQueries({ queryKey: ["progress"] });
+    void queryClient.invalidateQueries({ queryKey: ["gamification", "me"] });
+    if (!res) {
+      return { xp_otorgada: 0, ya_completada: false, offline: true };
     }
+    return {
+      xp_otorgada: res.xp_otorgada,
+      ya_completada: res.ya_completada || res.duplicado,
+      duplicado: res.duplicado,
+      offline: false,
+    };
   };
 
   const guardarProgresoFase = () => {

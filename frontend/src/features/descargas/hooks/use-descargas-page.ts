@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 import { obtenerTemas } from "@/features/themes/themes.api";
 import { usePortadasFirmadas } from "@/features/themes/hooks/usePortadasFirmadas";
 import { obtenerMiPerfil } from "@/features/perfil/profile.api";
@@ -54,16 +55,17 @@ export function useDescargasPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [progressById, setProgressById] = useState<Record<string, number>>({});
 
-  // Limpiar cualquier registro antiguo con error de conexión en descargaJobs al abrir la vista
-  useEffect(() => {
-    void db.descargaJobs
-      .filter((job) => job.estado === "error")
-      .delete()
-      .catch(() => undefined);
-  }, []);
-
-  const temasQuery = useQuery({ queryKey: ["temas"], queryFn: () => obtenerTemas(), staleTime: 1000 * 60 * 5 });
   const perfilQuery = useQuery({ queryKey: ["me"], queryFn: obtenerMiPerfil, staleTime: 1000 * 60 * 5 });
+  const grupoEdadActivoId =
+    perfilQuery.data?.perfil?.grupo_edad_id ||
+    (typeof localStorage !== "undefined" ? localStorage.getItem("onboarding_grupo_edad_id") : null) ||
+    undefined;
+  const temasQuery = useQuery({
+    queryKey: ["temas", grupoEdadActivoId ?? "all"],
+    queryFn: () => obtenerTemas(grupoEdadActivoId ? { grupo_edad_id: grupoEdadActivoId } : undefined),
+    enabled: !perfilQuery.isLoading,
+    staleTime: 1000 * 60 * 5,
+  });
   const localesQuery = useTemasLocales();
   const jobsQuery = useDescargaJobs();
   const storageQuery = useOfflineStorage();
@@ -104,9 +106,10 @@ export function useDescargasPage() {
           tema,
           localPorServer.get(tema.id),
           countsQuery.data?.get(localPorServer.get(tema.id)?.localId ?? ""),
-          progressById[tema.id] ?? jobs.get(tema.id)?.progreso ?? null,
-          null,
+          progressById[tema.id] ?? (jobs.get(tema.id)?.estado === "descargando" || jobs.get(tema.id)?.estado === "preparando" ? jobs.get(tema.id)!.progreso : null),
+          jobs.get(tema.id)?.estado === "error" ? (jobs.get(tema.id)?.error ?? localPorServer.get(tema.id)?.errorDescarga ?? null) : null,
           portadas.get(tema.id) ?? null,
+          grupoEdadActivoId,
         ),
       ),
       ...locales
@@ -115,12 +118,12 @@ export function useDescargasPage() {
           mapearTemaLocal(
             tema,
             countsQuery.data?.get(tema.localId),
-            progressById[tema.serverId!] ?? jobs.get(tema.serverId!)?.progreso ?? null,
-            null,
+            progressById[tema.serverId!] ?? (jobs.get(tema.serverId!)?.estado === "descargando" || jobs.get(tema.serverId!)?.estado === "preparando" ? jobs.get(tema.serverId!)!.progreso : null),
+            jobs.get(tema.serverId!)?.estado === "error" ? (jobs.get(tema.serverId!)?.error ?? tema.errorDescarga ?? null) : null,
           ),
         ),
     ];
-  }, [countsQuery.data, jobsQuery.data, localesQuery.data, portadas, progressById, temasQuery.data]);
+  }, [countsQuery.data, grupoEdadActivoId, jobsQuery.data, localesQuery.data, portadas, progressById, temasQuery.data]);
 
   const filteredTemas = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("es");
@@ -163,17 +166,22 @@ export function useDescargasPage() {
     ]);
 
   const handleDownload = async (temaId: string) => {
-    const grupoEdadId = perfilQuery.data?.perfil.grupo_edad_id || "10000000-0000-0000-0000-000000000001";
+    if (!isOnline) {
+      toast.error("Necesitas conexión a internet para descargar este tema.");
+      return;
+    }
     try {
       setProgressById((actual) => ({ ...actual, [temaId]: 5 }));
       const resultado = await downloadMutation.mutateAsync({
         temaId,
-        perfilGrupoEdadId: grupoEdadId,
+        grupoEdadId: grupoEdadActivoId,
+        perfilGrupoEdadId: perfilQuery.data?.perfil?.grupo_edad_id ?? undefined,
         onProgress: (progreso) => setProgressById((actual) => ({ ...actual, [temaId]: progreso })),
       });
       await refresh();
       toast.success(`Tema listo sin conexión: ${resultado.pasosCount} pasos y ${resultado.actividadesCount} actividades.`);
     } catch (error) {
+      await refresh();
       toast.error(error instanceof Error ? error.message : "No se pudo descargar el tema.");
     } finally {
       setProgressById((actual) => Object.fromEntries(Object.entries(actual).filter(([id]) => id !== temaId)));
@@ -181,7 +189,16 @@ export function useDescargasPage() {
   };
 
   const handleDelete = async (temaId: string) => {
-    if (!window.confirm("¿Eliminar este tema del dispositivo? El progreso ya sincronizado seguirá en tu cuenta.")) return;
+    if (
+      !(await solicitarConfirmacion({
+        titulo: "Eliminar descarga",
+        mensaje: "¿Eliminar este tema del dispositivo? El progreso ya sincronizado seguirá en tu cuenta.",
+        textoConfirmar: "Eliminar",
+        variante: "peligro",
+      }))
+    ) {
+      return;
+    }
     try {
       await eliminarTemaDescargado(temaId);
       await refresh();
@@ -193,7 +210,17 @@ export function useDescargasPage() {
 
   const handleDeleteAll = async () => {
     const descargados = temas.filter((tema) => tema.descargado);
-    if (!descargados.length || !window.confirm(`¿Eliminar los ${descargados.length} temas descargados de este dispositivo?`)) return;
+    if (
+      !descargados.length ||
+      !(await solicitarConfirmacion({
+        titulo: "Eliminar descargas",
+        mensaje: `¿Eliminar los ${descargados.length} temas descargados de este dispositivo?`,
+        textoConfirmar: "Eliminar todo",
+        variante: "peligro",
+      }))
+    ) {
+      return;
+    }
     try {
       for (const tema of descargados) await eliminarTemaDescargado(tema.id);
       await refresh();
@@ -221,7 +248,16 @@ export function useDescargasPage() {
   };
 
   const handleDiscardFailed = async () => {
-    if (!window.confirm("¿Descartar los eventos que no pudieron sincronizarse? Esta acción puede perder progreso local no enviado.")) return;
+    if (
+      !(await solicitarConfirmacion({
+        titulo: "Descartar eventos",
+        mensaje: "¿Descartar los eventos que no pudieron sincronizarse? Esta acción puede perder progreso local no enviado.",
+        textoConfirmar: "Descartar",
+        variante: "peligro",
+      }))
+    ) {
+      return;
+    }
     await discardFailedMutation.mutateAsync();
   };
 
@@ -258,6 +294,7 @@ function mapearTemaRemoto(
   progreso: number | null,
   error: string | null,
   portada: string | null,
+  grupoEdadActivoId?: string,
 ): TemaDescargaUI {
   const sendaNombre = tema.senda?.nombre ?? "Senda";
   const fallbackCover = obtenerIlustracionFallback(`${tema.titulo} ${sendaNombre}`);
@@ -268,6 +305,7 @@ function mapearTemaRemoto(
       ? urlPublica
       : null) ||
     fallbackCover;
+  const descargado = Boolean(local && local.descargaEstado !== "descargando" && local.descargaEstado !== "error");
 
   return {
     id: tema.id,
@@ -280,8 +318,13 @@ function mapearTemaRemoto(
     minutos: tema.minutos_estimados,
     xp: tema.xp_recompensa,
     version: tema.version_contenido,
-    descargado: Boolean(local),
-    actualizacionDisponible: Boolean(local && tema.version_contenido > local.versionContenido),
+    descargado,
+    actualizacionDisponible: Boolean(
+      descargado &&
+        local &&
+        (tema.version_contenido > local.versionContenido ||
+          (grupoEdadActivoId && local.grupoEdadId && local.grupoEdadId !== grupoEdadActivoId)),
+    ),
     tamanoBytes: local?.packageSizeBytes ?? local?.paqueteTamanoBytes ?? null,
     pasos: counts?.pasos ?? null,
     actividades: counts?.actividades ?? null,

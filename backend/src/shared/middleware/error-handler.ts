@@ -10,8 +10,8 @@ export const errorHandler: ErrorHandler = (err, c) => {
 
   console.error("Unhandled request error", {
     requestId: c.get("requestId") ?? "unknown",
-    name: err.name,
-    message: err.message,
+    name: err?.name ?? "UnknownError",
+    message: err?.message ?? "Sin detalle",
     ...(causa ? {
       causeName: causa.name,
       causeMessage: causa.message,
@@ -36,6 +36,15 @@ export const errorHandler: ErrorHandler = (err, c) => {
       err.code,
       err.status as 400 | 401 | 403 | 404 | 422 | 500,
       err.details
+    );
+  }
+
+  const objErr = err as unknown as { code?: string; message?: string; details?: string } | null;
+  if (objErr && typeof objErr === "object" && objErr.code === "23505") {
+    return responderError(
+      "Ya existe un registro con ese título o identificador único.",
+      "CONFLICT",
+      400
     );
   }
 

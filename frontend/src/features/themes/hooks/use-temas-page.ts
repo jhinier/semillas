@@ -22,9 +22,6 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
   const [filtroTab, setFiltroTab] = useState<FiltroTab>("todos");
   const [busqueda, setBusqueda] = useState("");
   const [favoritosLocales, setFavoritosLocales] = useState<Record<string, boolean>>(leerFavoritos);
-  const [franjaManualId, setFranjaManualId] = useState<string | null>(() =>
-    typeof localStorage !== "undefined" ? localStorage.getItem("semillas_franja_prueba_id") : null,
-  );
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -44,19 +41,9 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
   }, [gruposQuery.data, meQuery.data?.grupos_edad]);
 
   const grupoEdadId =
-    franjaManualId ||
     meQuery.data?.perfil?.grupo_edad_id ||
     (typeof localStorage !== "undefined" ? localStorage.getItem("onboarding_grupo_edad_id") : null) ||
     undefined;
-
-  const cambiarGrupoEdad = useCallback((nuevoGrupoId: string) => {
-    setFranjaManualId(nuevoGrupoId);
-    try {
-      localStorage.setItem("semillas_franja_prueba_id", nuevoGrupoId);
-    } catch {
-      // ignorar
-    }
-  }, []);
 
   const grupoEdadActivo = useMemo(() => {
     const grupos = gruposEdadDisponibles;
@@ -121,11 +108,18 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
     };
   }, [grupoEdadId, gruposEdadDisponibles]);
 
-  const { data: temasApi, isLoading, isError } = useQuery({
+  const {
+    data: temasApi,
+    isLoading: isLoadingTemas,
+    isError,
+  } = useQuery({
     queryKey: ["temas", grupoEdadActivo.id || grupoEdadActivo.codigo],
     queryFn: () => obtenerTemas({ grupo_edad_id: grupoEdadActivo.id || grupoEdadActivo.codigo }),
+    enabled: !meQuery.isLoading && !gruposQuery.isLoading,
     staleTime: 1000 * 60 * 3,
   });
+
+  const isLoading = meQuery.isLoading || gruposQuery.isLoading || isLoadingTemas;
 
   const { data: progressApi } = useQuery({
     queryKey: ["progress"],
@@ -167,8 +161,13 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
     [temasBase, portadas],
   );
 
-  const { temasFiltrados, stats, temaParaContinuar, temaRecomendado } = useMemo(() => {
-    const filtrados = temasConPortadas.filter((tema) => {
+  const { temasFiltrados, stats, tabCounts, temaParaContinuar, temaRecomendado } = useMemo(() => {
+    const porSenda = temasConPortadas.filter((tema) => {
+      const nombresSendaTema = tema.sendas?.length ? tema.sendas : [tema.senda];
+      return !searchSenda || nombresSendaTema.some((nombre) => normalizarSenda(nombre) === searchSenda);
+    });
+
+    const filtrados = porSenda.filter((tema) => {
       const cumpleBusqueda =
         tema.titulo.toLowerCase().includes(busqueda.toLowerCase()) ||
         tema.descripcion.toLowerCase().includes(busqueda.toLowerCase());
@@ -179,11 +178,7 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
         (filtroTab === "progreso" && tema.estado === "enProgreso") ||
         (filtroTab === "favoritos" && tema.favorito);
 
-      const nombresSendaTema = tema.sendas?.length ? tema.sendas : [tema.senda];
-      const cumpleSenda =
-        !searchSenda || nombresSendaTema.some((nombre) => normalizarSenda(nombre) === searchSenda);
-
-      return cumpleBusqueda && cumpleTab && cumpleSenda;
+      return cumpleBusqueda && cumpleTab;
     });
 
     return {
@@ -193,6 +188,12 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
         completados: temasConPortadas.filter((t) => t.estado === "completada").length,
         enProgreso: temasConPortadas.filter((t) => t.estado === "enProgreso").length,
         favoritos: temasConPortadas.filter((t) => t.favorito).length,
+      },
+      tabCounts: {
+        todos: porSenda.length,
+        completados: porSenda.filter((t) => t.estado === "completada").length,
+        progreso: porSenda.filter((t) => t.estado === "enProgreso").length,
+        favoritos: porSenda.filter((t) => t.favorito).length,
       },
       temaParaContinuar: temasConPortadas.find((t) => t.estado === "enProgreso"),
       temaRecomendado: temasConPortadas.find((t) => t.estado === "porDefecto"),
@@ -215,11 +216,10 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
     temasApi,
     temasFiltrados,
     stats,
+    tabCounts,
     temaParaContinuar,
     temaRecomendado,
     grupoEdadActivo,
-    gruposEdadDisponibles,
-    cambiarGrupoEdad,
     isLoading,
     isError,
     filtroTab,

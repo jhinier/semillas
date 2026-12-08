@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { schema, type DbClient } from "../../db/client";
 import type { SyncPushEvent } from "./sync.schemas";
 import { evaluarYDesbloquearLogros, type LogroDesbloqueado } from "../gamification/gamification-awards";
@@ -93,7 +93,11 @@ export interface SyncRepository {
       actualizadoEn: Date;
     }
   ): Promise<void>;
-  validarRespuestaActividad(actividadId: string, opcionId: string): Promise<{
+  validarRespuestaActividad(
+    actividadId: string,
+    opcionId: string,
+    usuarioId?: string,
+  ): Promise<{
     temaId: string;
     correcta: boolean;
     xpOtorgada: number;
@@ -105,7 +109,10 @@ export interface SyncRepository {
     temaId: string,
     correcta: boolean,
   ): Promise<void>;
-  validarActividadCompletada(actividadId: string): Promise<{
+  validarActividadCompletada(
+    actividadId: string,
+    usuarioId?: string,
+  ): Promise<{
     temaId: string;
     xpOtorgada: number;
   } | null>;
@@ -291,7 +298,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         .where(and(eq(schema.progresoActividadUsuario.usuarioId, usuarioId), eq(schema.progresoActividadUsuario.actividadId, actividadId)));
     },
 
-    async validarRespuestaActividad(actividadId: string, opcionId: string) {
+    async validarRespuestaActividad(actividadId: string, opcionId: string, usuarioId?: string) {
       const [fila] = await db
         .select({
           temaId: schema.actividad.temaId,
@@ -321,10 +328,25 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         ))
         .limit(1);
 
+      let yaOtorgada = false;
+      if (usuarioId && fila.correcta) {
+        const [prev] = await db
+          .select({ id: schema.eventoProgreso.id })
+          .from(schema.eventoProgreso)
+          .where(and(
+            eq(schema.eventoProgreso.usuarioId, usuarioId),
+            eq(schema.eventoProgreso.actividadId, actividadId),
+            inArray(schema.eventoProgreso.tipoEvento, ["actividad_respondida", "actividad_completada"]),
+            sql`${schema.eventoProgreso.xpOtorgada} > 0`,
+          ))
+          .limit(1);
+        yaOtorgada = Boolean(prev);
+      }
+
       return {
         temaId: fila.temaId,
         correcta: Boolean(fila.correcta),
-        xpOtorgada: fila.correcta ? Number(fila.xpRecompensa ?? 0) : 0,
+        xpOtorgada: fila.correcta && !yaOtorgada ? Number(fila.xpRecompensa ?? 0) : 0,
         opcionCorrectaId: correcta?.id ?? null,
       };
     },
@@ -372,7 +394,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
       });
     },
 
-    async validarActividadCompletada(actividadId) {
+    async validarActividadCompletada(actividadId, usuarioId) {
       const [actividad] = await db
         .select({
           temaId: schema.actividad.temaId,
@@ -383,9 +405,25 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         .limit(1);
 
       if (!actividad) return null;
+
+      let yaOtorgada = false;
+      if (usuarioId) {
+        const [prev] = await db
+          .select({ id: schema.eventoProgreso.id })
+          .from(schema.eventoProgreso)
+          .where(and(
+            eq(schema.eventoProgreso.usuarioId, usuarioId),
+            eq(schema.eventoProgreso.actividadId, actividadId),
+            inArray(schema.eventoProgreso.tipoEvento, ["actividad_respondida", "actividad_completada"]),
+            sql`${schema.eventoProgreso.xpOtorgada} > 0`,
+          ))
+          .limit(1);
+        yaOtorgada = Boolean(prev);
+      }
+
       return {
         temaId: actividad.temaId,
-        xpOtorgada: Number(actividad.xpRecompensa ?? 0),
+        xpOtorgada: yaOtorgada ? 0 : Number(actividad.xpRecompensa ?? 0),
       };
     },
 
@@ -461,8 +499,8 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         .onConflictDoUpdate({
           target: [schema.progresoTemaUsuario.usuarioId, schema.progresoTemaUsuario.temaId],
           set: {
-            estado: "en_progreso",
-            porcentaje,
+            estado: sql`case when ${schema.progresoTemaUsuario.estado} = 'completado' then 'completado' else 'en_progreso' end`,
+            porcentaje: sql`greatest(${schema.progresoTemaUsuario.porcentaje}, ${porcentaje})`,
             ultimoPasoId: pasoId,
             actualizadoEn: ahora,
           },
@@ -477,6 +515,16 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         .limit(1);
       if (!tema) return null;
 
+      const [perfil] = await db
+        .select({ grupoEdadId: schema.perfil.grupoEdadId })
+        .from(schema.perfil)
+        .where(eq(schema.perfil.usuarioId, usuarioId))
+        .limit(1);
+
+      const filtroGrupo = perfil?.grupoEdadId
+        ? sql`(${schema.actividad.grupoEdadId} = ${perfil.grupoEdadId} or ${schema.actividad.grupoEdadId} is null)`
+        : sql`true`;
+
       const [conteos] = await db
         .select({
           total: sql<number>`count(${schema.actividad.id})::int`,
@@ -490,13 +538,28 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
             eq(schema.progresoActividadUsuario.usuarioId, usuarioId),
           ),
         )
-        .where(eq(schema.actividad.temaId, temaId));
+        .where(and(
+          eq(schema.actividad.temaId, temaId),
+          eq(schema.actividad.obligatorio, true),
+          filtroGrupo,
+        ));
 
       const total = Number(conteos?.total ?? 0);
       const completadas = Number(conteos?.completadas ?? 0);
       if (total > 0 && completadas < total) return null;
 
-      return { xpOtorgada: Number(tema.xpRecompensa ?? 0) };
+      const [prev] = await db
+        .select({ id: schema.eventoProgreso.id })
+        .from(schema.eventoProgreso)
+        .where(and(
+          eq(schema.eventoProgreso.usuarioId, usuarioId),
+          eq(schema.eventoProgreso.temaId, temaId),
+          eq(schema.eventoProgreso.tipoEvento, "tema_completado"),
+          sql`${schema.eventoProgreso.xpOtorgada} > 0`,
+        ))
+        .limit(1);
+
+      return { xpOtorgada: prev ? 0 : Number(tema.xpRecompensa ?? 0) };
     },
 
     async marcarTemaCompletado(usuarioId, temaId) {
@@ -517,7 +580,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
           set: {
             estado: "completado",
             porcentaje: 100,
-            completadoEn: ahora,
+            completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`,
             actualizadoEn: ahora,
           },
         });

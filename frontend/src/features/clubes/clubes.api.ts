@@ -1,4 +1,5 @@
 import { peticion, RUTAS_API } from "../../shared/api/api";
+import { ErrorApi } from "../../shared/api/error-api";
 import { db } from "@/lib/offline/db";
 import { obtenerScopeOffline } from "@/lib/offline/user-scope";
 import { estaCacheSocialExpirada } from "./club-cache";
@@ -21,6 +22,22 @@ async function writeCache<T>(key: string, value: T): Promise<void> {
   await db.clubsCache.put({ key: `${scope}:${key}`, data: value, timestamp: Date.now() });
 }
 
+export async function limpiarCacheClubes(): Promise<void> {
+  const scope = await obtenerScopeOffline();
+  if (!scope) return;
+  await db.clubsCache.where("key").startsWith(`${scope}:`).delete();
+}
+
+function esErrorDeRed(error: unknown): boolean {
+  if (error instanceof ErrorApi) return false;
+  if (typeof (error as { estado?: unknown } | null)?.estado === "number") return false;
+  if (error instanceof TypeError) return true;
+  if (error instanceof Error && /failed to fetch|networkerror|load failed|network request failed/i.test(error.message)) {
+    return true;
+  }
+  return false;
+}
+
 async function cachedRequest<T>(key: string, request: () => Promise<T>, fallbackOffline?: T): Promise<T> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     const cached = await readCache<T>(key, true);
@@ -33,6 +50,9 @@ async function cachedRequest<T>(key: string, request: () => Promise<T>, fallback
     await writeCache(key, data);
     return data;
   } catch (error) {
+    if (!esErrorDeRed(error)) {
+      throw error;
+    }
     const cached = await readCache<T>(key, true);
     if (cached !== null) return cached;
     if (fallbackOffline !== undefined) return fallbackOffline;

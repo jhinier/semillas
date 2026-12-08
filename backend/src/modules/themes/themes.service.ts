@@ -1,5 +1,6 @@
 import type { ThemesRepository } from "./themes.repository";
 import type { createSupabaseAdmin } from "../../db/client";
+import { normalizarConfiguracionActividad } from "../../shared/utils/normalizar-configuracion";
 
 const URL_FIRMA_EXPIRADA_SEGUNDOS = 300;
 
@@ -136,7 +137,7 @@ function serializarActividad(registro: Awaited<ReturnType<ThemesRepository["list
     limite_tiempo_seg: registro.actividad.limiteTiempoSeg,
     obligatorio: registro.actividad.obligatorio,
     retroalimentacion: registro.actividad.retroalimentacion,
-    configuracion: registro.actividad.configuracion ?? {},
+    configuracion: normalizarConfiguracionActividad(registro.actividad.configuracion),
     creado_en: registro.actividad.creadoEn.toISOString(),
     actualizado_en: registro.actividad.actualizadoEn.toISOString(),
     tipo_actividad: registro.tipoActividad
@@ -274,7 +275,7 @@ export function crearThemesService({ themes, crearSupabaseAdmin }: Dependencias)
       }
 
       for (const { actividad } of actividades) {
-        recolectarIdsConfiguracion(actividad.configuracion, idsRecursos);
+        recolectarIdsConfiguracion(normalizarConfiguracionActividad(actividad.configuracion), idsRecursos);
       }
 
       const recursos = await themes.listarRecursosPorIds([...idsRecursos]).catch(() => []);

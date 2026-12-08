@@ -55,9 +55,9 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
                       key={index}
                       type="button"
                       onClick={() => toggleMaterial(index)}
-                      className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left font-semibold ${
+                      className={`flex min-h-[48px] items-center gap-3 p-4 rounded-2xl border-2 transition-all text-left text-base font-semibold ${
                         isChecked
-                          ? "bg-green-100 border-green-500 text-green-900 shadow-sm dark:bg-emerald-950/70 dark:border-emerald-500 dark:text-emerald-100"
+                          ? "bg-green-100 border-green-600 text-green-950 shadow-sm dark:bg-emerald-950/70 dark:border-emerald-500 dark:text-emerald-100"
                           : "bg-slate-100 border-slate-300 text-slate-800 hover:bg-pink-50 hover:border-pink-400 dark:bg-slate-700/80 dark:border-slate-600 dark:text-slate-100 dark:hover:border-pink-400"
                       }`}
                     >
@@ -104,7 +104,7 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
                 <button
                   type="button"
                   onClick={nextStep}
-                  className="w-full sm:w-auto bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 dark:bg-pink-900/60 dark:hover:bg-pink-800/70 dark:text-pink-100 dark:border-pink-600 font-bold px-8 py-4 rounded-2xl transition-transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full sm:w-auto min-h-[48px] bg-pink-100 hover:bg-pink-200 text-pink-900 border-2 border-pink-400 dark:bg-pink-900/60 dark:hover:bg-pink-800/70 dark:text-pink-100 dark:border-pink-600 text-base font-bold px-8 py-3.5 rounded-2xl transition-transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 shadow-sm"
                 >
                   {currentStep >= pasos.length - 1 ? "¡Terminé mi manualidad!" : "Siguiente paso"}
                   {currentStep >= pasos.length - 1 ? <Check size={20} strokeWidth={3} /> : <ArrowRight size={20} strokeWidth={3} />}
@@ -112,11 +112,11 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
               </div>
             ) : (
               <div className="flex flex-col items-center gap-4">
-                <p className="text-slate-500 dark:text-slate-300">Sigue las instrucciones de tu profesor.</p>
+                <p className="text-slate-600 dark:text-slate-300 text-base">Sigue las instrucciones de tu profesor.</p>
                 <button
                   type="button"
                   onClick={nextStep}
-                  className="bg-pink-100 hover:bg-pink-200 text-pink-700 border-2 border-pink-300 font-bold px-6 py-3 rounded-2xl flex items-center gap-2"
+                  className="min-h-[48px] bg-pink-100 hover:bg-pink-200 text-pink-900 border-2 border-pink-400 text-base font-bold px-6 py-3 rounded-2xl flex items-center gap-2"
                 >
                   ¡Terminé mi manualidad! <Check size={20} strokeWidth={3} />
                 </button>
@@ -126,18 +126,18 @@ export function ManualidadActividad({ actividad, onComplete }: ManualidadActivid
 
         </div>
       ) : (
-        <div className="w-full p-8 bg-green-50 dark:bg-emerald-950/70 rounded-3xl border-2 border-green-200 dark:border-emerald-700 text-center animate-in zoom-in-95 mt-8 shadow-sm">
-          <div className="flex justify-center mb-6 text-green-500 dark:text-emerald-400">
-            <div className="bg-white dark:bg-emerald-900 p-4 rounded-full shadow-md">
-              <Check size={64} strokeWidth={3} />
-            </div>
+        <div className="mt-4 flex w-full animate-in zoom-in-95 flex-col items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-5 py-4 text-center shadow-xs sm:flex-row sm:text-left dark:border-emerald-700/80 dark:bg-emerald-950/60">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-emerald-600 shadow-xs dark:bg-emerald-900 dark:text-emerald-300">
+            <Check size={22} strokeWidth={2.75} aria-hidden="true" />
           </div>
-          <h4 className="text-3xl font-bold text-green-800 dark:text-emerald-200 mb-4">¡Excelente Trabajo!</h4>
-          {actividad.retroalimentacion ? (
-            <p className="text-green-700 dark:text-emerald-300 text-xl font-medium max-w-lg mx-auto">{actividad.retroalimentacion}</p>
-          ) : (
-            <p className="text-green-700 dark:text-emerald-300 text-xl font-medium">Has completado tu manualidad con éxito.</p>
-          )}
+          <div className="min-w-0 flex-1">
+            <h4 className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
+              ¡Excelente Trabajo!
+            </h4>
+            <p className="mt-0.5 text-sm font-medium text-emerald-800 sm:text-base dark:text-emerald-200">
+              {actividad.retroalimentacion || "Has completado tu manualidad con éxito."}
+            </p>
+          </div>
         </div>
       )}
     </div>

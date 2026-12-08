@@ -1,4 +1,4 @@
-export type MediaAssetType = "imagen" | "audio" | "video" | "documento";
+export type MediaAssetType = "imagen" | "icono" | "audio" | "video" | "documento";
 export type MediaTypeFilter = "" | MediaAssetType;
 export type MediaViewMode = "grid" | "list";
 export type MediaUsageFilter = "todos" | "usados" | "sin_uso" | "accesibilidad";

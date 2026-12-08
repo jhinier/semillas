@@ -36,6 +36,28 @@ type ResolveReviewInput = z.infer<typeof resolveReviewSchema>;
 type UpdateAjustesSistemaInput = z.infer<typeof actualizarAjustesSistemaSchema>;
 type UpdateGrupoEdadInput = z.infer<typeof updateGrupoEdadSchema>;
 
+function convertirErrorSupabaseAdmin(error: unknown, respaldo = "No se pudo guardar en la base de datos"): Error {
+  if (error instanceof Error) return error;
+  if (error && typeof error === "object") {
+    const pg = error as { code?: string; message?: string; details?: string };
+    if (pg.code === "23505") {
+      return new BadRequestError("Ya existe un registro con ese nombre o identificador único.", pg);
+    }
+    if (pg.code === "23503") {
+      return new BadRequestError("Uno de los catálogos seleccionados (senda, versión bíblica o franja) no es válido.", pg);
+    }
+    const texto = [pg.message, pg.details].filter(Boolean).join(" — ");
+    if (texto) return new BadRequestError(texto, pg);
+  }
+  return new Error(respaldo);
+}
+
+function construirSlugAlternativo(baseSlug: string, intento: number): string {
+  const limpio = baseSlug.replace(/-\d+$/, "").slice(0, 128) || "tema";
+  if (intento <= 5) return `${limpio}-${intento + 1}`;
+  return `${limpio}-${Date.now().toString(36).slice(-5)}`;
+}
+
 function resumirErroresPublicacion(errores: Array<{ codigo: string; mensaje: string }>): string {
   if (!errores.length) return "Listo para publicar";
 
@@ -834,32 +856,57 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
     },
 
     async crearTema(body: CreateThemeInput, userId: string) {
-      const { data: theme, error } = await supabase
-        .from("tema")
-        .insert({
-          senda_id: body.senda_ids?.[0] ?? body.senda_id,
-          titulo: body.titulo,
-          slug: body.slug,
-          objetivo: body.objetivo,
-          resumen: body.resumen,
-          version_biblica_id: body.version_biblica_id,
-          estado: "borrador",
-          xp_recompensa: body.xp_recompensa,
-          minutos_estimados: body.minutos_estimados,
-          portada_recurso_id: body.portada_recurso_id ?? null,
-          creado_por: userId
-        })
-        .select("*")
-        .single();
+      let slugCandidato = body.slug;
+      let theme: Database["public"]["Tables"]["tema"]["Row"] | null = null;
+      let ultimoError: unknown = null;
 
-      if (error || !theme) throw error;
+      for (let intento = 1; intento <= 7; intento++) {
+        const { data, error } = await supabase
+          .from("tema")
+          .insert({
+            senda_id: body.senda_ids?.[0] ?? body.senda_id,
+            titulo: body.titulo,
+            slug: slugCandidato,
+            objetivo: body.objetivo,
+            resumen: body.resumen,
+            version_biblica_id: body.version_biblica_id,
+            estado: "borrador",
+            xp_recompensa: body.xp_recompensa,
+            minutos_estimados: body.minutos_estimados,
+            portada_recurso_id: body.portada_recurso_id ?? null,
+            creado_por: userId
+          })
+          .select("*")
+          .single();
+
+        if (!error && data) {
+          theme = data;
+          ultimoError = null;
+          break;
+        }
+        ultimoError = error;
+        const esSlugDuplicado =
+          error &&
+          typeof error === "object" &&
+          (error as { code?: string }).code === "23505" &&
+          String((error as { message?: string; details?: string }).message ?? "") +
+            String((error as { details?: string }).details ?? "") !==
+            "" &&
+          (String((error as { message?: string }).message ?? "").includes("slug") ||
+            String((error as { details?: string }).details ?? "").includes("slug"));
+
+        if (!esSlugDuplicado) break;
+        slugCandidato = construirSlugAlternativo(body.slug, intento);
+      }
+
+      if (ultimoError || !theme) throw convertirErrorSupabaseAdmin(ultimoError, "No se pudo crear el tema");
       const rows = body.grupo_edad_ids.map((grupoEdadId: string) => ({ tema_id: theme.id, grupo_edad_id: grupoEdadId }));
       const { error: ageError } = await supabase.from("tema_grupo_edad").insert(rows);
       if (ageError) {
         // Supabase REST no agrupa estas escrituras en una transacción. Eliminamos
         // el padre para no dejar un tema huérfano si falla la relación etaria.
         await supabase.from("tema").delete().eq("id", theme.id);
-        throw ageError;
+        throw convertirErrorSupabaseAdmin(ageError, "No se pudieron guardar las franjas de edad del tema");
       }
       if (body.versiculo_clave?.texto?.trim()) {
         const { error: verseError } = await supabase.from("versiculo_clave").upsert({
@@ -869,7 +916,7 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
           versiculo: body.versiculo_clave.versiculo,
           texto: body.versiculo_clave.texto.trim()
         }, { onConflict: "tema_id" });
-        if (verseError) throw verseError;
+        if (verseError) throw convertirErrorSupabaseAdmin(verseError, "No se pudo guardar el versículo clave");
       }
       try {
         const { data: tiposPaso } = await supabase.from("tipo_paso_crecer").select("id, orden").order("orden");
@@ -904,24 +951,53 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
     },
 
     async actualizarTema(temaId: string, body: UpdateThemeInput) {
-      const { data: theme, error } = await supabase
+      const baseCampos = {
+        ...(body.senda_ids?.[0] !== undefined || body.senda_id !== undefined ? { senda_id: body.senda_ids?.[0] ?? body.senda_id } : {}),
+        ...(body.titulo !== undefined ? { titulo: body.titulo } : {}),
+        ...(body.objetivo !== undefined ? { objetivo: body.objetivo } : {}),
+        ...(body.resumen !== undefined ? { resumen: body.resumen } : {}),
+        ...(body.minutos_estimados !== undefined ? { minutos_estimados: body.minutos_estimados } : {}),
+        ...(body.xp_recompensa !== undefined ? { xp_recompensa: body.xp_recompensa } : {}),
+        ...(body.version_biblica_id !== undefined ? { version_biblica_id: body.version_biblica_id } : {}),
+        ...(body.portada_recurso_id !== undefined ? { portada_recurso_id: body.portada_recurso_id } : {}),
+        actualizado_en: new Date().toISOString()
+      };
+
+      let { data: theme, error } = await supabase
         .from("tema")
         .update({
-          ...(body.senda_ids?.[0] !== undefined || body.senda_id !== undefined ? { senda_id: body.senda_ids?.[0] ?? body.senda_id } : {}),
-          ...(body.titulo !== undefined ? { titulo: body.titulo } : {}),
-          ...(body.slug !== undefined ? { slug: body.slug } : {}),
-          ...(body.objetivo !== undefined ? { objetivo: body.objetivo } : {}),
-          ...(body.resumen !== undefined ? { resumen: body.resumen } : {}),
-          ...(body.minutos_estimados !== undefined ? { minutos_estimados: body.minutos_estimados } : {}),
-          ...(body.xp_recompensa !== undefined ? { xp_recompensa: body.xp_recompensa } : {}),
-          ...(body.version_biblica_id !== undefined ? { version_biblica_id: body.version_biblica_id } : {}),
-          ...(body.portada_recurso_id !== undefined ? { portada_recurso_id: body.portada_recurso_id } : {}),
-          actualizado_en: new Date().toISOString()
+          ...baseCampos,
+          ...(body.slug !== undefined ? { slug: body.slug } : {})
         })
         .eq("id", temaId)
         .select("*")
         .single();
-      if (error || !theme) throw new NotFoundError("Tema no encontrado");
+
+      if (
+        error &&
+        body.slug !== undefined &&
+        typeof error === "object" &&
+        (error as { code?: string }).code === "23505"
+      ) {
+        const slugUnico = `${body.slug.replace(/-\d+$/, "").slice(0, 128)}-${temaId.slice(0, 4)}`;
+        const retry = await supabase
+          .from("tema")
+          .update({ ...baseCampos, slug: slugUnico })
+          .eq("id", temaId)
+          .select("*")
+          .single();
+        theme = retry.data;
+        error = retry.error;
+      }
+
+      if (error) {
+        const code = typeof error === "object" ? (error as { code?: string }).code : undefined;
+        if (code && code !== "PGRST116") {
+          throw convertirErrorSupabaseAdmin(error, "No se pudo actualizar el tema");
+        }
+        throw new NotFoundError("Tema no encontrado");
+      }
+      if (!theme) throw new NotFoundError("Tema no encontrado");
       if (body.grupo_edad_ids) {
         const { data: relacionesAnteriores, error: relacionesError } = await supabase
           .from("tema_grupo_edad")

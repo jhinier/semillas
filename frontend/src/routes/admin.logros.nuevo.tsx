@@ -66,7 +66,7 @@ function AdminLogrosNuevoPage() {
         onSubirImagen={async (archivo, metadata) => {
           const recurso = await subirArchivo(
             archivo,
-            "imagen",
+            "icono",
             metadata?.textoAlternativo,
             metadata?.titulo,
           );

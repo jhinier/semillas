@@ -5,6 +5,7 @@ import { responderError, responderExito } from "../../shared/http/respuesta";
 import { authMiddleware } from "../../shared/middleware/auth.middleware";
 import { requireRole } from "../../shared/middleware/role.middleware";
 import { crearMediaRepository } from "./media.repository";
+import { tipoRecursoEnum } from "./media.schemas";
 import { crearCasosUsoMedia } from "./media.use-cases";
 
 export const mediaRoutes = new Hono<AppBindings>();
@@ -79,8 +80,21 @@ mediaRoutes.get(
   authMiddleware,
   requireRole("administrador"),
   async (c) => {
+    const tipoParam = c.req.query("tipo");
+    let tipoFiltrado: ReturnType<typeof tipoRecursoEnum.parse> | undefined;
+    if (tipoParam) {
+      const parsed = tipoRecursoEnum.safeParse(tipoParam);
+      if (!parsed.success) {
+        return responderError(
+          "El parámetro 'tipo' debe ser imagen, icono, audio, video o documento",
+          "VALIDATION_ERROR",
+          400,
+        );
+      }
+      tipoFiltrado = parsed.data;
+    }
     const casos = crearCasosUsoMedia(crearMediaRepository(c.get("db")));
-    return responderExito(await casos.listar());
+    return responderExito(await casos.listar(tipoFiltrado));
   },
 );
 
@@ -172,10 +186,12 @@ mediaRoutes.delete(
   authMiddleware,
   requireRole("administrador"),
   async (c) => {
+    const forzar = c.req.query("forzar") === "true";
     const casos = crearCasosUsoMedia(crearMediaRepository(c.get("db")));
     const resultado = await casos.eliminar(
       c.req.param("id"),
       c.get("user").id,
+      { forzar },
     );
     if (esResultadoConError(resultado)) {
       return responderError(

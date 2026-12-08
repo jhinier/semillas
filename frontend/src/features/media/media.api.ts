@@ -8,7 +8,7 @@ import semillaAssetImg from "@/assets/images/Ilustraciones/Semilla.webp";
 import tema1AssetImg from "@/assets/images/Ilustraciones/Tema1.webp";
 import versiculoAssetImg from "@/assets/images/Ilustraciones/Versiculo del dia.webp";
 
-export type TipoRecursoMultimedia = "imagen" | "audio" | "video" | "documento";
+export type TipoRecursoMultimedia = "imagen" | "icono" | "audio" | "video" | "documento";
 
 export type RecursoMultimedia = {
   id: string;
@@ -31,7 +31,7 @@ export type RecursoMultimedia = {
 };
 
 export type UsoRecursoMultimedia = {
-  tipo: "tema" | "senda" | "paso" | "actividad";
+  tipo: "tema" | "senda" | "paso" | "actividad" | "logro";
   entidad_id: string;
   titulo: string;
   contexto: string;
@@ -58,6 +58,7 @@ export type MetadataTecnicaArchivo = {
 
 const LIMITES_BYTES_POR_TIPO: Record<TipoRecursoMultimedia, number> = {
   imagen: 5 * 1024 * 1024,
+  icono: 5 * 1024 * 1024,
   audio: 20 * 1024 * 1024,
   video: 50 * 1024 * 1024,
   documento: 10 * 1024 * 1024,
@@ -65,6 +66,10 @@ const LIMITES_BYTES_POR_TIPO: Record<TipoRecursoMultimedia, number> = {
 
 const FORMATOS_PERMITIDOS_POR_TIPO: Record<TipoRecursoMultimedia, { mimes: string[]; label: string }> = {
   imagen: {
+    mimes: ["image/jpeg", "image/png", "image/webp"],
+    label: "JPG, PNG o WebP",
+  },
+  icono: {
     mimes: ["image/jpeg", "image/png", "image/webp"],
     label: "JPG, PNG o WebP",
   },
@@ -401,75 +406,25 @@ export const RECURSOS_MULTIMEDIA_PREDETERMINADOS: RecursoMultimedia[] = [
 ];
 
 export async function obtenerRecursoMultimedia(id: string): Promise<DetalleRecursoMultimedia> {
-  try {
-    return await peticion<DetalleRecursoMultimedia>(RUTAS_API.MEDIA.VER(id));
-  } catch {
-    const fallback = RECURSOS_MULTIMEDIA_PREDETERMINADOS.find((r) => r.id === id) ?? {
-      id,
-      tipo: "imagen" as const,
-      bucket_almacenamiento: null,
-      clave_almacenamiento: null,
-      url_publica: semillaAssetImg,
-      texto_alternativo: "Recurso multimedia",
-      titulo: "Recurso multimedia",
-      tipo_mime: "image/webp",
-      tamano_bytes: 145000,
-      ancho_px: 800,
-      alto_px: 600,
-      duracion_seg: null,
-      creado_por: "Administrador",
-      activo: true,
-      creado_en: "2026-10-15T10:00:00Z",
-      actualizado_en: "2026-10-15T10:00:00Z",
-      uso_total: 1,
-    };
-
-    return {
-      ...fallback,
-      uso_total: fallback.uso_total ?? 1,
-      puede_eliminar: false,
-      usos: [
-        {
-          tipo: "tema",
-          entidad_id: "47a2e22f-86da-466f-92ff-1847d85de609",
-          titulo: "El Amor de Dios",
-          contexto: "Ilustración educativa",
-          tema_id: "47a2e22f-86da-466f-92ff-1847d85de609",
-          href: "/admin/temas",
-        },
-      ],
-      subido_por_usuario: {
-        id: "aff4c70c-086c-43f3-8501-b55bb13807b2",
-        nombre_visible: "Administrador",
-        correo: "admin@correo.com",
-      },
-    };
-  }
+  return peticion<DetalleRecursoMultimedia>(RUTAS_API.MEDIA.VER(id));
 }
 
 export async function obtenerUrlFirmadaRecurso(id: string) {
-  try {
-    return await peticion<{ url: string; expira_en_segundos: number }>(
-      RUTAS_API.MEDIA.URL_FIRMADA(id),
-    );
-  } catch {
-    const item = RECURSOS_MULTIMEDIA_PREDETERMINADOS.find((r) => r.id === id);
-    return {
-      url: item?.url_publica || semillaAssetImg,
-      expira_en_segundos: 3600,
-    };
-  }
+  return peticion<{ url: string; expira_en_segundos: number }>(
+    RUTAS_API.MEDIA.URL_FIRMADA(id),
+  );
 }
 
 export function actualizarMetadatosRecurso(
   id: string,
-  datos: { titulo?: string; textoAlternativo?: string | null },
+  datos: { titulo?: string; textoAlternativo?: string | null; tipo?: TipoRecursoMultimedia },
 ) {
   return peticion<RecursoMultimedia>(RUTAS_API.MEDIA.ACTUALIZAR(id), {
     metodo: "PATCH",
     cuerpo: {
       titulo: datos.titulo,
       textoAlternativo: datos.textoAlternativo,
+      ...(datos.tipo !== undefined ? { tipo: datos.tipo } : {}),
     },
   });
 }
@@ -496,21 +451,27 @@ export async function reemplazarArchivoRecurso(
   );
 }
 
-export function eliminarRecursoMultimedia(id: string) {
-  return peticion<{ deleted: boolean }>(RUTAS_API.MEDIA.ELIMINAR(id), {
+export function eliminarRecursoMultimedia(
+  id: string,
+  opciones?: { forzar?: boolean },
+) {
+  const ruta = opciones?.forzar
+    ? `${RUTAS_API.MEDIA.ELIMINAR(id)}?forzar=true`
+    : RUTAS_API.MEDIA.ELIMINAR(id);
+  return peticion<{ deleted: boolean }>(ruta, {
     metodo: "DELETE",
   });
 }
 
+export async function obtenerRecursosMultimediaPorTipo(
+  tipo: TipoRecursoMultimedia,
+): Promise<RecursoMultimedia[]> {
+  const ruta = `${RUTAS_API.MEDIA.LISTAR}?tipo=${encodeURIComponent(tipo)}`;
+  const datos = await peticion<RecursoMultimedia[]>(ruta);
+  return Array.isArray(datos) ? datos : [];
+}
+
 export async function obtenerRecursosMultimedia(): Promise<RecursoMultimedia[]> {
-  try {
-    const datos = await peticion<RecursoMultimedia[]>(RUTAS_API.MEDIA.LISTAR);
-    if (Array.isArray(datos) && datos.length > 0) {
-      return datos;
-    }
-    return RECURSOS_MULTIMEDIA_PREDETERMINADOS;
-  } catch (error) {
-    console.warn("[MediaAPI] No se pudo obtener recursos de la API remota, usando catálogo predeterminado:", error);
-    return RECURSOS_MULTIMEDIA_PREDETERMINADOS;
-  }
+  const datos = await peticion<RecursoMultimedia[]>(RUTAS_API.MEDIA.LISTAR);
+  return Array.isArray(datos) ? datos : [];
 }

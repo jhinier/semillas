@@ -69,10 +69,7 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
     useFallbackOnError: false,
   });
 
-  let rawUrl = resolvedVideo.src || configuracion.video_url || "";
-  if (!rawUrl || rawUrl.includes("bibleproject.com")) {
-    rawUrl = "https://youtu.be/0wkVnoI_yPU";
-  }
+  const rawUrl = (resolvedVideo.src || configuracion.video_url || "").trim();
 
   const youtubeId = extraerYoutubeId(rawUrl);
   const embedUrl = youtubeId
@@ -110,33 +107,43 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
     }
   };
 
+  if (!rawUrl && opcionesNormalizadas.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene un video configurado.
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-8 items-center w-full max-w-4xl mx-auto py-4 animate-in fade-in zoom-in-95">
       {!completed ? (
         <div className="w-full bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-100 dark:border-slate-700 overflow-hidden flex flex-col">
           {/* Reproductor de Video */}
-          <div className="w-full aspect-video bg-slate-900 relative">
-            {Boolean(youtubeId) ? (
-              <iframe
-                src={embedUrl}
-                title="Reproductor de Video"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="w-full h-full border-0"
-              />
-            ) : (
-              <video
-                src={embedUrl}
-                controls
-                onEnded={() => {
-                  if (opcionesNormalizadas.length === 0) completarDirecto();
-                }}
-                className="w-full h-full object-contain"
-              >
-                Tu navegador no soporta videos HTML5.
-              </video>
-            )}
-          </div>
+          {rawUrl ? (
+            <div className="w-full aspect-video bg-slate-900 relative">
+              {Boolean(youtubeId) ? (
+                <iframe
+                  src={embedUrl}
+                  title="Reproductor de Video"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="w-full h-full border-0"
+                />
+              ) : (
+                <video
+                  src={embedUrl}
+                  controls
+                  onEnded={() => {
+                    if (opcionesNormalizadas.length === 0) completarDirecto();
+                  }}
+                  className="w-full h-full object-contain"
+                >
+                  Tu navegador no soporta videos HTML5.
+                </video>
+              )}
+            </div>
+          ) : null}
 
           {/* Área de Preguntas */}
           <div className="p-5 md:p-10 flex flex-col gap-6 items-center text-center">
@@ -150,7 +157,7 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
                     const isError = errorIndex === index;
 
                     let baseClasses =
-                      "px-5 py-4 rounded-2xl border-2 font-bold text-base md:text-lg text-left transition-all flex items-center justify-between gap-3 ";
+                      "min-h-[48px] px-5 py-4 rounded-2xl border-2 font-bold text-base text-left transition-all flex items-center justify-between gap-3 ";
 
                     if (isError) {
                       baseClasses += "border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-950/75 dark:border-rose-500 dark:text-rose-200 animate-shake";
@@ -181,9 +188,9 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
               <button
                 type="button"
                 onClick={completarDirecto}
-                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-4 text-lg font-black text-white shadow-md hover:bg-emerald-700"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-emerald-700 px-8 py-3.5 text-base font-black text-white shadow-md hover:bg-emerald-800"
               >
-                <Check className="w-6 h-6" />
+                <Check className="w-5 h-5" />
                 ¡Terminé de ver el video!
               </button>
             )}

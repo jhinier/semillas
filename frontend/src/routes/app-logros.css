@@ -121,6 +121,48 @@
   filter: saturate(.92);
 }
 
+.logro-emblema {
+  position: relative;
+  display: grid;
+  width: 3.9rem;
+  height: 3.9rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 1.15rem;
+}
+
+.logro-emblema--imagen {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+}
+
+.logro-emblema--imagen img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  border-radius: inherit;
+}
+
+.logro-emblema__tag {
+  position: absolute;
+  right: .25rem;
+  bottom: .25rem;
+  padding: .08rem .35rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, .72);
+  color: #fff;
+  font-size: .62rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.logro-card.is-locked .logro-emblema {
+  opacity: .72;
+  filter: saturate(.7);
+}
+
 .logro-card.is-locked .logro-card__visual img {
   opacity: .66;
   filter: grayscale(.2) saturate(.55);
@@ -337,7 +379,27 @@
 }
 
 .logros-progress-card {
+  width: 100%;
   padding: 1.25rem;
+}
+
+.logros-progress-card--clickable,
+.logros-mobile-overview--clickable {
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.logros-progress-card--clickable:hover,
+.logros-mobile-overview--clickable:hover {
+  transform: translateY(-2px);
+  border-color: #c4b5fd;
+  box-shadow: 0 16px 32px rgba(109, 40, 217, .12);
+}
+
+.logros-progress-card--clickable:focus-visible,
+.logros-mobile-overview--clickable:focus-visible {
+  outline: 3px solid rgba(108, 58, 237, .28);
+  outline-offset: 2px;
 }
 
 .logros-progress-card__header {
@@ -353,20 +415,21 @@
 }
 
 .logros-progress-card__details {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
   flex: 0 0 auto;
+  padding: .3rem .58rem;
+  border-radius: 999px;
+  background: #f3e8ff;
   color: #6d28d9;
-  font-size: .68rem;
+  font-size: .72rem;
   font-weight: 900;
 }
 
-.logros-progress-card__details:hover {
-  text-decoration: underline;
-}
-
-.logros-progress-card__details:focus-visible {
-  outline: 3px solid rgba(108, 58, 237, .22);
-  outline-offset: 3px;
-  border-radius: .35rem;
+.logros-progress-card--clickable:hover .logros-progress-card__details {
+  background: #ede9fe;
+  color: #5b21b6;
 }
 
 .logros-progress-card__icon,
@@ -643,6 +706,11 @@
     height: 4.8rem;
   }
 
+  .logro-emblema {
+    width: 4.8rem;
+    height: 4.8rem;
+  }
+
   .logro-card__state-icon {
     top: -.2rem;
     right: -.2rem;
@@ -674,8 +742,6 @@
   }
 
   .logros-aside {
-    position: sticky;
-    top: 1.25rem;
     display: flex;
     flex-direction: column;
     gap: 1rem;

@@ -26,23 +26,34 @@ export type ProgresoResumen = {
  * Endpoint: /progreso/eventos
  * Auth: Requerido
  */
-export async function enviarEventosProgreso(eventos: EventoProgreso[]) {
+export type LogroGanadoEvento = {
+  id: string;
+  nombre: string;
+  codigo: string;
+  descripcion: string | null;
+  bono_xp: number;
+  url_icono: string | null;
+};
+
+export type ResultadoEnvioProgreso = {
+  procesados: number;
+  error?: string;
+  duplicado: boolean;
+  ya_completada: boolean;
+  xp_otorgada: number;
+  logros_ganados: LogroGanadoEvento[];
+};
+
+export async function enviarEventosProgreso(
+  eventos: EventoProgreso[],
+): Promise<ResultadoEnvioProgreso> {
   let procesados = 0;
   let ultimoError: string | undefined;
-  const logrosGanados: Array<{
-    id: string;
-    nombre: string;
-    codigo: string;
-    descripcion: string | null;
-    bono_xp: number;
-    url_icono: string | null;
-  }> = [];
+  let yaCompletada = false;
+  let xpOtorgada = 0;
+  const logrosGanados: LogroGanadoEvento[] = [];
 
   for (const ev of eventos) {
-    if (ev.tipo_evento === "bloque_completado") {
-      console.log(`[Frontend] 🎉 Bloque de fase completado (Tema: ${ev.tema_id}, Paso: ${ev.paso_id}). ¡El progreso aumentará!`);
-    }
-
     try {
       const resp = await registrarEventoProgreso({
         evento_id_cliente: ev.evento_id_cliente,
@@ -55,22 +66,40 @@ export async function enviarEventosProgreso(eventos: EventoProgreso[]) {
         xp_otorgada: ev.xp_otorgada,
         datos: ev.datos,
         ocurrido_en_cliente: ev.ocurrido_en_cliente,
-        dispositivo_id: ev.dispositivo_id
+        dispositivo_id: ev.dispositivo_id,
       });
+
+      if (resp.ya_completada) {
+        yaCompletada = true;
+      }
 
       if (!resp.duplicado) {
         procesados++;
+        const xpEvento =
+          typeof resp.xp_otorgada === "number"
+            ? resp.xp_otorgada
+            : typeof (resp.evento as { xp_otorgada?: unknown } | undefined)?.xp_otorgada ===
+                "number"
+              ? ((resp.evento as { xp_otorgada: number }).xp_otorgada ?? 0)
+              : 0;
+        xpOtorgada += xpEvento;
         if (resp.logros_ganados && resp.logros_ganados.length > 0) {
           logrosGanados.push(...resp.logros_ganados);
         }
       }
     } catch (err: any) {
-      console.error("[Frontend] Error enviando evento de progreso:", err);
       ultimoError = err.message;
     }
   }
 
-  return { procesados, error: ultimoError, logros_ganados: logrosGanados };
+  return {
+    procesados,
+    error: ultimoError,
+    duplicado: eventos.length > 0 && procesados === 0 && !ultimoError,
+    ya_completada: yaCompletada,
+    xp_otorgada: xpOtorgada,
+    logros_ganados: logrosGanados,
+  };
 }
 
 export type RegistrarEventoProgresoBody = {
@@ -90,18 +119,15 @@ export type RegistrarEventoProgresoBody = {
 export type RegistrarEventoProgresoRespuesta =
   | {
       duplicado: false;
+      ya_completada?: boolean;
+      xp_otorgada?: number;
       evento: unknown;
-      logros_ganados?: Array<{
-        id: string;
-        nombre: string;
-        codigo: string;
-        descripcion: string | null;
-        bono_xp: number;
-        url_icono: string | null;
-      }>;
+      logros_ganados?: LogroGanadoEvento[];
     }
   | {
       duplicado: true;
+      ya_completada?: boolean;
+      xp_otorgada?: number;
       mensaje: string;
     };
 

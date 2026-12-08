@@ -45,7 +45,7 @@ export function crearCasoProcesarSyncPush({ repositorio }: Dependencias) {
             throw new Error("La respuesta offline no contiene actividad y opción válidas");
           }
 
-          const validacion = await repositorio.validarRespuestaActividad(actividadId, opcionId);
+          const validacion = await repositorio.validarRespuestaActividad(actividadId, opcionId, usuarioId);
           if (!validacion) {
             throw new Error("La actividad u opción ya no está disponible");
           }
@@ -75,7 +75,7 @@ export function crearCasoProcesarSyncPush({ repositorio }: Dependencias) {
             throw new Error("La actividad completada no contiene una actividad válida");
           }
 
-          const validacion = await repositorio.validarActividadCompletada(actividadId);
+          const validacion = await repositorio.validarActividadCompletada(actividadId, usuarioId);
           if (!validacion) {
             throw new Error("La actividad ya no está disponible");
           }
@@ -141,7 +141,10 @@ export function crearCasoProcesarSyncPush({ repositorio }: Dependencias) {
             await repo.marcarTemaCompletado(usuarioId, evento.tema_id);
           }
 
-          if (completarTema || (respuestaValidada?.correcta ?? false)) {
+          if (
+            (completarTema || (respuestaValidada?.correcta ?? false) || Boolean(actividadCompletadaValidada)) &&
+            typeof repo.evaluarLogrosUsuario === "function"
+          ) {
             const nuevosLogros = await repo.evaluarLogrosUsuario(usuarioId);
             for (const logro of nuevosLogros) {
               logros.push({ id: logro.id, codigo: logro.codigo, nombre: logro.nombre, bono_xp: logro.bonoXp });

@@ -4,6 +4,11 @@ const REGLAS_ARCHIVO = {
     mimes: ["image/jpeg", "image/png", "image/webp"],
     extensiones: [".jpg", ".jpeg", ".png", ".webp"],
   },
+  icono: {
+    maxBytes: 5 * 1024 * 1024,
+    mimes: ["image/jpeg", "image/png", "image/webp"],
+    extensiones: [".jpg", ".jpeg", ".png", ".webp"],
+  },
   audio: {
     maxBytes: 20 * 1024 * 1024,
     mimes: ["audio/mpeg", "audio/mp3", "audio/aac", "audio/ogg", "audio/webm"],

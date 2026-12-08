@@ -48,7 +48,11 @@ export function crearCasoResponderActividad({ actividades }: Dependencias) {
     }
 
     const correcta = esFinalizacionGuiada || Boolean(opcion?.correcta);
-    const xpOtorgada = correcta ? Number(actividad.xpRecompensa ?? 0) : 0;
+    const yaCompletada =
+      correcta && typeof actividades.yaRecibioXpActividad === "function"
+        ? await actividades.yaRecibioXpActividad(usuario.id, actividadId)
+        : false;
+    const xpOtorgada = correcta && !yaCompletada ? Number(actividad.xpRecompensa ?? 0) : 0;
     const retroalimentacion = opcion?.retroalimentacion ?? opcionCorrecta?.retroalimentacion ?? null;
 
     const evento = await actividades.registrarEventoProgreso({
@@ -77,6 +81,7 @@ export function crearCasoResponderActividad({ actividades }: Dependencias) {
           retroalimentacion
         },
         duplicado: true,
+        ya_completada: yaCompletada,
         correcta,
         xp_otorgada: 0,
         logros_desbloqueados: [],
@@ -99,6 +104,7 @@ export function crearCasoResponderActividad({ actividades }: Dependencias) {
         retroalimentacion
       },
       duplicado: false,
+      ya_completada: yaCompletada,
       correcta,
       xp_otorgada: xpOtorgada,
       logros_desbloqueados: logrosDesbloqueados.map((logro) => ({

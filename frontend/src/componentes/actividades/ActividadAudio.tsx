@@ -7,18 +7,6 @@ import { ReproductorAudio } from "./ReproductorAudio";
 import { LetraSincronizada } from "./LetraSincronizada";
 import { useResolvedMediaUrl } from "@/features/media/use-resolved-media-url";
 
-const URL_AUDIO_DEMO = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
-
-const LETRA_DEFAULT = `[00:00.00]🎶 (Intro musical)
-[00:05.00]Dios es nuestro Padre
-[00:10.00]Él nos ama mucho
-[00:15.00]Nos cuida cada día
-[00:20.00]Y nos da su luz.
-[00:25.00]Escucha su voz
-[00:30.00]En tu corazón
-[00:35.00]Él siempre te guía
-[00:40.00]Con su inmenso amor.`;
-
 interface ActividadAudioProps {
   actividad: Actividad;
   onComplete: (actividadId: string, xp?: number) => void;
@@ -32,12 +20,28 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
   const configuracion = (actividad.configuracion ?? {}) as Record<string, unknown>;
   const opciones = useMemo(() => {
     if (Array.isArray(configuracion.opciones) && configuracion.opciones.length > 0) {
-      return configuracion.opciones as Array<{
-        id?: string;
-        texto: string;
-        correcta?: boolean;
-        esCorrecta?: boolean;
-      }>;
+      return configuracion.opciones
+        .map((item, idx) => {
+          if (typeof item === "string") {
+            return { id: `op-audio-${idx}`, texto: item, correcta: false };
+          }
+          if (item && typeof item === "object") {
+            const obj = item as {
+              id?: string;
+              texto?: string;
+              correcta?: boolean;
+              esCorrecta?: boolean;
+            };
+            return {
+              id: obj.id,
+              texto: String(obj.texto ?? ""),
+              correcta: obj.correcta,
+              esCorrecta: obj.esCorrecta,
+            };
+          }
+          return null;
+        })
+        .filter((o): o is NonNullable<typeof o> => Boolean(o && o.texto.trim()));
     }
     if (Array.isArray(actividad.opciones) && actividad.opciones.length > 0) {
       return actividad.opciones.map((o) => ({
@@ -88,9 +92,8 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
     useFallbackOnError: false,
   });
 
-  const esAudioDemo = !resolvedAudio.src && !rawAudioUrl && !audioRecursoId;
-  const audioUrl = resolvedAudio.src || rawAudioUrl || URL_AUDIO_DEMO;
-  const textoAcompanamiento = letraConfigurada || transcripcionConfigurada || (esAudioDemo ? LETRA_DEFAULT : "");
+  const audioUrl = resolvedAudio.src || rawAudioUrl || "";
+  const textoAcompanamiento = letraConfigurada || transcripcionConfigurada;
   const tituloAcompanamiento = transcripcionConfigurada && !letraConfigurada
     ? "Transcripción del audio"
     : "Letra de la canción";
@@ -130,6 +133,14 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
       void completarActividad();
     }
   }, [opciones.length, completed, completarActividad]);
+
+  if (!audioUrl && opciones.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene un audio configurado.
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-8 w-full mx-auto py-4 animate-in fade-in zoom-in-95">
@@ -179,7 +190,15 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
                 }
               }
 
-              return (
+              if (!audioUrl && opciones.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene un audio configurado.
+      </div>
+    );
+  }
+
+  return (
                 <button
                   key={opcion.id ?? index}
                   type="button"
@@ -225,7 +244,7 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
                 <button
                   type="button"
                   onClick={reintentar}
-                  className="px-8 py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-full font-bold text-lg shadow-md active:scale-95 transition-all"
+                  className="min-h-[48px] px-8 py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-full font-bold text-base shadow-md active:scale-95 transition-all"
                 >
                   Intentar otra vez
                 </button>
@@ -239,9 +258,9 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
           <button
             type="button"
             onClick={() => void completarActividad()}
-            className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-4 text-lg font-black text-white shadow-md hover:bg-emerald-700"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-emerald-700 px-8 py-3.5 text-base font-black text-white shadow-md hover:bg-emerald-800"
           >
-            <Check size={22} />
+            <Check size={20} />
             ¡Terminé de escuchar el audio!
           </button>
         </div>

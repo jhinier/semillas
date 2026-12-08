@@ -38,11 +38,29 @@ describe("ActividadAudio", () => {
     expect(html).not.toContain("SoundHelix-Song-1.mp3");
   });
 
-  it("mantiene el audio demo como fallback cuando no hay una URL válida", () => {
+  it("muestra estado vacío cuando no hay una URL ni opciones configuradas", () => {
     const html = renderToStaticMarkup(
       <ActividadAudio actividad={crearActividad({ audio_url: "   " })} onComplete={() => undefined} />,
     );
 
-    expect(html).toContain("SoundHelix-Song-1.mp3");
+    expect(html).toContain("Esta actividad aún no tiene un audio configurado.");
+    expect(html).not.toContain("SoundHelix-Song-1.mp3");
+  });
+
+  it("normaliza opciones en arreglo de cadenas heredadas", () => {
+    const html = renderToStaticMarkup(
+      <ActividadAudio
+        actividad={crearActividad({
+          pregunta: "¿Qué aprendiste sobre Dios?",
+          opciones: ["Dios me cuida", "Dios está lejos"],
+          respuesta_correcta: 0,
+        })}
+        onComplete={() => undefined}
+      />,
+    );
+
+    expect(html).toContain("¿Qué aprendiste sobre Dios?");
+    expect(html).toContain("Dios me cuida");
+    expect(html).toContain("Dios está lejos");
   });
 });

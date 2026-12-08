@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "../componentes/ui/dialogo-confirmacion-global";
 
 import {
   asegurarGrupoEdadEnTema,
@@ -95,7 +96,7 @@ function AdminThemeActivitiesPage() {
   const [reuseTypeCode, setReuseTypeCode] = useState("");
   const [reuseTargetStepId, setReuseTargetStepId] = useState("");
   const [copyingId, setCopyingId] = useState<string | null>(null);
-  const newFormInitialized = useRef(false);
+  const newFormInitKeyRef = useRef<string | null>(null);
   const pendingTemplateRef = useRef<ActivityDraft | null>(null);
   const editFormInitializedId = useRef<string | null>(null);
   const ageSelectedByUser = useRef(false);
@@ -232,10 +233,19 @@ function AdminThemeActivitiesPage() {
 
   useEffect(() => {
     if (search.form !== "nueva") {
-      newFormInitialized.current = false;
+      newFormInitKeyRef.current = null;
       return;
     }
-    if (newFormInitialized.current || !selectedAge || !combinedSteps.length || !typesQuery.data?.length) return;
+    const effectiveAge =
+      search.grupoEdadId ||
+      selectedAge ||
+      allowedGroups[0]?.id ||
+      groupsQuery.data?.[0]?.id ||
+      "";
+    if (!effectiveAge || !combinedSteps.length || !typesQuery.data?.length) return;
+
+    const initKey = `${search.pasoCodigo ?? ""}|${search.tipoCodigo ?? ""}|${search.grupoEdadId ?? ""}`;
+    if (newFormInitKeyRef.current === initKey && !pendingTemplateRef.current) return;
 
     if (pendingTemplateRef.current) {
       const template = pendingTemplateRef.current;
@@ -243,7 +253,7 @@ function AdminThemeActivitiesPage() {
       setDraft(template);
       setConfigText(JSON.stringify(template.configuracion, null, 2));
       setIsDirty(true);
-      newFormInitialized.current = true;
+      newFormInitKeyRef.current = initKey;
       return;
     }
 
@@ -260,7 +270,7 @@ function AdminThemeActivitiesPage() {
     const targetAge =
       search.grupoEdadId && allowedGroups.some((g) => g.id === search.grupoEdadId)
         ? search.grupoEdadId
-        : selectedAge;
+        : effectiveAge;
 
     const baseOptions = defaultOptions.map((option) => ({ ...option }));
     const initialConfig = normalizarConfiguracionActividad(matchedType?.codigo ?? "", {}, baseOptions);
@@ -274,8 +284,8 @@ function AdminThemeActivitiesPage() {
     });
     setConfigText(JSON.stringify(initialConfig, null, 2));
     setIsDirty(false);
-    newFormInitialized.current = true;
-  }, [allowedGroups, search.form, search.grupoEdadId, search.pasoCodigo, search.tipoCodigo, selectedAge, combinedSteps, typesQuery.data]);
+    newFormInitKeyRef.current = initKey;
+  }, [allowedGroups, combinedSteps, groupsQuery.data, search.form, search.grupoEdadId, search.pasoCodigo, search.tipoCodigo, selectedAge, typesQuery.data]);
 
   useEffect(() => {
     if (search.form !== "editar") {
@@ -370,43 +380,85 @@ function AdminThemeActivitiesPage() {
     ]);
   };
 
-  const closeForm = (force = false) => {
-    if (!force && isDirty && !window.confirm("Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?")) return;
+  const closeForm = async (force = false) => {
+    if (
+      !force &&
+      isDirty &&
+      !(await solicitarConfirmacion({
+        titulo: "Cambios sin guardar",
+        mensaje: "Hay cambios sin guardar. ¿Descartarlos y cerrar el editor?",
+        textoConfirmar: "Descartar",
+        textoCancelar: "Seguir editando",
+        variante: "advertencia",
+      }))
+    ) {
+      return;
+    }
     setIsDirty(false);
-    navigate({ search: {} });
+    navigate({
+      to: "/admin/temas/$themeId/activities",
+      params: { themeId },
+      search: {},
+    });
   };
 
-  const goBack = () => {
-    if (isFormOpen && isDirty && !window.confirm("Hay cambios sin guardar. ¿Descartarlos y volver al tema?")) return;
+  const goBack = async () => {
+    if (
+      isFormOpen &&
+      isDirty &&
+      !(await solicitarConfirmacion({
+        titulo: "Cambios sin guardar",
+        mensaje: "Hay cambios sin guardar. ¿Descartarlos y volver al tema?",
+        textoConfirmar: "Descartar y volver",
+        textoCancelar: "Seguir editando",
+        variante: "advertencia",
+      }))
+    ) {
+      return;
+    }
     setIsDirty(false);
     navigate({ to: "/admin/temas/$themeId/detalle", params: { themeId } });
   };
 
   const openNew = (params?: AddMethodologyActivityParams) => {
-    newFormInitialized.current = false;
+    newFormInitKeyRef.current = null;
     const tieneFaseYTipo = Boolean(params?.pasoCodigo && params?.tipoCodigo);
+    const grupoDestino = selectedAge || allowedGroups[0]?.id || undefined;
     navigate({
+      to: "/admin/temas/$themeId/activities",
+      params: { themeId },
       search: {
         form: "nueva",
         tab: tieneFaseYTipo ? "contenido" : "contexto",
         pasoCodigo: params?.pasoCodigo,
         tipoCodigo: params?.tipoCodigo,
-        grupoEdadId: selectedAge || undefined,
+        grupoEdadId: grupoDestino,
       },
     });
   };
 
   const openEdit = (activityId: string, tab: ActivityEditorTab = "contexto") => {
-    navigate({ search: { form: "editar", actividadId: activityId, tab } });
+    navigate({
+      to: "/admin/temas/$themeId/activities",
+      params: { themeId },
+      search: { form: "editar", actividadId: activityId, tab },
+    });
   };
 
-  const changeAgeContext = (groupId: string) => {
+  const changeAgeContext = async (groupId: string) => {
     if (
       search.form === "nueva" &&
       groupId !== selectedAge &&
       (tieneContenidoEnBorrador(draft) || configText.trim() !== "{}") &&
-      !window.confirm("El borrador conservará su contenido y cambiará de franja. ¿Continuar?")
-    ) return;
+      !(await solicitarConfirmacion({
+        titulo: "Cambiar franja de edad",
+        mensaje: "El borrador conservará su contenido y cambiará de franja. ¿Continuar?",
+        textoConfirmar: "Cambiar franja",
+        variante: "advertencia",
+      }))
+    ) {
+      return;
+    }
 
     ageSelectedByUser.current = true;
     setSelectedAge(groupId);
@@ -435,10 +487,20 @@ function AdminThemeActivitiesPage() {
     setIsDirty(true);
   };
 
-  const changeType = (typeId: string) => {
+  const changeType = async (typeId: string) => {
     if (typeId === draft.tipo_actividad_id) return;
     const hasTypeData = Object.keys(draft.configuracion).length > 0 || draft.opciones.some((option) => option.texto.trim());
-    if (hasTypeData && !window.confirm("Cambiar el tipo reiniciará la mecánica y sus opciones. ¿Continuar?")) return;
+    if (
+      hasTypeData &&
+      !(await solicitarConfirmacion({
+        titulo: "Cambiar tipo de actividad",
+        mensaje: "Cambiar el tipo reiniciará la mecánica y sus opciones. ¿Continuar?",
+        textoConfirmar: "Cambiar tipo",
+        variante: "advertencia",
+      }))
+    ) {
+      return;
+    }
 
     const type = typesQuery.data?.find((item) => item.id === typeId);
     const baseOptions = defaultOptions.map((option) => ({ ...option }));
@@ -508,7 +570,11 @@ function AdminThemeActivitiesPage() {
       opciones: opciones.length ? opciones : defaultOptions.map((o) => ({ ...o })),
     };
     setShowReuseDialog(false);
-    navigate({ search: { form: "nueva", tab: "contenido" } });
+    navigate({
+      to: "/admin/temas/$themeId/activities",
+      params: { themeId },
+      search: { form: "nueva", tab: "contenido" },
+    });
   };
 
   const copiarDirectoDesdeBiblioteca = async (source: ActividadAdmin) => {
@@ -572,7 +638,7 @@ function AdminThemeActivitiesPage() {
   const handleSave = async () => {
     await saveMutation.mutateAsync();
     await invalidate();
-    closeForm(true);
+    await closeForm(true);
   };
 
   const deleteMutation = useMutation({
@@ -643,7 +709,7 @@ function AdminThemeActivitiesPage() {
     <div className="admin-activity-studio-page">
       <header className="admin-activity-studio-hero">
         <div className="admin-activity-studio-hero__title">
-          <button type="button" className="admin-icon-button" onClick={goBack} aria-label="Volver al resumen del tema"><ArrowLeft size={18} /></button>
+          <button type="button" className="admin-icon-button" onClick={() => void goBack()} aria-label="Volver al resumen del tema"><ArrowLeft size={18} /></button>
           <div>
             <span className="admin-eyebrow">Paso 4 de 5 · Actividades interactivas</span>
             <h1>Actividades del tema</h1>
@@ -674,15 +740,21 @@ function AdminThemeActivitiesPage() {
             resources={mediaQuery.data ?? []}
             selectedTypeCode={selectedType?.codigo ?? ""}
             tab={search.tab ?? "contexto"}
-            onTabChange={(tab) => navigate({ search: { ...search, tab } })}
-            onTypeChange={changeType}
+            onTabChange={(tab) =>
+              navigate({
+                to: "/admin/temas/$themeId/activities",
+                params: { themeId },
+                search: { ...search, tab },
+              })
+            }
+            onTypeChange={(id) => void changeType(id)}
             onUpload={(file, key, type) => uploadMutation.mutate({ file, key, type })}
             uploading={uploadMutation.isPending}
             saving={saveMutation.isPending}
             dirty={isDirty}
             isEditMode={search.form === "editar"}
             onSave={handleSave}
-            onClose={() => closeForm()}
+            onClose={() => void closeForm()}
           />
         )
       ) : (
@@ -720,7 +792,7 @@ function AdminThemeActivitiesPage() {
                 {allowedGroups.map((group) => {
                   const count = activityCountsByAge[group.id] ?? 0;
                   return (
-                    <button key={group.id} type="button" onClick={() => changeAgeContext(group.id)} className={selectedAge === group.id ? "admin-age-switcher__option--active" : ""}>
+                    <button key={group.id} type="button" onClick={() => void changeAgeContext(group.id)} className={selectedAge === group.id ? "admin-age-switcher__option--active" : ""}>
                       <span>{group.nombre}</span>
                       <small>{count} {count === 1 ? "actividad" : "actividades"} · {selectedAge === group.id ? "Editando" : "Ver secuencia"}</small>
                     </button>
@@ -742,8 +814,15 @@ function AdminThemeActivitiesPage() {
               onEditActivity={(id) => openEdit(id)}
               onPreviewActivity={(id) => openEdit(id, "preview")}
               onDuplicateActivity={(id) => duplicateMutation.mutate(id)}
-              onDeleteActivity={(activity) => {
-                if (window.confirm(`¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`)) {
+              onDeleteActivity={async (activity) => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Eliminar actividad",
+                    mensaje: `¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`,
+                    textoConfirmar: "Eliminar",
+                    variante: "peligro",
+                  })
+                ) {
                   deleteMutation.mutate(activity.id);
                 }
               }}

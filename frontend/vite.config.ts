@@ -113,6 +113,8 @@ export default defineConfig(({ mode }) => {
                 request.method === "GET" &&
                 !url.pathname.includes("/administracion/") &&
                 !url.pathname.includes("/admin/") &&
+                !url.pathname.includes("/sync/") &&
+                !url.pathname.includes("/media/") &&
                 /\/(perfil|progreso|gamificacion|actividades|clubes)(\/|$)/.test(url.pathname),
               handler: "NetworkFirst",
               options: {

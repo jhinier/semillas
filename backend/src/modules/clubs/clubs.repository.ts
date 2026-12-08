@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, ne, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/client";
 import { schema } from "../../db/client";
 
@@ -76,7 +76,7 @@ export function crearClubsRepository(db: DbClient) {
               limit 1
             )`,
             miembros: sql<number>`count(distinct ${schema.miembroClub.usuarioId})`,
-            retosAbiertos: sql<number>`count(distinct ${schema.retoClub.id}) filter (where ${schema.retoClub.fechaFin} > now())`,
+            retosAbiertos: sql<number>`count(distinct ${schema.retoClub.id}) filter (where ${schema.retoClub.fechaFin} >= now())`,
           })
           .from(schema.club)
           .leftJoin(schema.miembroClub, eq(schema.miembroClub.clubId, schema.club.id))
@@ -144,7 +144,10 @@ export function crearClubsRepository(db: DbClient) {
         left join lateral (
           select
             coalesce(sum(ep.xp_otorgada), 0)::int as xp_semana,
-            count(*) filter (where ep.tipo_evento = 'actividad_completada')::int as actividades_semana
+            count(*) filter (
+              where ep.tipo_evento = 'actividad_completada'
+                 or (ep.tipo_evento = 'actividad_respondida' and ep.correcta = true)
+            )::int as actividades_semana
           from evento_progreso ep
           where ep.usuario_id = cm.usuario_id
             and ep.ocurrido_en_cliente >= date_trunc('week', now())
@@ -179,7 +182,10 @@ export function crearClubsRepository(db: DbClient) {
         left join lateral (
           select
             coalesce(sum(ep.xp_otorgada), 0)::int as xp_semana,
-            count(*) filter (where ep.tipo_evento = 'actividad_completada')::int as actividades_semana
+            count(*) filter (
+              where ep.tipo_evento = 'actividad_completada'
+                 or (ep.tipo_evento = 'actividad_respondida' and ep.correcta = true)
+            )::int as actividades_semana
           from evento_progreso ep
           where ep.usuario_id = cm.usuario_id
             and ep.ocurrido_en_cliente >= date_trunc('week', now())
@@ -371,7 +377,10 @@ export function crearClubsRepository(db: DbClient) {
         left join lateral (
           select
             coalesce(sum(ep.xp_otorgada), 0)::int as xp_semana,
-            count(*) filter (where ep.tipo_evento = 'actividad_completada')::int as actividades_semana
+            count(*) filter (
+              where ep.tipo_evento = 'actividad_completada'
+                 or (ep.tipo_evento = 'actividad_respondida' and ep.correcta = true)
+            )::int as actividades_semana
           from evento_progreso ep
           where ep.usuario_id = cm.usuario_id
             and ep.ocurrido_en_cliente >= date_trunc('week', now())
@@ -466,7 +475,7 @@ export function crearClubsRepository(db: DbClient) {
       const condicionComun = and(
         eq(schema.miembroClub.clubId, clubId),
         sql`${schema.eventoProgreso.ocurridoEnCliente} >= ${reto.fechaInicio}`,
-        sql`${schema.eventoProgreso.ocurridoEnCliente} <= ${reto.fechaFin}`,
+        sql`${schema.eventoProgreso.ocurridoEnCliente} <= greatest(${reto.fechaFin}, date_trunc('day', ${reto.fechaFin}) + interval '1 day' - interval '1 millisecond')`,
       );
 
       if (reto.codigoMetrica === "xp_grupal") {
@@ -476,16 +485,24 @@ export function crearClubsRepository(db: DbClient) {
             aporteUsuario: sql<number>`coalesce(sum(${schema.eventoProgreso.xpOtorgada}) filter (where ${schema.eventoProgreso.usuarioId} = ${usuarioId}), 0)`,
           })
           .from(schema.eventoProgreso)
-        .innerJoin(schema.miembroClub, eq(schema.miembroClub.usuarioId, schema.eventoProgreso.usuarioId))
-          .where(and(condicionComun, eq(schema.miembroClub.clubId, clubId), sql`${schema.miembroClub.unidoEn} <= ${schema.eventoProgreso.ocurridoEnCliente}`));
+          .innerJoin(schema.miembroClub, eq(schema.miembroClub.usuarioId, schema.eventoProgreso.usuarioId))
+          .where(and(
+            condicionComun,
+            eq(schema.miembroClub.clubId, clubId),
+            ne(schema.eventoProgreso.tipoEvento, "recompensa_reclamada"),
+            sql`${schema.miembroClub.unidoEn} <= ${schema.eventoProgreso.ocurridoEnCliente}`,
+          ));
         return { total: Number(fila?.total ?? 0), aporteUsuario: Number(fila?.aporteUsuario ?? 0) };
       }
 
-      const tipoEvento = reto.codigoMetrica === "temas_completados" ? "tema_completado" : "actividad_completada";
+      const condicionEvento = reto.codigoMetrica === "temas_completados"
+        ? sql`${schema.eventoProgreso.tipoEvento} = 'tema_completado'`
+        : sql`(${schema.eventoProgreso.tipoEvento} = 'actividad_completada' or (${schema.eventoProgreso.tipoEvento} = 'actividad_respondida' and ${schema.eventoProgreso.correcta} = true))`;
+
       const [fila] = await db
         .select({
-          total: sql<number>`count(*) filter (where ${schema.eventoProgreso.tipoEvento} = ${tipoEvento})`,
-          aporteUsuario: sql<number>`count(*) filter (where ${schema.eventoProgreso.tipoEvento} = ${tipoEvento} and ${schema.eventoProgreso.usuarioId} = ${usuarioId})`,
+          total: sql<number>`count(*) filter (where ${condicionEvento})`,
+          aporteUsuario: sql<number>`count(*) filter (where ${condicionEvento} and ${schema.eventoProgreso.usuarioId} = ${usuarioId})`,
         })
         .from(schema.eventoProgreso)
         .innerJoin(schema.miembroClub, eq(schema.miembroClub.usuarioId, schema.eventoProgreso.usuarioId))

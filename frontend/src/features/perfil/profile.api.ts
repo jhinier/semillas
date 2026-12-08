@@ -7,7 +7,6 @@ import { claveCacheScope } from "@/lib/offline/scoped-cache";
 import { sessionStorageApi } from "../../shared/api/session";
 import { GRUPOS_EDAD_OFFLINE } from "../catalog/catalog.api";
 import { obtenerGamificacionPropia } from "../gamification/gamification.api";
-import { supabase } from "@/shared/auth/supabase";
 
 const CACHE_KEY_PROGRESO = "semillas_progreso_cache_v1";
 const CACHE_KEY_PERFIL = "semillas_perfil_cache_v1";
@@ -18,146 +17,6 @@ export type MiPerfilRespuesta = {
   perfil: Perfil;
   grupos_edad?: GrupoEdad[];
 };
-
-export async function resolverPerfilDesdeSupabase(): Promise<MiPerfilRespuesta | null> {
-  try {
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session?.user) return null;
-
-    const authUser = session.user;
-
-    // 1. Intentar consultar usuario_app en Supabase
-    let usuarioDb: {
-      id?: string;
-      rol?: string;
-      proveedor?: string;
-      nombre_visible?: string;
-      correo?: string | null;
-    } | null = null;
-
-    try {
-      const { data, error } = await supabase
-        .from("usuario_app")
-        .select("id, rol, proveedor, nombre_visible, correo")
-        .or(`id.eq.${authUser.id},id_externo.eq.${authUser.id},correo.eq.${authUser.email}`)
-        .maybeSingle();
-      if (!error && data) usuarioDb = data;
-    } catch {
-      // Ignorar fallo de RLS o red
-    }
-
-    // 2. Determinar rol
-    const metaRol =
-      (authUser.app_metadata?.rol as string | undefined) ||
-      (authUser.app_metadata?.role as string | undefined) ||
-      (authUser.user_metadata?.rol as string | undefined) ||
-      (authUser.user_metadata?.role as string | undefined);
-
-    const esAdminPorCorreo =
-      Boolean(authUser.email && (
-        authUser.email.toLowerCase().includes("admin") ||
-        authUser.email.toLowerCase().startsWith("admin@")
-      ));
-
-    let rol: Usuario["rol"] = "usuario";
-    if (
-      usuarioDb?.rol === "administrador" ||
-      metaRol === "administrador" ||
-      metaRol === "admin" ||
-      esAdminPorCorreo
-    ) {
-      rol = "administrador";
-    } else if (usuarioDb?.rol === "padre" || metaRol === "padre") {
-      rol = "padre";
-    }
-
-    // 3. Determinar nombre visible
-    const nombreVisible =
-      usuarioDb?.nombre_visible ||
-      (authUser.user_metadata?.nombre_visible as string | undefined) ||
-      (authUser.user_metadata?.full_name as string | undefined) ||
-      (authUser.user_metadata?.name as string | undefined) ||
-      (authUser.email ? authUser.email.split("@")[0] : null) ||
-      (rol === "administrador" ? "Administrador" : "Semillero");
-
-    // 4. Determinar proveedor
-    const proveedorRaw =
-      usuarioDb?.proveedor ||
-      authUser.app_metadata?.provider ||
-      "correo";
-    const proveedor: Usuario["proveedor"] =
-      proveedorRaw === "google" ? "google" : proveedorRaw === "facebook" ? "facebook" : "correo";
-
-    // 5. Consultar perfil en Supabase
-    let perfilDb: Partial<Perfil> | null = null;
-    try {
-      const { data, error } = await supabase
-        .from("perfil")
-        .select("*")
-        .eq("usuario_id", usuarioDb?.id ?? authUser.id)
-        .maybeSingle();
-      if (!error && data) perfilDb = data;
-    } catch {
-      // Ignorar fallo de consulta
-    }
-
-    const ahora = new Date().toISOString();
-    const usuarioId = usuarioDb?.id ?? authUser.id;
-
-    const usuario: Usuario = {
-      id: usuarioId,
-      rol,
-      proveedor,
-      nombre_visible: nombreVisible,
-      correo: authUser.email ?? null,
-    };
-
-    const grupoEdadGuardado =
-      (typeof localStorage !== "undefined" ? localStorage.getItem("onboarding_grupo_edad_id") : null) ||
-      "semillas";
-
-    const perfil: Perfil = {
-      id: perfilDb?.id ?? usuarioId,
-      usuario_id: usuarioId,
-      apodo: perfilDb?.apodo ?? nombreVisible,
-      grupo_edad_id: perfilDb?.grupo_edad_id ?? (rol === "administrador" ? null : grupoEdadGuardado),
-      url_avatar: perfilDb?.url_avatar ?? null,
-      clave_avatar: perfilDb?.clave_avatar ?? "1",
-      prefiere_audio: perfilDb?.prefiere_audio ?? true,
-      tamano_texto_preferido:
-        (perfilDb?.tamano_texto_preferido as Perfil["tamano_texto_preferido"]) ?? "mediano",
-      creado_en: perfilDb?.creado_en ?? ahora,
-      actualizado_en: perfilDb?.actualizado_en ?? ahora,
-    };
-
-    // Intentar registrar en usuario_app en segundo plano si no existe todavía
-    if (!usuarioDb) {
-      void supabase
-        .from("usuario_app")
-        .upsert(
-          {
-            id: usuarioId,
-            id_externo: authUser.id,
-            correo: authUser.email,
-            nombre_visible: nombreVisible,
-            rol,
-            proveedor,
-            activo: true,
-          },
-          { onConflict: "id" },
-        )
-        .then(() => undefined, () => undefined);
-    }
-
-    return {
-      usuario,
-      perfil,
-      grupos_edad: GRUPOS_EDAD_OFFLINE,
-    };
-  } catch {
-    return null;
-  }
-}
 
 export async function obtenerMiPerfil(): Promise<MiPerfilRespuesta> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -170,7 +29,7 @@ export async function obtenerMiPerfil(): Promise<MiPerfilRespuesta> {
       id: respuesta.usuario.id,
       usuario_id: respuesta.usuario.id,
       apodo: respuesta.usuario.nombre_visible || (respuesta.usuario.rol === "administrador" ? "Administrador" : "Semillero"),
-      grupo_edad_id: respuesta.usuario.rol === "administrador" ? null : "semillas",
+      grupo_edad_id: null,
       url_avatar: null,
       clave_avatar: "1",
       prefiere_audio: true,
@@ -184,14 +43,11 @@ export async function obtenerMiPerfil(): Promise<MiPerfilRespuesta> {
       perfil: perfilFinal,
       grupos_edad: respuesta.grupos_edad?.length ? respuesta.grupos_edad : GRUPOS_EDAD_OFFLINE,
     };
-  } catch {
-    // Si la API del backend no responde, resolver directamente desde la sesión de Supabase
-    const perfilSupabase = await resolverPerfilDesdeSupabase();
-    if (perfilSupabase) {
-      await guardarPerfilLocal(perfilSupabase.usuario, perfilSupabase.perfil, perfilSupabase.grupos_edad);
-      return perfilSupabase;
+  } catch (err) {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return obtenerPerfilLocalOSeguro();
     }
-    return obtenerPerfilLocalOSeguro();
+    throw err;
   }
 }
 
@@ -337,6 +193,17 @@ export async function actualizarPerfil(datos: ActualizarPerfilDatos): Promise<Pe
   }
 }
 
+export type HistorialXpItem = {
+  id: string;
+  tipo_evento: string;
+  xp_otorgada: number;
+  fecha: string;
+  titulo: string;
+  detalle: string | null;
+  tema_id: string | null;
+  actividad_id: string | null;
+};
+
 export type GamificacionMiRespuesta = {
   nivel: {
     usuario_id: string | null;
@@ -361,6 +228,7 @@ export type GamificacionMiRespuesta = {
       creado_en: string;
     } | null;
   }>;
+  historial_xp?: HistorialXpItem[];
 };
 
 export type ProgresoMiRespuesta = {

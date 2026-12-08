@@ -1,5 +1,6 @@
+import { resolverAvatar } from "@/shared/constants/avatares";
+
 const avatarIds = Array.from({ length: 10 }, (_, i) => i + 1);
-const avatarBaseUrl = "https://api.dicebear.com/7.x/thumbs/svg?seed=";
 
 interface GaleriaAvataresProps {
   seleccionadoId: string | null;
@@ -10,11 +11,12 @@ export function GaleriaAvatares({ seleccionadoId, onSelect }: GaleriaAvataresPro
   return (
     <div className="grid grid-cols-[repeat(5,1fr)] gap-3 max-w-[400px] mx-auto">
       {avatarIds.map((id) => {
-        const avatarKey = `avatar${id}`;
-        const estaSeleccionado = seleccionadoId === avatarKey;
+        const avatarKey = String(id);
+        const estaSeleccionado = seleccionadoId === avatarKey || seleccionadoId === `avatar${id}`;
         return (
           <button
             key={avatarKey}
+            type="button"
             onClick={() => onSelect(avatarKey)}
             className={`w-full aspect-square rounded-full border-2 cursor-pointer flex items-center justify-center p-1 overflow-hidden transition-all duration-200 ${
               estaSeleccionado
@@ -23,9 +25,9 @@ export function GaleriaAvatares({ seleccionadoId, onSelect }: GaleriaAvataresPro
             }`}
           >
             <img
-              src={`${avatarBaseUrl}${avatarKey}`}
+              src={resolverAvatar(avatarKey)}
               alt={`Avatar ${id}`}
-              className="w-full h-full object-contain"
+              className="w-full h-full object-cover rounded-full"
             />
           </button>
         );

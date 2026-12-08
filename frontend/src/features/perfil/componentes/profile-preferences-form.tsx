@@ -16,6 +16,7 @@ import {
 import type { Perfil, Usuario } from "@/shared/api/api";
 import type { ActualizarPerfilDatos } from "../profile.api";
 import { toast } from "sonner";
+import { solicitarConfirmacion, solicitarTexto } from "@/componentes/ui/dialogo-confirmacion-global";
 import {
   aplicarContraste,
   aplicarTamanoTexto,
@@ -210,9 +211,16 @@ export function ProfilePreferencesForm({
     }
   }
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = async () => {
     if (parental) {
-      const pin = window.prompt("Control parental activo. Ingresa el PIN de adulto para continuar:");
+      const pin = await solicitarTexto({
+        titulo: "Control parental",
+        mensaje: "Ingresa el PIN de adulto para continuar.",
+        etiqueta: "PIN",
+        tipo: "password",
+        textoConfirmar: "Continuar",
+      });
+      if (pin === null) return;
       if (pin !== (pinParental.trim() || "1234")) {
         toast.error("PIN de control parental incorrecto.");
         return;
@@ -224,7 +232,14 @@ export function ProfilePreferencesForm({
         ? "¿Seguro que deseas eliminar tus datos locales? Perderás todo el progreso acumulado como invitado."
         : "¿Seguro que deseas desvincular tu cuenta? Esto eliminará tus datos locales del dispositivo y cerrará la sesión.";
 
-    if (window.confirm(confirmText)) {
+    if (
+      await solicitarConfirmacion({
+        titulo: usuario?.proveedor === "invitado" ? "Eliminar datos locales" : "Desvincular cuenta",
+        mensaje: confirmText,
+        textoConfirmar: usuario?.proveedor === "invitado" ? "Eliminar datos" : "Desvincular",
+        variante: "peligro",
+      })
+    ) {
       onLogout();
       toast.success("Cuenta desvinculada y datos eliminados.");
     }

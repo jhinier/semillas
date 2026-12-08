@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 import { obtenerTema, obtenerPasos, obtenerActividades, obtenerUrlPortadaTema } from "../themes.api";
 import { obtenerMiPerfil } from "../../perfil/profile.api";
 import { obtenerMiProgreso } from "../../progress/progress.api";
@@ -19,10 +20,7 @@ export function useTemaDetalle(themeId: string) {
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
 
   const meQuery = useQuery({ queryKey: ["me"], queryFn: obtenerMiPerfil, staleTime: 1000 * 60 * 5 });
-  const franjaOverride =
-    typeof localStorage !== "undefined" ? localStorage.getItem("semillas_franja_prueba_id") : null;
   const grupoEdadActivoId =
-    franjaOverride ||
     meQuery.data?.perfil?.grupo_edad_id ||
     (typeof localStorage !== "undefined" ? localStorage.getItem("onboarding_grupo_edad_id") : null) ||
     undefined;
@@ -51,10 +49,21 @@ export function useTemaDetalle(themeId: string) {
   const theme = themeQuery.data;
   const temaDbId = theme?.id;
   const temaLocal = useMemo(
-    () => (localesQuery.data ?? []).find((item) => item.serverId === themeId),
-    [localesQuery.data, themeId],
+    () =>
+      (localesQuery.data ?? []).find(
+        (item) =>
+          item.descargaEstado !== "descargando" &&
+          item.descargaEstado !== "error" &&
+          (item.serverId === (temaDbId ?? themeId) || item.slug === themeId),
+      ),
+    [localesQuery.data, temaDbId, themeId],
   );
-  const actualizacionDisponible = Boolean(theme && temaLocal && theme.version_contenido > temaLocal.versionContenido);
+  const actualizacionDisponible = Boolean(
+    theme &&
+      temaLocal &&
+      (theme.version_contenido > temaLocal.versionContenido ||
+        (grupoEdadActivoId && temaLocal.grupoEdadId && temaLocal.grupoEdadId !== grupoEdadActivoId)),
+  );
 
   const progresoActual = progressQuery.data?.progresos_tema?.find((p) => p.tema_id === temaDbId);
   const progresoReal = progresoActual ? progresoActual.porcentaje : 0;
@@ -63,7 +72,7 @@ export function useTemaDetalle(themeId: string) {
   const pasosEstimadosCompletados =
     progresoActual?.estado === "completado"
       ? pasosDisponibles
-      : Math.min(pasosDisponibles, Math.floor((progresoReal / 100) * pasosDisponibles));
+      : Math.min(pasosDisponibles, Math.round((progresoReal / 100) * pasosDisponibles));
 
   const rutaContinuacion = useMemo(() => {
     if (!progresoActual || progresoActual.estado === "completado" || progresoReal >= 100) {
@@ -85,12 +94,13 @@ export function useTemaDetalle(themeId: string) {
   const handleIniciarClick = () => playSound("iniciar");
 
   const handleDescargar = async () => {
-    const grupoEdadId = meQuery.data?.perfil?.grupo_edad_id || "10000000-0000-0000-0000-000000000001";
+    const grupoEdadId = grupoEdadActivoId || meQuery.data?.perfil?.grupo_edad_id || undefined;
     try {
       setDownloadProgress(1);
       await downloadMutation.mutateAsync({
-        temaId: themeId,
-        perfilGrupoEdadId: grupoEdadId ?? undefined,
+        temaId: temaDbId ?? themeId,
+        grupoEdadId,
+        perfilGrupoEdadId: meQuery.data?.perfil?.grupo_edad_id ?? undefined,
         onProgress: (progress) => setDownloadProgress(progress),
       });
       toast.success("Tema listo para usar sin conexión.");
@@ -102,7 +112,16 @@ export function useTemaDetalle(themeId: string) {
   };
 
   const handleEliminarDescarga = async () => {
-    if (!window.confirm("¿Eliminar este tema del dispositivo?")) return;
+    if (
+      !(await solicitarConfirmacion({
+        titulo: "Eliminar descarga",
+        mensaje: "¿Eliminar este tema del dispositivo?",
+        textoConfirmar: "Eliminar",
+        variante: "peligro",
+      }))
+    ) {
+      return;
+    }
     try {
       await eliminarTemaDescargado(themeId);
       await queryClient.invalidateQueries({ queryKey: ["offline"] });

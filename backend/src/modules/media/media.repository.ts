@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "../../db/database.types";
+import { limpiarReferenciasRecurso } from "./media.usage";
 
 type DbClient = SupabaseClient<Database>;
 
@@ -29,6 +30,12 @@ export type FuenteUsoMedia = {
     titulo: string;
     tema_id: string;
     configuracion: Json;
+  }>;
+  logros?: Array<{
+    id: string;
+    nombre: string;
+    codigo: string;
+    url_icono: string | null;
   }>;
 };
 
@@ -63,18 +70,21 @@ export function crearMediaRepository(db: DbClient) {
       return (data as RecursoMultimediaRow | null) ?? null;
     },
 
-    async listarRecursosActivos() {
-      const { data, error } = await db
+    async listarRecursosActivos(tipo?: Database["public"]["Enums"]["tipo_recurso_multimedia"]) {
+      let query = db
         .from("recurso_multimedia")
         .select("*")
-        .eq("activo", true)
-        .order("creado_en", { ascending: false });
+        .eq("activo", true);
+      if (tipo) {
+        query = query.eq("tipo", tipo);
+      }
+      const { data, error } = await query.order("creado_en", { ascending: false });
       if (error) throw error;
       return (data as RecursoMultimediaRow[] | null) ?? [];
     },
 
     async listarFuentesUso(): Promise<FuenteUsoMedia> {
-      const [temas, sendas, contenidos, pasos, tiposPaso, actividades] = await Promise.all([
+      const [temas, sendas, contenidos, pasos, tiposPaso, actividades, logros] = await Promise.all([
         db.from("tema").select("id,titulo,slug,portada_recurso_id"),
         db.from("senda").select("id,nombre,imagen_recurso_id"),
         db
@@ -83,6 +93,7 @@ export function crearMediaRepository(db: DbClient) {
         db.from("paso_tema").select("id,tema_id,tipo_paso_id"),
         db.from("tipo_paso_crecer").select("id,nombre,codigo"),
         db.from("actividad").select("id,titulo,tema_id,configuracion"),
+        db.from("logro").select("id,nombre,codigo,url_icono"),
       ]);
 
       const error =
@@ -91,7 +102,8 @@ export function crearMediaRepository(db: DbClient) {
         contenidos.error ??
         pasos.error ??
         tiposPaso.error ??
-        actividades.error;
+        actividades.error ??
+        logros.error;
       if (error) throw error;
 
       return {
@@ -101,6 +113,7 @@ export function crearMediaRepository(db: DbClient) {
         pasos: (Array.isArray(pasos.data) ? pasos.data : []) as FuenteUsoMedia["pasos"],
         tiposPaso: (Array.isArray(tiposPaso.data) ? tiposPaso.data : []) as FuenteUsoMedia["tiposPaso"],
         actividades: (Array.isArray(actividades.data) ? actividades.data : []) as FuenteUsoMedia["actividades"],
+        logros: (Array.isArray(logros.data) ? logros.data : []) as NonNullable<FuenteUsoMedia["logros"]>,
       };
     },
 
@@ -177,6 +190,51 @@ export function crearMediaRepository(db: DbClient) {
         } satisfies RecursoMultimediaUpdate)
         .eq("id", id);
       if (error) throw error;
+    },
+
+    async desvincularRecurso(id: string, fuentes: FuenteUsoMedia) {
+      const [resTema, resSenda, resContenidoImg, resContenidoAudio] = await Promise.all([
+        db.from("tema").update({ portada_recurso_id: null }).eq("portada_recurso_id", id),
+        db.from("senda").update({ imagen_recurso_id: null }).eq("imagen_recurso_id", id),
+        db.from("contenido_paso_tema").update({ recurso_id: null }).eq("recurso_id", id),
+        db.from("contenido_paso_tema").update({ recurso_audio_id: null }).eq("recurso_audio_id", id),
+      ]);
+
+      const errorDirecto =
+        resTema.error ??
+        resSenda.error ??
+        resContenidoImg.error ??
+        resContenidoAudio.error;
+      if (errorDirecto) throw errorDirecto;
+
+      for (const contenido of fuentes.contenidos) {
+        const limpiado = limpiarReferenciasRecurso(contenido.datos_extra, id);
+        if (!limpiado.cambiado) continue;
+        const { error } = await db
+          .from("contenido_paso_tema")
+          .update({ datos_extra: limpiado.valor as Json })
+          .eq("id", contenido.id);
+        if (error) throw error;
+      }
+
+      for (const actividad of fuentes.actividades) {
+        const limpiado = limpiarReferenciasRecurso(actividad.configuracion, id);
+        if (!limpiado.cambiado) continue;
+        const { error } = await db
+          .from("actividad")
+          .update({ configuracion: limpiado.valor as Json })
+          .eq("id", actividad.id);
+        if (error) throw error;
+      }
+
+      for (const logro of fuentes.logros ?? []) {
+        if (!logro.url_icono || !logro.url_icono.includes(id)) continue;
+        const { error } = await db
+          .from("logro")
+          .update({ url_icono: null })
+          .eq("id", logro.id);
+        if (error) throw error;
+      }
     },
 
     async eliminarArchivo(bucket: string, clave: string) {

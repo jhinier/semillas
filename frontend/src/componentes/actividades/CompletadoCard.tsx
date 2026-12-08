@@ -10,18 +10,18 @@ export function CompletadoCard({
   mensajePorDefecto = "¡Has completado esta actividad con éxito!",
 }: CompletadoCardProps) {
   return (
-    <div className="mt-8 w-full animate-in zoom-in-95 rounded-3xl border-2 border-green-200 bg-green-50 p-8 text-center shadow-sm dark:border-emerald-700 dark:bg-emerald-950/70">
-      <div className="mb-6 flex justify-center text-green-500 dark:text-emerald-400">
-        <div className="rounded-full bg-white p-4 shadow-md dark:bg-emerald-900">
-          <Check size={64} strokeWidth={3} />
-        </div>
+    <div className="mt-4 flex w-full animate-in zoom-in-95 flex-col items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-5 py-4 text-center shadow-xs sm:flex-row sm:text-left dark:border-emerald-700/80 dark:bg-emerald-950/60">
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-emerald-600 shadow-xs dark:bg-emerald-900 dark:text-emerald-300">
+        <Check size={22} strokeWidth={2.75} aria-hidden="true" />
       </div>
-      <h4 className="mb-4 text-2xl font-bold text-green-800 sm:text-3xl dark:text-emerald-200">
-        ¡Excelente Trabajo!
-      </h4>
-      <p className="mx-auto max-w-lg text-lg font-medium text-green-700 sm:text-xl dark:text-emerald-300">
-        {retroalimentacion || mensajePorDefecto}
-      </p>
+      <div className="min-w-0 flex-1">
+        <h4 className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
+          ¡Excelente Trabajo!
+        </h4>
+        <p className="mt-0.5 text-sm font-medium text-emerald-800 sm:text-base dark:text-emerald-200">
+          {retroalimentacion || mensajePorDefecto}
+        </p>
+      </div>
     </div>
   );
 }

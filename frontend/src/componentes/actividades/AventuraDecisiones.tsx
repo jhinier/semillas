@@ -35,33 +35,28 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
   const [imgFallbackMap, setImgFallbackMap] = useState<Record<number, string>>({});
 
   const configuracion = (actividad.configuracion ?? {}) as Partial<ConfiguracionAventuraDecisiones>;
-  const escenas =
-    Array.isArray(configuracion.escenas) && configuracion.escenas.length > 0
-      ? configuracion.escenas
-      : [
-          {
-            texto:
-              actividad.consigna ||
-              "Un compañero nuevo llega a tu clase y se siente solo. ¿Cómo demuestras el amor de Dios?",
-            opciones: [
-              { texto: "Acercarme a saludarlo e invitarlo a compartir con nosotros", correcta: true },
-              { texto: "Ignorarlo y seguir jugando solo", correcta: false },
-            ],
-          },
-        ];
+  const escenas = Array.isArray(configuracion.escenas) ? configuracion.escenas : [];
 
   const safeIndex = Math.min(escenaActualIndex, Math.max(0, escenas.length - 1));
-  const escenaActual = escenas[safeIndex]!;
-  const rawNormalizedUrl = escenaActual.imagen_url?.startsWith("/src/assets/")
+  const escenaActual = escenas[safeIndex];
+  const rawNormalizedUrl = escenaActual?.imagen_url?.startsWith("/src/assets/")
     ? obtenerIlustracionFallback(escenaActual.imagen_url)
-    : escenaActual.imagen_url || null;
+    : escenaActual?.imagen_url || null;
   const resolvedMedia = useResolvedMediaUrl({
-    resourceId: escenaActual.imagen_recurso_id ?? null,
+    resourceId: escenaActual?.imagen_recurso_id ?? null,
     rawUrl: rawNormalizedUrl,
-    fallbackHint: escenaActual.texto || actividad.titulo,
-    useFallbackOnError: Boolean(rawNormalizedUrl || escenaActual.imagen_recurso_id),
+    fallbackHint: escenaActual?.texto || actividad.titulo,
+    useFallbackOnError: Boolean(rawNormalizedUrl || escenaActual?.imagen_recurso_id),
   });
   const imgSrc = imgFallbackMap[safeIndex] || resolvedMedia.src || rawNormalizedUrl || imagenDefault;
+
+  if (!escenaActual) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene escenas configuradas.
+      </div>
+    );
+  }
 
   const handleSeleccionarOpcion = (opcion: OpcionDecision, index: number) => {
     if (transicionando || completed) return;
@@ -138,7 +133,7 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
           </div>
 
           <div className="bg-slate-50 p-5 md:p-8 border-t border-slate-100 dark:bg-slate-900/60 dark:border-slate-700">
-            <h4 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">
+            <h4 className="text-sm font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest mb-4 text-center">
               ¿Qué decides hacer?
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -151,19 +146,19 @@ export function AventuraDecisiones({ actividad, onComplete }: AventuraDecisiones
                     type="button"
                     disabled={transicionando}
                     onClick={() => handleSeleccionarOpcion(opcion, index)}
-                    className={`relative flex items-center justify-between p-4 rounded-2xl border-2 text-left font-bold text-lg transition-all ${
+                    className={`relative flex min-h-[52px] items-center justify-between p-4 rounded-2xl border-2 text-left font-bold text-base transition-all ${
                       esError
-                        ? "border-red-300 bg-red-50 text-red-700 animate-shake dark:border-rose-500 dark:bg-rose-950/75 dark:text-rose-200"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:-translate-y-1 hover:shadow-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-rose-400 dark:hover:bg-rose-950/35"
+                        ? "border-red-400 bg-red-50 text-red-800 animate-shake dark:border-rose-500 dark:bg-rose-950/75 dark:text-rose-200"
+                        : "border-slate-300 bg-white text-slate-800 hover:border-rose-400 hover:bg-rose-50 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-rose-400 dark:hover:bg-rose-950/35"
                     }`}
                   >
-                    <span className="flex-1 font-bold text-base md:text-lg text-slate-700 dark:text-slate-100 text-left">
+                    <span className="flex-1 font-bold text-base text-slate-800 dark:text-slate-100 text-left">
                       {opcion.texto}
                     </span>
                     {esError ? (
-                      <X className="w-6 h-6 text-red-500 shrink-0" />
+                      <X className="w-6 h-6 text-red-600 shrink-0" />
                     ) : (
-                      <ChevronRight className="w-6 h-6 text-slate-400 shrink-0" />
+                      <ChevronRight className="w-6 h-6 text-slate-600 dark:text-slate-300 shrink-0" />
                     )}
                   </button>
                 );

@@ -63,7 +63,7 @@ export function useSendaEdit(sendaId: string) {
     },
     onError: (error: any) => {
       console.error(error);
-      toast.error(error.message || "Error al actualizar la saura");
+      toast.error(error.message || "Error al actualizar la senda");
       if (error.codigo) {
         form.setError("codigo", { message: "Posiblemente este código ya existe" });
       }

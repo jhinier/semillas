@@ -1,7 +1,7 @@
 import { peticion } from "../../shared/api/api";
 import type { Actividad, EventoProgreso } from "../../shared/api/api";
 import { obtenerActividadLocalPorServerId } from "@/lib/offline/offline-read";
-import { enviarEventosProgreso } from "@/features/progress/progress.api";
+import { registrarEventosCrecer } from "@/features/crecer/services/crecer-progress";
 
 export type ResponderActividadInput = {
   evento_id_cliente: string;
@@ -39,10 +39,12 @@ export async function responderActividad(idActividad: string, datos: ResponderAc
         resultado: {
           correcta: boolean;
           xp_otorgada: number;
+          ya_completada?: boolean;
           opcion_correcta_id: string | null;
           retroalimentacion: string | null;
         };
         duplicado: boolean;
+        ya_completada?: boolean;
       }>(`/actividades/${idActividad}/responder`, {
         metodo: "POST",
         cuerpo: datos,
@@ -89,12 +91,13 @@ async function responderLocalmente(actividad: Actividad, datos: ResponderActivid
     },
   };
 
-  await enviarEventosProgreso([evento]);
+  await registrarEventosCrecer([evento]);
 
   return {
     resultado: {
       correcta,
       xp_otorgada: 0,
+      ya_completada: false,
       opcion_correcta_id: opcionCorrecta?.id ?? null,
       retroalimentacion:
         seleccionada?.retroalimentacion ??
@@ -102,6 +105,7 @@ async function responderLocalmente(actividad: Actividad, datos: ResponderActivid
         actividad.retroalimentacion,
     },
     duplicado: false,
+    ya_completada: false,
     offline: true,
   };
 }

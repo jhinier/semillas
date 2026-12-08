@@ -46,13 +46,13 @@ export function RelacionarConceptos({
     <section className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-[2rem] bg-[#F7F4EC] p-4 text-[#123B2C] shadow-[0_18px_50px_rgba(18,59,44,0.12)] sm:p-5">
       <ActividadHeader titulo={titulo} descripcion={descripcion} xp={xp} />
 
-      <p id="relacionar-conceptos-ayuda" className="rounded-2xl bg-white/70 px-4 py-3 text-sm font-bold text-[#49695D]">
+      <p id="relacionar-conceptos-ayuda" className="rounded-2xl bg-white/80 px-4 py-3 text-sm font-bold text-[#334155]">
         Toca o arrastra un concepto hacia su pareja.
       </p>
 
       <div role="group" aria-describedby="relacionar-conceptos-ayuda" className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <p className="px-1 text-xs font-black uppercase tracking-[0.14em] text-[#2E9E5B]">Conceptos</p>
+          <p className="px-1 text-xs font-black uppercase tracking-[0.14em] text-[#1f7a46]">Conceptos</p>
           {pares.map((par) => (
             <ConceptoCard
               key={par.id}
@@ -68,7 +68,7 @@ export function RelacionarConceptos({
         </div>
 
         <div className="flex flex-col gap-3">
-          <p className="px-1 text-xs font-black uppercase tracking-[0.14em] text-[#EE6C4D]">Relaciones</p>
+          <p className="px-1 text-xs font-black uppercase tracking-[0.14em] text-[#c2410c]">Relaciones</p>
           {relaciones.map((relacion) => (
             <RelacionCard
               key={relacion.id}

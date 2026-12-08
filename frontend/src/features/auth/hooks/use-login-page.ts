@@ -30,17 +30,29 @@ export function useLoginPage({ redirectTo }: UseLoginPageOptions) {
   });
 
   const googleMutation = useMutation({
-    mutationFn: () => iniciarSesionGoogle(obtenerRedirectGoogle(window.location.origin)),
+    mutationFn: () => {
+      try {
+        sessionStorage.setItem("semillas_auth_redirect", redirectTo);
+      } catch {
+        // ignorar si sessionStorage no está disponible
+      }
+      return iniciarSesionGoogle(obtenerRedirectGoogle(window.location.origin));
+    },
   });
 
   const facebookMutation = useMutation({
-    mutationFn: () => iniciarSesionFacebook(obtenerRedirectFacebook(window.location.origin)),
+    mutationFn: () => {
+      try {
+        sessionStorage.setItem("semillas_auth_redirect", redirectTo);
+      } catch {
+        // ignorar si sessionStorage no está disponible
+      }
+      return iniciarSesionFacebook(obtenerRedirectFacebook(window.location.origin));
+    },
   });
 
   const handleEmailSuccess = async () => {
     await sincronizarSesionAutenticada();
-    // Limpiamos explícitamente el guest id del storage para que no contamine al usuario autenticado
-    sessionStorageApi.clearGuestSession();
     queryClient.removeQueries({ queryKey: ["me"] });
     try {
       await migrarInvitadoSiCorresponde({

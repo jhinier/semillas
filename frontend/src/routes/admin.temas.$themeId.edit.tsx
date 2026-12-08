@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "../componentes/ui/dialogo-confirmacion-global";
 import {
   archivarTema,
   actualizarTema,
@@ -153,11 +154,16 @@ function ThemeMetadataEditorPage() {
   const completitud = estudioQuery.data?.completitud;
 
   useBlocker({
-    shouldBlockFn: () => {
+    shouldBlockFn: async () => {
       if (!dirtyRef.current) return false;
-      return !window.confirm(
-        "Tienes cambios sin guardar en los datos o franjas del Paso 1. ¿Deseas salir sin guardar?",
-      );
+      const confirmarSalida = await solicitarConfirmacion({
+        titulo: "Cambios sin guardar",
+        mensaje: "Tienes cambios sin guardar en los datos o franjas del Paso 1. ¿Deseas salir sin guardar?",
+        textoConfirmar: "Salir sin guardar",
+        textoCancelar: "Seguir editando",
+        variante: "advertencia",
+      });
+      return !confirmarSalida;
     },
     enableBeforeUnload: dirty,
   });
@@ -234,8 +240,15 @@ function ThemeMetadataEditorPage() {
     key: K,
     value: (typeof form)[K],
   ) => {
-    dirtyRef.current = true;
     setForm((current) => {
+      const prev = current[key];
+      const sinCambio = Array.isArray(prev) && Array.isArray(value)
+        ? prev.length === value.length && prev.every((item, idx) => Object.is(item, value[idx]))
+        : Object.is(prev, value);
+      if (sinCambio) return current;
+
+      dirtyRef.current = true;
+      setDirty(true);
       const next = { ...current, [key]: value };
       if (key === "titulo" && typeof value === "string") {
         const auto = slugify(value);
@@ -243,7 +256,6 @@ function ThemeMetadataEditorPage() {
       }
       return next;
     });
-    setDirty(true);
   };
 
   const payload = useMemo<ActualizarTemaSolicitud>(() => {

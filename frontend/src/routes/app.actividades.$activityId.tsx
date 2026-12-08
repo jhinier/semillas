@@ -14,12 +14,22 @@ function ActivityPage() {
   const {
     activity,
     completed,
+    completionResult,
     resultadoOffline,
     handleComplete,
     handleGoBack,
     activityQuery,
     completionMutation,
   } = useActivityPage(activityId);
+
+  const xpObtenida = completionResult?.resultado?.xp_otorgada ?? 0;
+  const yaCompletadaPrevia = Boolean(
+    completionResult &&
+      (completionResult.ya_completada ||
+        completionResult.duplicado ||
+        completionResult.resultado?.ya_completada ||
+        (!resultadoOffline && xpObtenida === 0)),
+  );
 
   if (activityQuery.isLoading) {
     return <div className="student-activity-state"><Loader2 className="animate-spin" size={28} /><span>Preparando la actividad…</span></div>;
@@ -63,7 +73,26 @@ function ActivityPage() {
       ) : null}
 
       {completed && !completionMutation.isPending ? (
-        <button type="button" className="student-activity-return" onClick={handleGoBack}>Continuar con el tema</button>
+        <div className="mt-4 flex flex-col items-center gap-3">
+          {!resultadoOffline ? (
+            <div
+              role="status"
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold ${
+                xpObtenida > 0
+                  ? "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+                  : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              }`}
+            >
+              <Trophy size={16} aria-hidden="true" />
+              {xpObtenida > 0
+                ? `Ganaste +${xpObtenida} XP por esta actividad`
+                : yaCompletadaPrevia
+                  ? "Repaso completado · Ya recibiste los puntos de esta actividad"
+                  : "Actividad completada"}
+            </div>
+          ) : null}
+          <button type="button" className="student-activity-return" onClick={handleGoBack}>Continuar con el tema</button>
+        </div>
       ) : null}
     </main>
   );

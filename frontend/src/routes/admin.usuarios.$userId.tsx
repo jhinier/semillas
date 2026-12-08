@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 
 import {
   actualizarUsuarioAdmin,
@@ -238,8 +239,15 @@ function AdminUserDetailPage() {
             <button
               type="button"
               className="secondary"
-              onClick={() => {
-                if (window.confirm("¿Desactivar el acceso de este usuario?")) {
+              onClick={async () => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Desactivar acceso",
+                    mensaje: "¿Desactivar el acceso de este usuario?",
+                    textoConfirmar: "Desactivar",
+                    variante: "peligro",
+                  })
+                ) {
                   deactivateMutation.mutate();
                 }
               }}

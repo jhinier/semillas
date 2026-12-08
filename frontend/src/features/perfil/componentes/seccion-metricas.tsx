@@ -26,6 +26,28 @@ export function SeccionMetricas({ gamificacion, completados }: SeccionMetricasPr
     <section className="profile-metrics" aria-label="Resumen del progreso">
       {items.map(({ id, label, icon: Icon, tone }) => {
         const item = values[id];
+        if (id === "xp") {
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => document.getElementById("historial-xp")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="profile-metric-card text-left transition hover:-translate-y-0.5 hover:border-emerald-300"
+              title="Ver historial de puntos XP"
+            >
+              <span className={`profile-metric-card__icon is-${tone}`} aria-hidden="true">
+                <Icon size={21} />
+              </span>
+              <div className="profile-metric-card__copy">
+                <span className="profile-metric-card__label">{label}</span>
+                <div className="profile-metric-card__value-row">
+                  <strong>{item.value}</strong>
+                  <small>Ver historial →</small>
+                </div>
+              </div>
+            </button>
+          );
+        }
         return (
           <article key={id} className="profile-metric-card">
             <span className={`profile-metric-card__icon is-${tone}`} aria-hidden="true">

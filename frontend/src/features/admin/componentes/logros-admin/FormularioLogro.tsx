@@ -18,13 +18,12 @@ import {
 } from "lucide-react";
 import in1Img from "@/assets/images/Ilustraciones/in1.webp";
 import in2Img from "@/assets/images/Ilustraciones/in2.webp";
-import recompensaImg from "@/assets/images/Ilustraciones/Recompensa.webp";
-import semillaImg from "@/assets/images/Ilustraciones/Semilla.webp";
-import exploradoresImg from "@/assets/images/Ilustraciones/Exploradores.webp";
+import detallePadreImg from "@/assets/images/Ilustraciones/detalle_padre.webp";
+import detalleHijoImg from "@/assets/images/Ilustraciones/detalle_hijo.webp";
+import detalleEspirituImg from "@/assets/images/Ilustraciones/detalle_espiritu.webp";
 import versiculoImg from "@/assets/images/Ilustraciones/Versiculo del dia.webp";
-import { obtenerApiUrlPublica } from "@/shared/config/env";
 import {
-  obtenerRecursosMultimedia,
+  obtenerRecursosMultimediaPorTipo,
   subirArchivo,
   validarArchivoMultimediaCliente,
   type RecursoMultimedia,
@@ -82,10 +81,10 @@ type InsigniaPreset = {
 const INSIGNIAS_PREDEFINIDAS: InsigniaPreset[] = [
   { id: "default", nombre: "Dorada", valorUrl: "", previewSrc: in1Img },
   { id: "estrella", nombre: "Estrella", valorUrl: in2Img, previewSrc: in2Img, coincidencia: "in2." },
-  { id: "recompensa", nombre: "Cofre premio", valorUrl: recompensaImg, previewSrc: recompensaImg, coincidencia: "Recompensa." },
   { id: "versiculo", nombre: "Biblia y luz", valorUrl: versiculoImg, previewSrc: versiculoImg, coincidencia: "Versiculo del dia" },
-  { id: "semilla", nombre: "Semilla", valorUrl: semillaImg, previewSrc: semillaImg, coincidencia: "Semilla." },
-  { id: "explorador", nombre: "Explorador", valorUrl: exploradoresImg, previewSrc: exploradoresImg, coincidencia: "Exploradores." },
+  { id: "padre", nombre: "Senda Padre", valorUrl: detallePadreImg, previewSrc: detallePadreImg, coincidencia: "detalle_padre" },
+  { id: "hijo", nombre: "Senda Hijo", valorUrl: detalleHijoImg, previewSrc: detalleHijoImg, coincidencia: "detalle_hijo" },
+  { id: "espiritu", nombre: "Senda Espíritu", valorUrl: detalleEspirituImg, previewSrc: detalleEspirituImg, coincidencia: "detalle_espiritu" },
 ];
 
 const METAS_RAPIDAS = [1, 3, 5, 10];
@@ -146,28 +145,24 @@ function esUrlImagenAceptada(rawUrl: string): boolean {
 function normalizarUrlIconoParaEnvio(rawUrl: string): string {
   const limpia = rawUrl.trim();
   if (!limpia) return "";
-  if (/^https?:\/\//i.test(limpia)) return limpia;
-  if (typeof window !== "undefined" && limpia.startsWith("/")) {
-    try {
-      return new URL(limpia, window.location.origin).toString();
-    } catch {
-      return "";
-    }
+  if (limpia.startsWith("/")) {
+    const matchLocalMedia = limpia.match(/\/media\/([0-9a-f-]{36})\/url/i);
+    if (matchLocalMedia?.[1]) return `/media/${matchLocalMedia[1]}/url`;
+    return limpia;
   }
+  const matchHostMedia = limpia.match(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/media\/([0-9a-f-]{36})\/url/i);
+  if (matchHostMedia?.[1]) {
+    return `/media/${matchHostMedia[1]}/url`;
+  }
+  if (/^https?:\/\//i.test(limpia)) return limpia;
   return "";
 }
 
 function resolverUrlGuardableDesdeRecurso(recurso: RecursoMultimedia): string {
-  const publica = recurso.url_publica?.trim() ?? "";
-  if (publica.includes("/media/archivo/")) {
-    return publica;
-  }
-  if (publica.startsWith("/src/assets/")) {
-    return publica;
-  }
   if (recurso.id) {
-    return `${obtenerApiUrlPublica()}/media/${recurso.id}/url`;
+    return `/media/${recurso.id}/url`;
   }
+  const publica = recurso.url_publica?.trim() ?? "";
   return publica;
 }
 
@@ -467,7 +462,7 @@ export function FormularioLogro({
     try {
       const recurso = onSubirImagen
         ? await onSubirImagen(archivo, { titulo: tituloArchivo, textoAlternativo: altArchivo })
-        : await subirArchivo(archivo, "imagen", altArchivo, tituloArchivo);
+        : await subirArchivo(archivo, "icono", altArchivo, tituloArchivo);
 
       const urlParaGuardar = resolverUrlGuardableDesdeRecurso(recurso);
       actualizar("url_icono", urlParaGuardar);
@@ -515,7 +510,7 @@ export function FormularioLogro({
     if (recursosBiblioteca.length > 0 || cargandoBiblioteca) return;
     setCargandoBiblioteca(true);
     try {
-      const lista = await obtenerRecursosMultimedia();
+      const lista = await obtenerRecursosMultimediaPorTipo("icono");
       setRecursosBiblioteca(lista);
     } catch (error) {
       setErrorBiblioteca(
@@ -1068,9 +1063,9 @@ export function FormularioLogro({
             alt="Vista previa de insignia"
           />
         </div>
-        <div className="min-w-0">
+        <div className="admin-logros-preview-card__body">
           <span className="admin-logros-rule-pill">
-            <Award className="size-3.5 text-emerald-600" aria-hidden="true" />
+            <Award className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
             Insignia desbloqueable
           </span>
           <h4 className="admin-logros-preview-card__title">
@@ -1138,8 +1133,8 @@ export function FormularioLogro({
   const selectorBiblioteca = bibliotecaAbierta ? (
     <MediaGalleryDialog
       open={bibliotecaAbierta}
-      title="Imagen para medalla de logro"
-      acceptedTypes={["imagen"]}
+      title="Insignia para medalla de logro"
+      acceptedTypes={["icono"]}
       resources={recursosBiblioteca}
       selectedResourceId={recursoSeleccionadoId}
       isUploading={subiendoImagen}
@@ -1167,6 +1162,12 @@ export function FormularioLogro({
         const recurso = await subirImagenMedalla(file, metadata);
         if (recurso) {
           setBibliotecaAbierta(false);
+        }
+      }}
+      onResourceDeleted={(id) => {
+        setRecursosBiblioteca((prev) => prev.filter((r) => r.id !== id));
+        if (recursoSeleccionadoId === id || valores.url_icono.includes(id)) {
+          quitarImagenPersonalizada();
         }
       }}
     />

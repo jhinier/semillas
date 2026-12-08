@@ -199,9 +199,9 @@ export function crearCasosUsoMedia(
       } as const;
     },
 
-    async listar() {
+    async listar(tipo?: TipoRecurso) {
       const [recursos, fuentes] = await Promise.all([
-        repositorio.listarRecursosActivos(),
+        repositorio.listarRecursosActivos(tipo),
         repositorio.listarFuentesUso(),
       ]);
       return Promise.all(
@@ -259,9 +259,23 @@ export function crearCasosUsoMedia(
       const existente = await repositorio.obtenerRecursoActivo(id);
       if (!existente) throw new NotFoundError("Recurso multimedia no encontrado");
 
+      if (parsed.data.tipo !== undefined && parsed.data.tipo !== existente.tipo) {
+        const tiposImagen = new Set(["imagen", "icono"]);
+        if (!tiposImagen.has(existente.tipo) || !tiposImagen.has(parsed.data.tipo)) {
+          return {
+            error: {
+              mensaje: "Solo se puede cambiar el tipo entre imagen de tema e insignia",
+              codigo: "VALIDATION_ERROR",
+              estado: 400,
+            },
+          } as const;
+        }
+      }
+
       const actualizado = await repositorio.actualizarRecurso(id, {
         titulo: parsed.data.titulo,
         texto_alternativo: parsed.data.textoAlternativo,
+        ...(parsed.data.tipo !== undefined ? { tipo: parsed.data.tipo } : {}),
       });
       const urlFirmada = await resolverUrlFirmadaSegura(actualizado);
       await registrarAuditoriaSegura(repositorio, {
@@ -373,7 +387,11 @@ export function crearCasosUsoMedia(
       }
     },
 
-    async eliminar(id: string, actorUsuarioId: string) {
+    async eliminar(
+      id: string,
+      actorUsuarioId: string,
+      opciones?: { forzar?: boolean },
+    ) {
       const invalid = validarUuid(id);
       if (invalid) return invalid;
       const existente = await repositorio.obtenerRecursoActivo(id);
@@ -381,7 +399,7 @@ export function crearCasosUsoMedia(
 
       const fuentes = await repositorio.listarFuentesUso();
       const usos = construirUsosRecurso(id, fuentes);
-      if (usos.length) {
+      if (usos.length && !opciones?.forzar) {
         return {
           error: {
             mensaje: `No se puede eliminar este recurso porque está en uso en ${usos.length} ${usos.length === 1 ? "lugar" : "lugares"}. Revisa el panel de usos o reemplaza el archivo conservando sus referencias.`,
@@ -389,6 +407,10 @@ export function crearCasosUsoMedia(
             estado: 409,
           },
         } as const;
+      }
+
+      if (usos.length && opciones?.forzar) {
+        await repositorio.desvincularRecurso(id, fuentes);
       }
 
       if (existente.clave_almacenamiento) {
@@ -413,7 +435,10 @@ export function crearCasosUsoMedia(
         accion: "eliminar",
         entidadId: id,
         datosAntes: snapshotRecurso(existente as unknown as Record<string, unknown>),
-        datosDespues: { activo: false },
+        datosDespues: {
+          activo: false,
+          desvinculados: usos.map((u) => ({ tipo: u.tipo, entidad_id: u.entidad_id })),
+        },
       });
       return { deleted: true } as const;
     },

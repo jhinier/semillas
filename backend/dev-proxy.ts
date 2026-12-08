@@ -5,6 +5,9 @@ import { Hono } from "hono";
 import type { AppBindings, Env } from "./src/config/env";
 import { createSupabaseAdmin } from "./src/db/client";
 import { adminRoutes } from "./src/modules/admin";
+import { authRoutes } from "./src/modules/auth";
+import { mediaRoutes } from "./src/modules/media";
+import { crearLocalSupabaseRoutes } from "./src/dev/local-supabase-routes";
 import { errorHandler } from "./src/shared/middleware/error-handler";
 import { requestIdMiddleware } from "./src/shared/middleware/request-id.middleware";
 
@@ -81,6 +84,49 @@ const localAdminApp = localEnv
       return app;
     })()
   : null;
+
+const localSupabaseApp = localEnv
+  ? (() => {
+      const app = new Hono<AppBindings>();
+      app.onError(errorHandler);
+      app.use("*", requestIdMiddleware());
+      app.use("*", async (c, next) => {
+        c.set("db", createSupabaseAdmin(c.env));
+        await next();
+      });
+      app.route("/autenticacion", authRoutes);
+      app.route("/media", mediaRoutes);
+      app.route("/", crearLocalSupabaseRoutes());
+      return app;
+    })()
+  : null;
+
+function debeEjecutarLocalSupabaseApp(pathname: string): boolean {
+  if (!localSupabaseApp) return false;
+  return (
+    pathname.startsWith("/autenticacion") ||
+    pathname === "/media" ||
+    pathname.startsWith("/media/") ||
+    pathname === "/perfil" ||
+    pathname.startsWith("/perfil/") ||
+    pathname.startsWith("/gamificacion") ||
+    pathname.startsWith("/progreso") ||
+    pathname.startsWith("/actividades") ||
+    pathname === "/temas" ||
+    pathname.startsWith("/temas/") ||
+    pathname === "/sendas" ||
+    pathname.startsWith("/catalogo/") ||
+    pathname === "/clubes" ||
+    pathname.startsWith("/clubes/") ||
+    pathname.startsWith("/sync") ||
+    pathname === "/administracion/logros" ||
+    pathname.startsWith("/administracion/logros/") ||
+    pathname === "/administracion/clubes" ||
+    pathname.startsWith("/administracion/clubes/") ||
+    pathname === "/administracion/reportes-clubes" ||
+    pathname.startsWith("/administracion/reportes-clubes/")
+  );
+}
 
 function debeEjecutarLocalAdmin(pathname: string): boolean {
   if (!localAdminApp) return false;
@@ -251,6 +297,40 @@ function aplicarFranjasOverrides(grupos: any[]): any[] {
     const patch = overrides[String(g?.id ?? "")];
     return patch ? { ...g, ...patch } : g;
   });
+}
+
+function extraerMensajeErrorLegible(err: unknown): { status: number; mensaje: string; codigo?: string } {
+  if (err instanceof Error && err.message && err.message !== "[object Object]") {
+    const status = typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    const codigo = typeof (err as { code?: unknown }).code === "string" ? (err as { code: string }).code : undefined;
+    return { status, mensaje: err.message, codigo };
+  }
+  if (err && typeof err === "object") {
+    const obj = err as { code?: unknown; codigo?: unknown; message?: unknown; mensaje?: unknown; details?: unknown };
+    const code = typeof obj.code === "string" ? obj.code : typeof obj.codigo === "string" ? obj.codigo : undefined;
+    if (code === "23505") {
+      return {
+        status: 409,
+        codigo: "REGISTRO_DUPLICADO",
+        mensaje: "Ya existe un registro con ese título o identificador (slug). Cambia ligeramente el título e inténtalo de nuevo.",
+      };
+    }
+    if (code === "23503") {
+      return {
+        status: 400,
+        codigo: "REFERENCIA_INVALIDA",
+        mensaje: "Uno de los datos seleccionados (senda, versión bíblica o franja) no existe en el catálogo.",
+      };
+    }
+    const msg =
+      (typeof obj.mensaje === "string" && obj.mensaje.trim()) ||
+      (typeof obj.message === "string" && obj.message.trim()) ||
+      (typeof obj.details === "string" && obj.details.trim());
+    if (msg && msg !== "[object Object]") {
+      return { status: 400, codigo: code, mensaje: msg };
+    }
+  }
+  return { status: 500, mensaje: "No se pudo completar la operación en el servidor." };
 }
 
 function construirHeadersCors(origin: string) {
@@ -1011,7 +1091,7 @@ Bun.serve({
     headers.set("host", targetUrl.host);
     headers.set("origin", "https://semillas.pages.dev");
 
-    if (tieneBearer) {
+    if (tieneBearer && url.pathname !== "/perfil/vincular-cuenta") {
       headers.delete("x-guest-user-id");
       headers.delete("x-guest-token");
     }
@@ -1126,10 +1206,18 @@ Bun.serve({
         });
       } catch (err) {
         console.error(`[LOCAL-ADMIN FAILED]:`, err);
-        return new Response(JSON.stringify({ exito: false, error: err instanceof Error ? err.message : String(err) }), {
-          status: 500,
-          headers: construirHeadersCors(origin),
-        });
+        const info = extraerMensajeErrorLegible(err);
+        return new Response(
+          JSON.stringify({
+            exito: false,
+            ...(info.codigo ? { codigo: info.codigo } : {}),
+            error: info.mensaje,
+          }),
+          {
+            status: info.status,
+            headers: construirHeadersCors(origin),
+          },
+        );
       }
     }
 
@@ -1213,6 +1301,58 @@ Bun.serve({
         }
       } catch {
         // continuar al Worker remoto como respaldo
+      }
+    }
+
+    if (localSupabaseApp && localEnv && debeEjecutarLocalSupabaseApp(url.pathname)) {
+      try {
+        const localHeaders = new Headers(req.headers);
+        localHeaders.delete("content-length");
+        if (tieneBearer && url.pathname !== "/perfil/vincular-cuenta") {
+          localHeaders.delete("x-guest-user-id");
+          localHeaders.delete("x-guest-token");
+        }
+        const localReqBody =
+          req.method === "GET" || req.method === "HEAD"
+            ? undefined
+            : forwardBody instanceof ArrayBuffer && forwardBody.byteLength === 0
+              ? undefined
+              : forwardBody;
+        const localReq = new Request(url.toString(), {
+          method: req.method,
+          headers: localHeaders,
+          body: localReqBody,
+        });
+        const localRes = await localSupabaseApp.fetch(localReq, localEnv);
+        const localBuf = await localRes.arrayBuffer();
+        console.log(`[LOCAL-SUPABASE] -> ${localRes.status} (${localBuf.byteLength} bytes)`);
+
+        const localResponseHeaders = new Headers(localRes.headers);
+        localResponseHeaders.set("Access-Control-Allow-Origin", origin);
+        localResponseHeaders.set("Access-Control-Allow-Credentials", "true");
+        localResponseHeaders.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+        localResponseHeaders.set("Access-Control-Allow-Headers", "*");
+        localResponseHeaders.delete("content-length");
+        localResponseHeaders.delete("content-encoding");
+        return new Response(localBuf, {
+          status: localRes.status,
+          statusText: localRes.statusText,
+          headers: localResponseHeaders,
+        });
+      } catch (err) {
+        console.error(`[LOCAL-SUPABASE FAILED]:`, err);
+        const info = extraerMensajeErrorLegible(err);
+        return new Response(
+          JSON.stringify({
+            exito: false,
+            ...(info.codigo ? { codigo: info.codigo } : {}),
+            error: info.mensaje,
+          }),
+          {
+            status: info.status,
+            headers: construirHeadersCors(origin),
+          },
+        );
       }
     }
 
@@ -1534,7 +1674,8 @@ Bun.serve({
       });
     } catch (err) {
       console.error(`[PROXY FETCH FAILED]:`, err);
-      return new Response(JSON.stringify({ exito: false, error: String(err) }), {
+      const info = extraerMensajeErrorLegible(err);
+      return new Response(JSON.stringify({ exito: false, error: info.mensaje }), {
         status: 502,
         headers: construirHeadersCors(origin),
       });

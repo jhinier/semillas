@@ -73,6 +73,9 @@ export function crearCasosUsoClubs(repositorio: ClubsRepository) {
     },
 
     actualizar: async (clubId: string, body: { nombre?: string; descripcion?: string }, userId: string) => {
+      const existente = await repositorio.obtenerClub(clubId);
+      if (!existente) return { error: { mensaje: "Club no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
+      if (!existente.activo) return { error: { mensaje: "Club inactivo", codigo: "FORBIDDEN", estado: 403 } } as const;
       const membership = await repositorio.obtenerMembresia(userId, clubId);
       if (!puedeAdministrar(membership?.rolMiembro)) {
         return { error: { mensaje: "Solo el líder puede editar el club", codigo: "FORBIDDEN", estado: 403 } } as const;
@@ -86,6 +89,9 @@ export function crearCasosUsoClubs(repositorio: ClubsRepository) {
     },
 
     regenerarCodigo: async (clubId: string, userId: string) => {
+      const existente = await repositorio.obtenerClub(clubId);
+      if (!existente) return { error: { mensaje: "Club no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
+      if (!existente.activo) return { error: { mensaje: "Club inactivo", codigo: "FORBIDDEN", estado: 403 } } as const;
       const membership = await repositorio.obtenerMembresia(userId, clubId);
       if (!puedeAdministrar(membership?.rolMiembro)) {
         return { error: { mensaje: "Solo el líder puede cambiar el código", codigo: "FORBIDDEN", estado: 403 } } as const;
@@ -119,6 +125,9 @@ export function crearCasosUsoClubs(repositorio: ClubsRepository) {
     },
 
     archivar: async (clubId: string, userId: string) => {
+      const club = await repositorio.obtenerClub(clubId);
+      if (!club) return { error: { mensaje: "Club no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
+      if (!club.activo) return { error: { mensaje: "Club inactivo", codigo: "FORBIDDEN", estado: 403 } } as const;
       const membership = await repositorio.obtenerMembresia(userId, clubId);
       if (!puedeAdministrar(membership?.rolMiembro)) {
         return { error: { mensaje: "Solo el líder puede archivar el club", codigo: "FORBIDDEN", estado: 403 } } as const;
@@ -132,6 +141,9 @@ export function crearCasosUsoClubs(repositorio: ClubsRepository) {
     },
 
     quitarMiembro: async (clubId: string, targetUserId: string, actorUserId: string) => {
+      const club = await repositorio.obtenerClub(clubId);
+      if (!club) return { error: { mensaje: "Club no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
+      if (!club.activo) return { error: { mensaje: "Club inactivo", codigo: "FORBIDDEN", estado: 403 } } as const;
       const actor = await repositorio.obtenerMembresia(actorUserId, clubId);
       if (!puedeAdministrar(actor?.rolMiembro)) {
         return { error: { mensaje: "Solo el líder puede administrar miembros", codigo: "FORBIDDEN", estado: 403 } } as const;
@@ -149,6 +161,9 @@ export function crearCasosUsoClubs(repositorio: ClubsRepository) {
     },
 
     transferirLiderazgo: async (clubId: string, targetUserId: string, actorUserId: string) => {
+      const club = await repositorio.obtenerClub(clubId);
+      if (!club) return { error: { mensaje: "Club no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
+      if (!club.activo) return { error: { mensaje: "Club inactivo", codigo: "FORBIDDEN", estado: 403 } } as const;
       const actor = await repositorio.obtenerMembresia(actorUserId, clubId);
       if (!puedeAdministrar(actor?.rolMiembro)) {
         return { error: { mensaje: "Solo el líder puede transferir el liderazgo", codigo: "FORBIDDEN", estado: 403 } } as const;
@@ -156,10 +171,16 @@ export function crearCasosUsoClubs(repositorio: ClubsRepository) {
       if (targetUserId === actorUserId) {
         return { error: { mensaje: "Ya eres el líder del club", codigo: "INVALID_OPERATION", estado: 400 } } as const;
       }
-      const target = await repositorio.obtenerMembresia(targetUserId, clubId);
-      if (!target) return { error: { mensaje: "Miembro no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
-      await repositorio.actualizarRolMiembro(targetUserId, clubId, "lider");
-      await repositorio.actualizarRolMiembro(actorUserId, clubId, "miembro");
+      const resultado = await repositorio.transferirResponsabilidadClub(clubId, targetUserId);
+      if (resultado.resultado === "no_encontrado") {
+        return { error: { mensaje: "Miembro no encontrado", codigo: "NOT_FOUND", estado: 404 } } as const;
+      }
+      if (resultado.resultado === "ya_responsable") {
+        return { error: { mensaje: "Ya eres el líder del club", codigo: "INVALID_OPERATION", estado: 400 } } as const;
+      }
+      if (resultado.resultado === "RESPONSABLE_REQUERIDO") {
+        return { error: { mensaje: "El club no tiene líder activo", codigo: "FORBIDDEN", estado: 403 } } as const;
+      }
       return { transferred: true, usuario_id: targetUserId } as const;
     },
 

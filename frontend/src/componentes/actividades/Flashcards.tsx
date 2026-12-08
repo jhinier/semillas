@@ -64,28 +64,30 @@ export function Flashcards({ actividad, onComplete }: FlashcardsProps) {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 py-2 animate-in fade-in zoom-in-95">
-      {!completed ? (
+      {cards.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+          Esta actividad aún no tiene tarjetas configuradas.
+        </div>
+      ) : !completed ? (
         <div className="w-full space-y-4">
-          {cards.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/35 dark:text-amber-200">
-              <span>
-                Pares descubiertos: <strong>{paresEncontrados}</strong> de <strong>{totalPares}</strong>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-sm font-bold text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/35 dark:text-amber-200">
+            <span>
+              Pares descubiertos: <strong>{paresEncontrados}</strong> de <strong>{totalPares}</strong>
+            </span>
+            {hayAvance ? (
+              <button
+                type="button"
+                onClick={reiniciar}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-400 bg-white px-4 py-2 text-sm font-extrabold text-amber-900 transition hover:bg-amber-100 dark:border-amber-500/40 dark:bg-slate-800 dark:text-amber-200 dark:hover:bg-slate-700"
+              >
+                <RotateCcw size={16} /> Mezclar de nuevo
+              </button>
+            ) : (
+              <span className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                Toca dos tarjetas para encontrar cada pareja
               </span>
-              {hayAvance ? (
-                <button
-                  type="button"
-                  onClick={reiniciar}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-extrabold text-amber-800 transition hover:bg-amber-100 dark:border-amber-500/40 dark:bg-slate-800 dark:text-amber-200 dark:hover:bg-slate-700"
-                >
-                  <RotateCcw size={12} /> Mezclar de nuevo
-                </button>
-              ) : (
-                <span className="text-[11px] font-semibold opacity-80">
-                  Toca dos tarjetas para encontrar cada pareja
-                </span>
-              )}
-            </div>
-          ) : null}
+            )}
+          </div>
 
           <div className={`grid w-full gap-3.5 sm:gap-4 ${gridClass}`}>
             {cards.map((card, index) => {

@@ -58,20 +58,26 @@ export function VerdaderoFalsoActividad({ actividad, onComplete }: VerdaderoFals
       const opcionVerdadera = actividad.opciones.find(
         (o) => o.texto.toLowerCase().includes("verdad") && o.correcta,
       );
-      return [
-        {
-          texto: actividad.consigna || actividad.titulo || "El amor de Dios permanece para siempre.",
-          es_verdadero: opcionVerdadera ? true : Boolean(actividad.opciones[0]?.correcta ?? true),
-        },
-      ];
+      const textoBase = (actividad.consigna || actividad.titulo || "").trim();
+      if (textoBase) {
+        return [
+          {
+            texto: textoBase,
+            es_verdadero: opcionVerdadera ? true : Boolean(actividad.opciones[0]?.correcta ?? true),
+          },
+        ];
+      }
     }
-    return [
-      {
-        texto: actividad.consigna || actividad.titulo || "Dios nos ama siempre de manera incondicional.",
-        es_verdadero: true,
-      },
-    ];
+    return [];
   }, [actividad]);
+
+  if (afirmaciones.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene afirmaciones configuradas.
+      </div>
+    );
+  }
 
   const safeIndex = Math.min(currentIndex, Math.max(0, afirmaciones.length - 1));
   const currentAfirmacion = afirmaciones[safeIndex]!;

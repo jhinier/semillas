@@ -1,5 +1,6 @@
 import * as React from "react";
 import { unirClases } from "@/lib/utilidades";
+import { resolverAvatar } from "@/shared/constants/avatares";
 import { Card } from "./card-base";
 import { Chip } from "./chip";
 import { BarraProgreso } from "./barra-progreso";
@@ -36,7 +37,7 @@ export const CardPerfil: React.FC<PropiedadesCardPerfil> = ({
         <div
           className="w-12 h-12 rounded-full border-2 border-[#6C3AED]/20 bg-cover bg-center flex-shrink-0"
           style={{
-            backgroundImage: avatarUrl ? `url('${avatarUrl}')` : "url('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&q=80')",
+            backgroundImage: `url('${resolverAvatar(avatarUrl || "1")}')`,
           }}
         />
         <div className="text-left">

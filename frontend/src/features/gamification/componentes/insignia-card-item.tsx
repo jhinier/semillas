@@ -1,8 +1,6 @@
 import * as React from "react";
 import { CheckCircle2, Gift, LockKeyhole, Sparkles, Share2, Loader2 } from "lucide-react";
-import in1Img from "@/assets/images/Ilustraciones/in1.webp";
-import in2Img from "@/assets/images/Ilustraciones/in2.webp";
-import { useResolvedMediaUrl } from "@/features/media/use-resolved-media-url";
+import { EmblemaInsignia } from "./emblema-insignia";
 
 export interface InsigniaCardItemProps {
   id: string;
@@ -10,8 +8,10 @@ export interface InsigniaCardItemProps {
   nombre: string;
   descripcion: string;
   criterio: string;
+  codigoCriterio?: string | null;
+  valorCriterio?: number | null;
   bono_xp: number;
-  imagen: string;
+  imagen?: string | null;
   obtenido: boolean;
   pendienteReclamar: boolean;
   ganadoEn?: string | null;
@@ -27,6 +27,8 @@ export const InsigniaCardItem: React.FC<InsigniaCardItemProps> = ({
   nombre,
   descripcion,
   criterio,
+  codigoCriterio,
+  valorCriterio,
   bono_xp,
   imagen,
   obtenido,
@@ -37,19 +39,6 @@ export const InsigniaCardItem: React.FC<InsigniaCardItemProps> = ({
   onCompartir,
 }) => {
   const [compartiendo, setCompartiendo] = React.useState(false);
-  const fallbackImg =
-    codigo === "amor_de_dios" || codigo === "explorador_palabra" || codigo.includes("2")
-      ? in2Img
-      : in1Img;
-  const mediaResuelta = useResolvedMediaUrl({
-    rawUrl: imagen,
-    useFallbackOnError: false,
-  });
-  const [imgSrc, setImgSrc] = React.useState(mediaResuelta.src || imagen || fallbackImg);
-
-  React.useEffect(() => {
-    setImgSrc(mediaResuelta.src || imagen || fallbackImg);
-  }, [mediaResuelta.src, imagen, fallbackImg]);
 
   const handleReclamar = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -78,15 +67,12 @@ export const InsigniaCardItem: React.FC<InsigniaCardItemProps> = ({
   return (
     <article className={`logro-card ${claseEstado}`}>
       <div className="logro-card__visual">
-        <img
-          src={imgSrc}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          onError={() => {
-            if (imgSrc !== fallbackImg) setImgSrc(fallbackImg);
-          }}
+        <EmblemaInsignia
+          codigo={codigo}
+          codigoCriterio={codigoCriterio}
+          valorCriterio={valorCriterio}
+          urlIcono={imagen}
+          nombre={nombre}
         />
         <span className="logro-card__state-icon" aria-hidden="true">
           {pendienteReclamar

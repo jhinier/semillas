@@ -124,10 +124,10 @@ export function RecursoCard({ tema, isOnline, onDownload, onDelete }: RecursoCar
               type="button"
               className="offline-theme-card__primary"
               onClick={onDownload}
-              disabled={descargando}
+              disabled={!isOnline || descargando}
             >
               <Download size={17} aria-hidden="true" />
-              Descargar
+              {!isOnline ? "Sin conexión" : "Descargar"}
             </button>
           )}
         </div>

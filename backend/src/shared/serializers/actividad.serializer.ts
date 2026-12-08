@@ -1,3 +1,5 @@
+import { normalizarConfiguracionActividad } from "../utils/normalizar-configuracion";
+
 export type FilaActividad = {
   id: string;
   tema_id: string;
@@ -74,7 +76,7 @@ export function serializarActividad(fila: FilaActividad) {
     limite_tiempo_seg: fila.limite_tiempo_seg,
     obligatorio: fila.obligatorio,
     retroalimentacion: fila.retroalimentacion,
-    configuracion: fila.configuracion,
+    configuracion: normalizarConfiguracionActividad(fila.configuracion),
     creado_en: fila.creado_en,
     actualizado_en: fila.actualizado_en,
     tipo_actividad: fila.tipo_actividad ? serializarTipoActividad(fila.tipo_actividad) : null,

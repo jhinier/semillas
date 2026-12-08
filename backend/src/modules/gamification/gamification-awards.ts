@@ -7,7 +7,11 @@ export type LogroDesbloqueado = {
   id: string;
   codigo: string;
   nombre: string;
+  descripcion: string | null;
+  codigo_criterio: string;
+  valor_criterio: number | null;
   bonoXp: number;
+  url_icono: string | null;
 };
 
 type MetricasLogros = {
@@ -39,8 +43,12 @@ async function obtenerMetricas(db: DbClient, usuarioId: string): Promise<Metrica
       .from(schema.eventoProgreso)
       .where(and(
         eq(schema.eventoProgreso.usuarioId, usuarioId),
-        inArray(schema.eventoProgreso.tipoEvento, ["tema_completado", "actividad_respondida"]),
-        sql`(${schema.eventoProgreso.tipoEvento} = 'tema_completado' or ${schema.eventoProgreso.correcta} = true)`,
+        inArray(schema.eventoProgreso.tipoEvento, [
+          "tema_completado",
+          "actividad_respondida",
+          "actividad_completada",
+        ]),
+        sql`(${schema.eventoProgreso.tipoEvento} in ('tema_completado', 'actividad_completada') or ${schema.eventoProgreso.correcta} = true)`,
       ))
       .groupBy(sql`(${schema.eventoProgreso.recibidoEnServidor} at time zone 'America/Guayaquil')::date`)
       .orderBy(desc(sql`(${schema.eventoProgreso.recibidoEnServidor} at time zone 'America/Guayaquil')::date`))
@@ -92,7 +100,11 @@ export async function evaluarYDesbloquearLogros(
         id: logro.id,
         codigo: logro.codigo,
         nombre: logro.nombre,
+        descripcion: logro.descripcion ?? null,
+        codigo_criterio: logro.codigoCriterio,
+        valor_criterio: logro.valorCriterio ?? null,
         bonoXp: Math.max(0, Number(logro.bonoXp ?? 0)),
+        url_icono: logro.urlIcono ?? null,
       });
     }
   }
@@ -164,6 +176,7 @@ export async function reclamarLogro(
         datos: {
           logro_id: logroId,
           logro_codigo: existente.codigo ?? "",
+          nombre_logro: existente.nombre ?? "",
           origen: "reclamacion_usuario",
         },
         xpOtorgada: bonoXp,

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/componentes/ui/card-base";
 import { Boton } from "@/componentes/ui/boton";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 import { ProgresoXpWidget } from "@/features/gamification/componentes/progreso-xp-widget";
 import {
   useClubesPage,
@@ -192,11 +193,27 @@ export function ClubesPage() {
               members={detalle.members}
               isLeader={page.isLeader}
               pending={page.actionPending}
-              onRemove={(member) => {
-                if (window.confirm(`¿Retirar a ${member.apodo} del club?`)) page.removeMember(member.miembro_token);
+              onRemove={async (member) => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Retirar miembro",
+                    mensaje: `¿Retirar a ${member.apodo} del club?`,
+                    textoConfirmar: "Retirar",
+                    variante: "peligro",
+                  })
+                ) {
+                  page.removeMember(member.miembro_token);
+                }
               }}
-              onTransfer={(member) => {
-                if (window.confirm(`¿Transferir el liderazgo a ${member.apodo}? Tú pasarás a ser miembro.`)) {
+              onTransfer={async (member) => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Transferir liderazgo",
+                    mensaje: `¿Transferir el liderazgo a ${member.apodo}? Tú pasarás a ser miembro.`,
+                    textoConfirmar: "Transferir",
+                    variante: "advertencia",
+                  })
+                ) {
                   page.transferLeadership(member.miembro_token);
                 }
               }}
@@ -206,14 +223,33 @@ export function ClubesPage() {
 
           {detalle && page.vista === "ajustes" && page.isLeader ? (
             <AjustesClub
+              key={detalle.id}
               club={detalle}
               pending={page.actionPending || page.updating}
               onUpdate={page.updateClub}
-              onRegenerate={() => {
-                if (window.confirm("El código anterior dejará de funcionar. ¿Generar uno nuevo?")) page.regenerateCode();
+              onRegenerate={async () => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Generar nuevo código",
+                    mensaje: "El código anterior dejará de funcionar. ¿Generar uno nuevo?",
+                    textoConfirmar: "Generar código",
+                    variante: "advertencia",
+                  })
+                ) {
+                  page.regenerateCode();
+                }
               }}
-              onArchive={() => {
-                if (window.confirm("¿Archivar este club? Esta acción lo ocultará para todos.")) page.archiveClub();
+              onArchive={async () => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Archivar club",
+                    mensaje: "¿Archivar este club? Esta acción lo ocultará para todos.",
+                    textoConfirmar: "Archivar",
+                    variante: "peligro",
+                  })
+                ) {
+                  page.archiveClub();
+                }
               }}
             />
           ) : null}
@@ -234,8 +270,17 @@ export function ClubesPage() {
             type="button"
             className="clubes-leave-button"
             disabled={page.actionPending}
-            onClick={() => {
-              if (window.confirm("¿Salir de este club? Tu progreso personal no se perderá.")) page.leaveClub();
+            onClick={async () => {
+              if (
+                await solicitarConfirmacion({
+                  titulo: "Salir del club",
+                  mensaje: "¿Salir de este club? Tu progreso personal no se perderá.",
+                  textoConfirmar: "Salir del club",
+                  variante: "advertencia",
+                })
+              ) {
+                page.leaveClub();
+              }
             }}
           >
             <DoorOpen size={17} /> Salir del club

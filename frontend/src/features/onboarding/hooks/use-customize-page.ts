@@ -21,6 +21,11 @@ export function useCustomizePage() {
     mutationFn: actualizarPerfil,
     onSuccess() {
       limpiarNombreSugeridoDeGoogle();
+      try {
+        localStorage.removeItem("semillas_franja_prueba_id");
+      } catch {
+        // ignorar
+      }
       void queryClient.invalidateQueries({ queryKey: ["me"] });
       void queryClient.invalidateQueries({ queryKey: ["temas"] });
       navigate({ to: "/app" });

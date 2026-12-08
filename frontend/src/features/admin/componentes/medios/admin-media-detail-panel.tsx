@@ -36,7 +36,7 @@ type Props = {
   onDelete: (id: string) => Promise<void>;
   onUpdateMetadata: (
     id: string,
-    data: { titulo: string; textoAlternativo: string | null },
+    data: { titulo: string; textoAlternativo: string | null; tipo?: TipoRecursoMultimedia },
   ) => Promise<void>;
   onReplace: (
     id: string,
@@ -50,6 +50,7 @@ type DialogMode = "edit" | "replace" | null;
 
 const ACCEPT_BY_TYPE: Record<TipoRecursoMultimedia, string> = {
   imagen: "image/jpeg,image/png,image/webp",
+  icono: "image/jpeg,image/png,image/webp",
   audio: "audio/mpeg,audio/aac,audio/ogg,audio/webm",
   video: "video/mp4,video/webm",
   documento: "application/pdf",
@@ -90,7 +91,6 @@ export function AdminMediaDetailPanel({
   };
 
   const usageCount = detail?.uso_total ?? selectedResource.usadoEnCount ?? 0;
-  const canDelete = detail?.puede_eliminar ?? usageCount === 0;
 
   return (
     <>
@@ -228,16 +228,18 @@ export function AdminMediaDetailPanel({
           <button
             type="button"
             onClick={() => void onDelete(selectedResource.id)}
-            disabled={!canDelete || isBusy || isLoading}
+            disabled={isBusy || isLoading}
             title={
-              canDelete
-                ? "Eliminar recurso"
-                : `No se puede eliminar: se usa en ${usageCount} ${usageCount === 1 ? "lugar" : "lugares"}`
+              usageCount > 0
+                ? `Desvincular de ${usageCount} ${usageCount === 1 ? "lugar" : "lugares"} y eliminar recurso`
+                : "Eliminar recurso"
             }
-            className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+            className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 text-xs font-extrabold text-red-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
           >
             {isBusy ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-            {canDelete ? "Eliminar recurso" : `No se puede eliminar · ${usageCount} usos`}
+            {usageCount > 0
+              ? `Desvincular y eliminar · ${usageCount} ${usageCount === 1 ? "uso" : "usos"}`
+              : "Eliminar recurso"}
           </button>
         </footer>
       </aside>
@@ -280,6 +282,9 @@ function UsageSection({ usos }: { usos: UsoRecursoMultimedia[] }) {
       </div>
       {usos.length ? (
         <div className="mt-3 space-y-2">
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-amber-800">
+            Si eliminas este recurso, se desvinculará automáticamente de estos lugares antes de borrarlo.
+          </p>
           {usos.map((uso) => (
             <a
               key={`${uso.tipo}-${uso.entidad_id}-${uso.contexto}`}
@@ -321,10 +326,12 @@ function EditMetadataDialog({
   resource: MediaCardItem;
   isBusy: boolean;
   onClose: () => void;
-  onSave: (data: { titulo: string; textoAlternativo: string | null }) => Promise<void>;
+  onSave: (data: { titulo: string; textoAlternativo: string | null; tipo?: TipoRecursoMultimedia }) => Promise<void>;
 }) {
   const [title, setTitle] = useState(resource.nombre);
   const [altText, setAltText] = useState(resource.altText ?? "");
+  const [tipo, setTipo] = useState<TipoRecursoMultimedia>(resource.tipo);
+  const puedeReclasificar = resource.tipo === "imagen" || resource.tipo === "icono";
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -332,12 +339,25 @@ function EditMetadataDialog({
     await onSave({
       titulo: title.trim(),
       textoAlternativo: altText.trim() || null,
+      ...(puedeReclasificar && tipo !== resource.tipo ? { tipo } : {}),
     });
   };
 
   return (
     <Modal title="Editar información" description="Actualiza cómo se identifica y describe este recurso." onClose={onClose}>
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
+        {puedeReclasificar ? (
+          <Field label="Clasificación de imagen">
+            <select
+              value={tipo}
+              onChange={(event) => setTipo(event.target.value as TipoRecursoMultimedia)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-100"
+            >
+              <option value="imagen">Imagen de tema / lección</option>
+              <option value="icono">Insignia / medalla de logro</option>
+            </select>
+          </Field>
+        ) : null}
         <Field label="Título">
           <input
             autoFocus
@@ -545,20 +565,21 @@ function DetailSkeleton() {
 }
 
 function ResourcePreview({ resource }: { resource: MediaCardItem }) {
+  const esImagen = resource.tipo === "imagen" || resource.tipo === "icono";
   const resolved = useResolvedMediaUrl({
     resourceId: resource.id,
     rawUrl: resource.imgUrl,
     fallbackHint: resource.nombre || resource.altText,
-    useFallbackOnError: resource.tipo === "imagen",
+    useFallbackOnError: esImagen,
   });
 
   const finalSrc =
     resolved.src ||
-    (resource.tipo === "imagen"
+    (esImagen
       ? obtenerIlustracionFallback(resource.nombre || resource.altText)
       : resource.imgUrl);
 
-  if (resource.tipo === "imagen") {
+  if (esImagen) {
     return (
       <div className="flex h-48 max-h-[240px] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
         <img
@@ -638,6 +659,7 @@ function usageTypeLabel(type: UsoRecursoMultimedia["tipo"]) {
   if (type === "tema") return "Tema";
   if (type === "senda") return "Senda";
   if (type === "paso") return "Paso CRECER";
+  if (type === "logro") return "Logro / Insignia";
   return "Actividad";
 }
 

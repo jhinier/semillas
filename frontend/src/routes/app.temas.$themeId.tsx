@@ -206,7 +206,7 @@ function ThemeDetailPage() {
         {versiculo?.texto || citaBiblica ? (
           <section
             aria-label="Versículo general del tema"
-            className="mt-6 rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60 p-6 shadow-sm"
+            className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60 p-6 shadow-sm"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-emerald-800">
@@ -221,7 +221,7 @@ function ThemeDetailPage() {
             {versiculo?.texto ? (
               <blockquote className="mt-3 flex items-start gap-3 text-base font-bold italic leading-relaxed text-slate-800">
                 <Quote size={20} className="mt-0.5 shrink-0 text-emerald-600" />
-                <span>“{versiculo.texto}”</span>
+                <span>“{versiculo.texto.trim().replace(/^[“"«']+|[”"»']+$/g, "").trim()}”</span>
               </blockquote>
             ) : null}
             {citaBiblica ? (
@@ -231,14 +231,6 @@ function ThemeDetailPage() {
             ) : null}
           </section>
         ) : null}
-
-        <div className="theme-detail__actions mt-6 flex justify-end">
-          <Link to={detalle.rutaContinuacion} params={{ themeId }} className="theme-detail__primary" onClick={detalle.handleIniciarClick}>
-            <Play fill="currentColor" aria-hidden="true" />
-            {detalle.progresoReal === 0 ? "Comenzar lección" : detalle.progresoReal === 100 ? "Repasar lección" : "Continuar"}
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        </div>
 
         <div className="theme-detail__mobile-dock">
           <Link to={detalle.rutaContinuacion} params={{ themeId }} onClick={detalle.handleIniciarClick}>

@@ -8,6 +8,8 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
+import { ErrorApi } from "../../../shared/api/error-api";
 import {
   actualizarMetadatosRecurso,
   eliminarRecursoMultimedia,
@@ -68,7 +70,7 @@ interface UseAdminMediaPageReturn {
   handleDelete: (id: string) => Promise<void>;
   handleUpdateMetadata: (
     id: string,
-    data: { titulo: string; textoAlternativo: string | null },
+    data: { titulo: string; textoAlternativo: string | null; tipo?: TipoRecursoMultimedia },
   ) => Promise<void>;
   handleReplace: (
     id: string,
@@ -83,7 +85,8 @@ interface UseAdminMediaPageReturn {
 }
 
 const TYPE_LABELS: Record<MediaCardItem["tipo"], string> = {
-  imagen: "Imagen",
+  imagen: "Imagen de tema",
+  icono: "Insignia",
   audio: "Audio",
   video: "Video",
   documento: "Documento",
@@ -236,6 +239,7 @@ export function useAdminMediaPage(): UseAdminMediaPageReturn {
   const countsByType = useMemo(
     () => ({
       imagen: mappedMedia.filter((item) => item.tipo === "imagen").length,
+      icono: mappedMedia.filter((item) => item.tipo === "icono").length,
       audio: mappedMedia.filter((item) => item.tipo === "audio").length,
       video: mappedMedia.filter((item) => item.tipo === "video").length,
       documento: mappedMedia.filter((item) => item.tipo === "documento").length,
@@ -325,25 +329,71 @@ export function useAdminMediaPage(): UseAdminMediaPageReturn {
   const handleViewModeChange = (mode: MediaViewMode) => setViewMode(mode);
 
   const handleDelete = async (id: string) => {
-    const detail = detailQuery.data;
-    if (detail?.uso_total) {
-      toast.error(
-        `Este recurso se usa en ${detail.uso_total} ${detail.uso_total === 1 ? "lugar" : "lugares"}. Reemplázalo o quita primero sus referencias.`,
-      );
-      return;
-    }
-    if (
-      !globalThis.confirm(
-        "¿Eliminar definitivamente este recurso? El archivo se quitará del almacenamiento.",
-      )
-    ) {
-      return;
+    const detail =
+      detailQuery.data?.id === id
+        ? detailQuery.data
+        : await obtenerRecursoMultimedia(id).catch(() => null);
+
+    const construirMensajeEnUso = (detalle: DetalleRecursoMultimedia | null) => {
+      if (detalle && detalle.uso_total > 0) {
+        const lineas = (detalle.usos ?? [])
+          .slice(0, 5)
+          .map((uso) => `• ${uso.contexto}: ${uso.titulo}`);
+        return [
+          `Este recurso se usa en ${detalle.uso_total} ${detalle.uso_total === 1 ? "lugar" : "lugares"}:`,
+          ...lineas,
+          "Se quitará de esos lugares y se eliminará definitivamente.",
+        ].join("\n");
+      }
+      return "Este recurso está en uso en uno o más contenidos. Se quitará de esos lugares y se eliminará definitivamente.";
+    };
+
+    const enUso = Boolean(detail && detail.uso_total > 0);
+    let forzar = enUso;
+
+    if (enUso) {
+      const confirmado = await solicitarConfirmacion({
+        titulo: "Eliminar recurso en uso",
+        mensaje: construirMensajeEnUso(detail),
+        textoConfirmar: "Desvincular y eliminar",
+        variante: "peligro",
+      });
+      if (!confirmado) return;
+    } else {
+      const confirmado = await solicitarConfirmacion({
+        titulo: "Eliminar recurso",
+        mensaje:
+          "¿Eliminar definitivamente este recurso? El archivo se quitará del almacenamiento.",
+        textoConfirmar: "Eliminar",
+        variante: "peligro",
+      });
+      if (!confirmado) return;
     }
 
     setIsMutating(true);
     try {
-      await eliminarRecursoMultimedia(id);
+      try {
+        await eliminarRecursoMultimedia(id, forzar ? { forzar: true } : undefined);
+      } catch (error) {
+        if (!forzar && error instanceof ErrorApi && error.status === 409) {
+          const detalleFresco = await obtenerRecursoMultimedia(id).catch(() => null);
+          const confirmarForzar = await solicitarConfirmacion({
+            titulo: "Eliminar recurso en uso",
+            mensaje: construirMensajeEnUso(detalleFresco),
+            textoConfirmar: "Desvincular y eliminar",
+            variante: "peligro",
+          });
+          if (!confirmarForzar) return;
+          forzar = true;
+          await eliminarRecursoMultimedia(id, { forzar: true });
+        } else {
+          throw error;
+        }
+      }
+
       await refresh();
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
+      await queryClient.invalidateQueries({ queryKey: ["logros"] });
       setSelectedId("");
       toast.success("Recurso eliminado");
     } catch (error) {
@@ -357,7 +407,7 @@ export function useAdminMediaPage(): UseAdminMediaPageReturn {
 
   const handleUpdateMetadata = async (
     id: string,
-    data: { titulo: string; textoAlternativo: string | null },
+    data: { titulo: string; textoAlternativo: string | null; tipo?: TipoRecursoMultimedia },
   ) => {
     setIsMutating(true);
     try {
@@ -412,7 +462,9 @@ export function useAdminMediaPage(): UseAdminMediaPageReturn {
 
     for (const [index, file] of files.entries()) {
       setUploadProgress({ actual: index + 1, total: files.length, nombre: file.name });
-      const tipo = inferMediaType(file);
+      const tipoInferido = inferMediaType(file);
+      const tipo: TipoRecursoMultimedia =
+        tipoInferido === "imagen" && activeTab === "icono" ? "icono" : tipoInferido;
 
       const errorPrevio = validarArchivoMultimediaCliente(file, tipo);
       if (errorPrevio) {

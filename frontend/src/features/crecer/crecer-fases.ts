@@ -41,7 +41,7 @@ export const FASES_CRECER: readonly FaseCrecerConfig[] = [
     descripcion: "Relaciona el tema con tu vida y prepárate para aprender.",
     ruta: "/app/C_conectar/$themeId",
     imagenSrc: conectarImg,
-    colorAccent: "#43a047",
+    colorAccent: "#2e7d32",
     colorSuave: "#eaf7ec",
   },
   {
@@ -51,7 +51,7 @@ export const FASES_CRECER: readonly FaseCrecerConfig[] = [
     descripcion: "Descubre la historia bíblica y comprende su mensaje.",
     ruta: "/app/R_relatar/$themeId",
     imagenSrc: relatarImg,
-    colorAccent: "#2563eb",
+    colorAccent: "#1d4ed8",
     colorSuave: "#eaf2ff",
   },
   {
@@ -61,7 +61,7 @@ export const FASES_CRECER: readonly FaseCrecerConfig[] = [
     descripcion: "Aprende la verdad central y cómo aplicarla.",
     ruta: "/app/E_ensenar/$themeId",
     imagenSrc: ensenarImg,
-    colorAccent: "#eab308",
+    colorAccent: "#b45309",
     colorSuave: "#fff8dc",
   },
   {
@@ -71,7 +71,7 @@ export const FASES_CRECER: readonly FaseCrecerConfig[] = [
     descripcion: "Pon a prueba lo aprendido con actividades y juegos.",
     ruta: "/app/C_comprobar/$themeId",
     imagenSrc: comprobarImg,
-    colorAccent: "#7c3aed",
+    colorAccent: "#6d28d9",
     colorSuave: "#f2ecff",
   },
   {
@@ -81,7 +81,7 @@ export const FASES_CRECER: readonly FaseCrecerConfig[] = [
     descripcion: "Lleva el aprendizaje a tu vida durante la semana.",
     ruta: "/app/E_experimentar/$themeId",
     imagenSrc: experimentarImg,
-    colorAccent: "#ef4444",
+    colorAccent: "#c81e1e",
     colorSuave: "#fff0f0",
   },
   {
@@ -91,7 +91,7 @@ export const FASES_CRECER: readonly FaseCrecerConfig[] = [
     descripcion: "Celebra tu avance y descubre lo que has conseguido.",
     ruta: "/app/R_recompensar/$themeId",
     imagenSrc: recompensarImg,
-    colorAccent: "#f59e0b",
+    colorAccent: "#b45309",
     colorSuave: "#fff6db",
   },
 ] as const;

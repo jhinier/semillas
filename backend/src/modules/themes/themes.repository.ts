@@ -1,4 +1,4 @@
-import { asc, and, eq, inArray } from "drizzle-orm";
+import { asc, and, eq, inArray, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/client";
 import { schema } from "../../db/client";
 
@@ -169,18 +169,12 @@ export function crearThemesRepository(db: DbClient) {
             .where(eq(schema.preguntaReflexion.pasoId, registro.paso.id));
 
           if (grupoEdadId) {
-            const contenidosPorGrupo = contenidos.filter(
+            contenidos = contenidos.filter(
               (contenido) => contenido.grupoEdadId === grupoEdadId,
             );
-            if (contenidosPorGrupo.length > 0) {
-              contenidos = contenidosPorGrupo;
-            }
-            const preguntasPorGrupo = preguntas.filter(
+            preguntas = preguntas.filter(
               (pregunta) => pregunta.grupoEdadId === grupoEdadId,
             );
-            if (preguntasPorGrupo.length > 0) {
-              preguntas = preguntasPorGrupo;
-            }
           }
 
           return { paso: registro.paso, tipoPaso: registro.tipoPaso, contenidos, preguntas };
@@ -189,7 +183,7 @@ export function crearThemesRepository(db: DbClient) {
     },
 
     async listarActividadesTema(temaId: string, grupoEdadId?: string) {
-      let actividades = grupoEdadId
+      const actividades = grupoEdadId
         ? await db
             .select({ actividad: schema.actividad, tipoActividad: schema.tipoActividad })
             .from(schema.actividad)
@@ -201,25 +195,21 @@ export function crearThemesRepository(db: DbClient) {
             .where(
               and(
                 eq(schema.actividad.temaId, temaId),
-                eq(schema.actividad.grupoEdadId, grupoEdadId),
+                sql`(${schema.actividad.grupoEdadId} = ${grupoEdadId} or ${schema.actividad.grupoEdadId} is null)`,
                 eq(schema.tema.estado, "publicado"),
               ),
             )
             .orderBy(asc(schema.actividad.orden))
-        : [];
-
-      if (actividades.length === 0) {
-        actividades = await db
-          .select({ actividad: schema.actividad, tipoActividad: schema.tipoActividad })
-          .from(schema.actividad)
-          .leftJoin(
-            schema.tipoActividad,
-            eq(schema.actividad.tipoActividadId, schema.tipoActividad.id),
-          )
-          .innerJoin(schema.tema, eq(schema.actividad.temaId, schema.tema.id))
-          .where(and(eq(schema.actividad.temaId, temaId), eq(schema.tema.estado, "publicado")))
-          .orderBy(asc(schema.actividad.orden));
-      }
+        : await db
+            .select({ actividad: schema.actividad, tipoActividad: schema.tipoActividad })
+            .from(schema.actividad)
+            .leftJoin(
+              schema.tipoActividad,
+              eq(schema.actividad.tipoActividadId, schema.tipoActividad.id),
+            )
+            .innerJoin(schema.tema, eq(schema.actividad.temaId, schema.tema.id))
+            .where(and(eq(schema.actividad.temaId, temaId), eq(schema.tema.estado, "publicado")))
+            .orderBy(asc(schema.actividad.orden));
 
       return Promise.all(
         actividades.map(async (registro) => {

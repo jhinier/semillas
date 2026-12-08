@@ -1,4 +1,5 @@
-import { Search, X } from "lucide-react";
+import { ArrowUpDown, Search, X } from "lucide-react";
+import { AdminSelect } from "@/features/admin/componentes/admin-select";
 import type { FiltroDescarga, OrdenDescarga } from "../hooks/use-descargas-page";
 
 export interface DescargasTabsFilterProps {
@@ -25,7 +26,22 @@ export function DescargasTabsFilter({ activeTab, onTabChange, counts, sortOrder,
     </div>
     <div className="downloads-filters__tools">
       <label className="downloads-search"><Search size={19} aria-hidden="true" /><span className="sr-only">Buscar temas para descargar</span><input type="search" value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder="Buscar por título o Senda" />{searchQuery && <button type="button" onClick={() => onSearchChange("")} aria-label="Limpiar búsqueda"><X size={17} /></button>}</label>
-      <label className="downloads-sort"><span>Ordenar</span><select value={sortOrder} onChange={(event) => onSortChange(event.target.value as OrdenDescarga)}><option value="recientes">Más recientes</option><option value="nombre">Nombre</option><option value="tamano">Mayor tamaño</option></select></label>
+      <div className="downloads-sort">
+        <span>Ordenar</span>
+        <AdminSelect
+          variant="filter"
+          size="lg"
+          ariaLabel="Ordenar descargas"
+          leadingIcon={<ArrowUpDown size={15} />}
+          value={sortOrder}
+          onChange={(val) => onSortChange(val as OrdenDescarga)}
+          options={[
+            { value: "recientes", label: "Más recientes" },
+            { value: "nombre", label: "Nombre" },
+            { value: "tamano", label: "Mayor tamaño" },
+          ]}
+        />
+      </div>
     </div>
   </section>;
 }

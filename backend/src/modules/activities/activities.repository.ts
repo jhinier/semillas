@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/client";
 import { schema } from "../../db/client";
 import { evaluarYDesbloquearLogros } from "../gamification/gamification-awards";
@@ -102,6 +102,21 @@ export function crearActivitiesRepository(db: DbClient) {
       return opcion ?? null;
     },
 
+    async yaRecibioXpActividad(usuarioId: string, actividadId: string): Promise<boolean> {
+      const [existente] = await db
+        .select({ id: schema.eventoProgreso.id })
+        .from(schema.eventoProgreso)
+        .where(and(
+          eq(schema.eventoProgreso.usuarioId, usuarioId),
+          eq(schema.eventoProgreso.actividadId, actividadId),
+          inArray(schema.eventoProgreso.tipoEvento, ["actividad_respondida", "actividad_completada"]),
+          sql`${schema.eventoProgreso.xpOtorgada} > 0`,
+        ))
+        .limit(1);
+
+      return Boolean(existente);
+    },
+
     async registrarEventoProgreso(evento: RegistroEventoProgreso) {
       const [registro] = await db
         .insert(schema.eventoProgreso)
@@ -142,7 +157,9 @@ export function crearActivitiesRepository(db: DbClient) {
             intentos: sql`${schema.progresoActividadUsuario.intentos} + 1`,
             mejorPuntaje: sql`greatest(${schema.progresoActividadUsuario.mejorPuntaje}, ${correcta ? 100 : 0})`,
             completado: sql`${schema.progresoActividadUsuario.completado} or ${correcta}`,
-            completadoEn: correcta ? new Date() : sql`${schema.progresoActividadUsuario.completadoEn}`,
+            completadoEn: correcta
+              ? sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, now())`
+              : sql`${schema.progresoActividadUsuario.completadoEn}`,
             actualizadoEn: new Date()
           }
         });

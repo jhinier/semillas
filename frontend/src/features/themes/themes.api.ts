@@ -354,15 +354,13 @@ function leerJsonLocal<T>(clave: string): T | null {
 
 async function obtenerTemasFallbackOffline(sendaId?: string, grupoEdadId?: string): Promise<Tema[]> {
   const codigoGrupo = resolverGrupoCodigo(grupoEdadId);
-  const basePorEdad = TEMAS_POR_GRUPO_EDAD[codigoGrupo] ?? TEMAS_FALLBACK_OFFLINE;
   const locales = await listarTemasLocalesComoApi();
   const cacheKey = `${CACHE_TEMAS_LIST_KEY}:${codigoGrupo}`;
   const cacheados = leerJsonLocal<Tema[]>(cacheKey) ?? leerJsonLocal<Tema[]>(CACHE_TEMAS_LIST_KEY) ?? [];
 
   const mapa = new Map<string, Tema>();
-  for (const t of basePorEdad) mapa.set(t.id, t);
   for (const t of cacheados) {
-    if (!mapa.has(t.id)) mapa.set(t.id, t);
+    mapa.set(t.id, t);
   }
   for (const t of locales) mapa.set(t.id, t);
 
@@ -381,26 +379,22 @@ export async function obtenerTemas(params?: { senda_id?: string; grupo_edad_id?:
     return obtenerTemasFallbackOffline(params?.senda_id, params?.grupo_edad_id);
   }
 
-  try {
-    const remotos = await peticion<Tema[]>(`/temas${query ? `?${query}` : ""}`, {
-      autenticar: false,
-    });
+  const remotos = await peticion<Tema[]>(`/temas${query ? `?${query}` : ""}`, {
+    autenticar: false,
+  });
 
-    const temasFinales = Array.isArray(remotos) ? remotos : [];
+  const temasFinales = Array.isArray(remotos) ? remotos : [];
 
-    const cacheKey = `${CACHE_TEMAS_LIST_KEY}:${codigoGrupo}`;
-    guardarJsonLocal(cacheKey, temasFinales);
-    guardarJsonLocal(CACHE_TEMAS_LIST_KEY, temasFinales);
-    for (const t of temasFinales) {
-      guardarJsonLocal(`${CACHE_TEMA_PREFIX}${t.id}`, t);
-      if (t.slug) guardarJsonLocal(`${CACHE_TEMA_PREFIX}${t.slug}`, t);
-    }
-    return params?.senda_id
-      ? temasFinales.filter((t) => t.senda_id === params.senda_id || t.senda?.codigo === params.senda_id)
-      : temasFinales;
-  } catch {
-    return obtenerTemasFallbackOffline(params?.senda_id, params?.grupo_edad_id);
+  const cacheKey = `${CACHE_TEMAS_LIST_KEY}:${codigoGrupo}`;
+  guardarJsonLocal(cacheKey, temasFinales);
+  guardarJsonLocal(CACHE_TEMAS_LIST_KEY, temasFinales);
+  for (const t of temasFinales) {
+    guardarJsonLocal(`${CACHE_TEMA_PREFIX}${t.id}`, t);
+    if (t.slug) guardarJsonLocal(`${CACHE_TEMA_PREFIX}${t.slug}`, t);
   }
+  return params?.senda_id
+    ? temasFinales.filter((t) => t.senda_id === params.senda_id || t.senda?.codigo === params.senda_id)
+    : temasFinales;
 }
 
 async function resolverTemaFallback(idTema: string): Promise<Tema> {
@@ -418,20 +412,7 @@ async function resolverTemaFallback(idTema: string): Promise<Tema> {
   const deLocales = locales.find((t) => t.id === idTema || t.slug === idTema);
   if (deLocales) return deLocales;
 
-  const todosFallbacks = [
-    ...TEMAS_POR_GRUPO_EDAD.semillas,
-    ...TEMAS_POR_GRUPO_EDAD.exploradores,
-    ...TEMAS_POR_GRUPO_EDAD.embajadores,
-  ];
-
-  const deFallback =
-    todosFallbacks.find((t) => t.id === idTema || t.slug === idTema) ??
-    TEMAS_FALLBACK_OFFLINE[0]!;
-
-  return {
-    ...deFallback,
-    id: idTema,
-  };
+  throw new Error("Este tema no está descargado para lectura sin conexión.");
 }
 
 export async function obtenerTema(idTema: string): Promise<Tema> {
@@ -439,15 +420,11 @@ export async function obtenerTema(idTema: string): Promise<Tema> {
     return resolverTemaFallback(idTema);
   }
 
-  try {
-    const remoto = await peticion<Tema>(`/temas/${idTema}`, { autenticar: false });
-    guardarJsonLocal(`${CACHE_TEMA_PREFIX}${idTema}`, remoto);
-    if (remoto.id) guardarJsonLocal(`${CACHE_TEMA_PREFIX}${remoto.id}`, remoto);
-    if (remoto.slug) guardarJsonLocal(`${CACHE_TEMA_PREFIX}${remoto.slug}`, remoto);
-    return remoto;
-  } catch {
-    return resolverTemaFallback(idTema);
-  }
+  const remoto = await peticion<Tema>(`/temas/${idTema}`, { autenticar: false });
+  guardarJsonLocal(`${CACHE_TEMA_PREFIX}${idTema}`, remoto);
+  if (remoto.id) guardarJsonLocal(`${CACHE_TEMA_PREFIX}${remoto.id}`, remoto);
+  if (remoto.slug) guardarJsonLocal(`${CACHE_TEMA_PREFIX}${remoto.slug}`, remoto);
+  return remoto;
 }
 
 export async function obtenerUrlPortadaTema(idTema: string) {
@@ -486,31 +463,14 @@ export async function obtenerPasos(idTema: string, idGrupoEdad?: string): Promis
     return cacheados ?? [];
   }
 
-  try {
-    const remotos = await peticion<Paso[]>(`/temas/${idTema}/pasos${query ? `?${query}` : ""}`, {
-      autenticar: false,
-    });
-    if (remotos.length > 0 && remotos.some((p) => (p.contenidos?.length ?? 0) > 0)) {
-      guardarJsonLocal(`${CACHE_PASOS_PREFIX}${idTema}:${idGrupoEdad ?? "all"}`, remotos);
-      guardarJsonLocal(`${CACHE_PASOS_PREFIX}${idTema}:all`, remotos);
-      return remotos;
-    }
-    if (idGrupoEdad) {
-      const todos = await peticion<Paso[]>(`/temas/${idTema}/pasos`, { autenticar: false });
-      if (todos.length > 0) {
-        guardarJsonLocal(`${CACHE_PASOS_PREFIX}${idTema}:all`, todos);
-        return todos;
-      }
-    }
-    return remotos;
-  } catch {
-    const locales = await obtenerPasosLocalesPorTema(idTema, idGrupoEdad);
-    if (locales.length > 0) return locales;
-    const cacheados =
-      leerJsonLocal<Paso[]>(`${CACHE_PASOS_PREFIX}${idTema}:${idGrupoEdad ?? "all"}`) ??
-      leerJsonLocal<Paso[]>(`${CACHE_PASOS_PREFIX}${idTema}:all`);
-    return cacheados ?? [];
+  const remotos = await peticion<Paso[]>(`/temas/${idTema}/pasos${query ? `?${query}` : ""}`, {
+    autenticar: false,
+  });
+  guardarJsonLocal(`${CACHE_PASOS_PREFIX}${idTema}:${idGrupoEdad ?? "all"}`, remotos);
+  if (!idGrupoEdad) {
+    guardarJsonLocal(`${CACHE_PASOS_PREFIX}${idTema}:all`, remotos);
   }
+  return remotos;
 }
 
 export async function obtenerActividades(idTema: string, idGrupoEdad?: string): Promise<Actividad[]> {
@@ -527,32 +487,13 @@ export async function obtenerActividades(idTema: string, idGrupoEdad?: string): 
     return cacheadas ?? [];
   }
 
-  try {
-    const actividadesFiltradas = await peticion<Actividad[]>(
-      `/temas/${idTema}/actividades${query ? `?${query}` : ""}`,
-      { autenticar: false },
-    );
-    if (actividadesFiltradas.length > 0) {
-      guardarJsonLocal(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:${idGrupoEdad ?? "all"}`, actividadesFiltradas);
-      guardarJsonLocal(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:all`, actividadesFiltradas);
-      return actividadesFiltradas;
-    }
-    if (idGrupoEdad) {
-      const todas = await peticion<Actividad[]>(`/temas/${idTema}/actividades`, {
-        autenticar: false,
-      });
-      if (todas.length > 0) {
-        guardarJsonLocal(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:all`, todas);
-        return todas;
-      }
-    }
-    return actividadesFiltradas;
-  } catch {
-    const locales = await obtenerActividadesLocalesPorTema(idTema, idGrupoEdad);
-    if (locales.length > 0) return locales;
-    const cacheadas =
-      leerJsonLocal<Actividad[]>(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:${idGrupoEdad ?? "all"}`) ??
-      leerJsonLocal<Actividad[]>(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:all`);
-    return cacheadas ?? [];
+  const actividadesFiltradas = await peticion<Actividad[]>(
+    `/temas/${idTema}/actividades${query ? `?${query}` : ""}`,
+    { autenticar: false },
+  );
+  guardarJsonLocal(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:${idGrupoEdad ?? "all"}`, actividadesFiltradas);
+  if (!idGrupoEdad) {
+    guardarJsonLocal(`${CACHE_ACTIVIDADES_PREFIX}${idTema}:all`, actividadesFiltradas);
   }
+  return actividadesFiltradas;
 }

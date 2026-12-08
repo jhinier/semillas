@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Boton } from "@/componentes/ui/boton";
+import { AdminSelect } from "@/features/admin/componentes/admin-select";
 import type { MiembroClub, CategoriaReporteClub } from "@/features/clubes/clubes.api";
 import { Modal } from "./Modal";
 
@@ -25,12 +26,19 @@ export function ReportarClubDialog({ miembro, pendiente, onClose, onSubmit }: {
         event.preventDefault();
         onSubmit({ miembro_token: miembro.miembro_token, categoria, detalle: detalle.trim() || undefined });
       }}>
-        <label>
-          Motivo
-          <select value={categoria} onChange={(event) => setCategoria(event.target.value as CategoriaReporteClub)}>
-            {CATEGORIAS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </label>
+        <div>
+          <label htmlFor="reportar-club-motivo" className="mb-1.5 block">
+            Motivo
+          </label>
+          <AdminSelect
+            id="reportar-club-motivo"
+            size="lg"
+            ariaLabel="Motivo del reporte"
+            value={categoria}
+            onChange={(val) => setCategoria(val as CategoriaReporteClub)}
+            options={CATEGORIAS}
+          />
+        </div>
         <label>
           Detalle (opcional)
           <textarea value={detalle} maxLength={500} rows={4} placeholder="Describe brevemente lo ocurrido." onChange={(event) => setDetalle(event.target.value)} />

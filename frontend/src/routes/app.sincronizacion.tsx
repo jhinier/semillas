@@ -15,6 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Card } from "@/componentes/ui/card-base";
 import { Boton } from "@/componentes/ui/boton";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 import {
   useOnlineStatus,
   useSyncStatus,
@@ -91,7 +92,14 @@ function SincronizacionPage() {
   };
 
   const handleDiscardFailed = async () => {
-    if (!window.confirm("¿Seguro que deseas descartar los eventos fallidos? Se perderá el progreso local no sincronizado.")) {
+    if (
+      !(await solicitarConfirmacion({
+        titulo: "Descartar eventos",
+        mensaje: "¿Seguro que deseas descartar los eventos fallidos? Se perderá el progreso local no sincronizado.",
+        textoConfirmar: "Descartar",
+        variante: "peligro",
+      }))
+    ) {
       return;
     }
     try {
@@ -118,7 +126,14 @@ function SincronizacionPage() {
   };
 
   const handleDeleteTema = async (id: string, titulo: string) => {
-    if (!window.confirm(`¿Seguro que deseas eliminar el tema "${titulo}" de este dispositivo?`)) {
+    if (
+      !(await solicitarConfirmacion({
+        titulo: "Eliminar descarga",
+        mensaje: `¿Seguro que deseas eliminar el tema "${titulo}" de este dispositivo?`,
+        textoConfirmar: "Eliminar",
+        variante: "peligro",
+      }))
+    ) {
       return;
     }
     try {

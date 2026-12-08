@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { obtenerIlustracionFallback } from "../media/use-resolved-media-url";
 import {
   INTERVALO_RENOVACION_PORTADA_ADMIN_MS,
   crearConsultaPortadaFirmadaAdmin,
@@ -60,6 +61,6 @@ describe("resolverPortadaTemaAdmin", () => {
         titulo: "El amor de Dios",
         urlFirmada: null,
       }),
-    ).toBe("https://api.dicebear.com/7.x/shapes/svg?seed=El%20amor%20de%20Dios");
+    ).toBe(obtenerIlustracionFallback("El amor de Dios"));
   });
 });

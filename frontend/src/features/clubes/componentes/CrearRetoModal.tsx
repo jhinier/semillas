@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CrearRetoInput } from "@/features/clubes/hooks/use-clubes-page";
 import { Boton } from "@/componentes/ui/boton";
+import { AdminSelect } from "@/features/admin/componentes/admin-select";
 import { Modal } from "./Modal";
 
 interface CrearRetoModalProps {
@@ -63,14 +64,23 @@ export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalPro
           />
         </label>
         <div className="club-form__grid">
-          <label>
-            Métrica
-            <select value={metric} onChange={(e) => setMetric(e.target.value as CrearRetoInput["codigo_metrica"])}>
-              <option value="actividades_completadas">Actividades completadas</option>
-              <option value="temas_completados">Temas completados</option>
-              <option value="xp_grupal">XP grupal</option>
-            </select>
-          </label>
+          <div>
+            <label htmlFor="crear-reto-metrica" className="mb-1.5 block">
+              Métrica
+            </label>
+            <AdminSelect
+              id="crear-reto-metrica"
+              size="lg"
+              ariaLabel="Métrica del reto"
+              value={metric}
+              onChange={(val) => setMetric(val as CrearRetoInput["codigo_metrica"])}
+              options={[
+                { value: "actividades_completadas", label: "Actividades completadas" },
+                { value: "temas_completados", label: "Temas completados" },
+                { value: "xp_grupal", label: "XP grupal" },
+              ]}
+            />
+          </div>
           <label>
             Meta
             <input type="number" min={1} value={goal} onChange={(e) => setGoal(Number(e.target.value))} />
@@ -79,7 +89,17 @@ export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalPro
         <div className="club-form__grid">
           <label>
             Inicio
-            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            <input
+              type="date"
+              value={start}
+              onChange={(e) => {
+                const nextStart = e.target.value;
+                setStart(nextStart);
+                if (end && nextStart && end < nextStart) {
+                  setEnd(nextStart);
+                }
+              }}
+            />
           </label>
           <label>
             Fin
@@ -95,7 +115,7 @@ export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalPro
           <Boton
             type="submit"
             cargando={pending}
-            disabled={nombre.trim().length < 3 || goal < 1 || !start || !end}
+            disabled={nombre.trim().length < 3 || goal < 1 || !start || !end || end < start}
           >
             Crear reto
           </Boton>

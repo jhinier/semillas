@@ -1,15 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { obtenerTema, obtenerPasos, obtenerActividades, obtenerUrlPortadaTema } from "@/features/themes/themes.api";
 import { obtenerMiPerfil, obtenerMiProgreso } from "@/features/perfil/profile.api";
+import type { ResultadoEnvioProgreso } from "@/features/progress/progress.api";
 import { playSound } from "@/lib/audio";
 import { registrarEventosCrecer } from "../services/crecer-progress";
 import { completarTema as registrarTemaCompletado } from "../services/recompensar-progress";
-import {
-  obtenerSeedSendaEdad,
-  resolverClaveSendaTema,
-  resolverCodigoGrupoEdad,
-} from "./use-crecer-fase";
+import { esActividadCompletable } from "../utils/actividad-config";
 
 interface UseRecompensarPageOptions {
   themeId: string;
@@ -17,16 +14,17 @@ interface UseRecompensarPageOptions {
 
 export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
   const queryClient = useQueryClient();
+  const completionSentForRef = useRef<string | null>(null);
+  const [resultadoTema, setResultadoTema] = useState<ResultadoEnvioProgreso | null>(null);
 
   const meQuery = useQuery({
     queryKey: ["me"],
     queryFn: obtenerMiPerfil,
   });
-  const grupoEdadId = meQuery.data?.perfil?.grupo_edad_id ?? undefined;
-  const codigoGrupoEdad = useMemo(
-    () => resolverCodigoGrupoEdad(grupoEdadId, meQuery.data?.grupos_edad),
-    [grupoEdadId, meQuery.data?.grupos_edad],
-  );
+  const grupoEdadId =
+    meQuery.data?.perfil?.grupo_edad_id ||
+    (typeof localStorage !== "undefined" ? localStorage.getItem("onboarding_grupo_edad_id") : null) ||
+    undefined;
 
   const themeQuery = useQuery({
     queryKey: ["theme", themeId],
@@ -34,11 +32,6 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
   });
   const tema = themeQuery.data;
   const temaDbId = tema?.id;
-  const claveSenda = useMemo(() => resolverClaveSendaTema(tema), [tema]);
-  const seedSendaEdad = useMemo(
-    () => obtenerSeedSendaEdad(claveSenda, codigoGrupoEdad),
-    [claveSenda, codigoGrupoEdad],
-  );
 
   const portadaQuery = useQuery({
     queryKey: ["theme-portada", themeId],
@@ -61,23 +54,13 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
 
   const pasoActual = stepsQuery.data?.find((paso) => paso.tipo_paso?.codigo === "recompensar");
   const contenidoPaso = useMemo(() => {
+    if (!pasoActual) return null;
+    const contenidos = pasoActual.contenidos ?? [];
     const exacto = grupoEdadId
-      ? pasoActual?.contenidos?.find((c) => c.grupo_edad_id === grupoEdadId)
+      ? contenidos.find((c) => c.grupo_edad_id === grupoEdadId)
       : undefined;
-    if (exacto) return exacto;
-    const seed = seedSendaEdad.pasos.recompensar;
-    return {
-      id: `recompensar-${claveSenda}-${codigoGrupoEdad}`,
-      paso_id: pasoActual?.id ?? "",
-      grupo_edad_id: grupoEdadId ?? "",
-      titulo: seed.titulo,
-      instruccion_corta: seed.instruccion_corta,
-      cuerpo: seed.cuerpo,
-      recurso_id: null,
-      recurso_audio_id: null,
-      datos_extra: {},
-    };
-  }, [pasoActual, grupoEdadId, seedSendaEdad, claveSenda, codigoGrupoEdad]);
+    return exacto ?? (!grupoEdadId ? contenidos[0] : undefined) ?? null;
+  }, [pasoActual, grupoEdadId]);
 
   const progressQuery = useQuery({
     queryKey: ["progress"],
@@ -108,7 +91,9 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
   );
 
   const allActivitiesCompleted = useMemo(() => {
-    const obligatorias = actividadesFase.filter((a) => a.obligatorio !== false);
+    const obligatorias = actividadesFase.filter(
+      (a) => a.obligatorio !== false && esActividadCompletable(a),
+    );
     return obligatorias.length === 0 || obligatorias.every((a) => completadasSet.has(a.id));
   }, [actividadesFase, completadasSet]);
 
@@ -161,15 +146,48 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
     [actividadesFase, eventMutation, pasoActual?.id, temaDbId, themeId],
   );
 
-  const completarTema = async () => {
+  const yaCompletadoEnProgreso = useMemo(() => {
+    if (!temaDbId) return false;
+    return (progressQuery.data?.progresos_tema ?? []).some(
+      (item) => item.tema_id === temaDbId && item.estado === "completado",
+    );
+  }, [progressQuery.data?.progresos_tema, temaDbId]);
+
+  useEffect(() => {
+    setResultadoTema(null);
+    completionSentForRef.current = null;
+  }, [themeId]);
+
+  const completarTema = useCallback(async () => {
     const idFinal = temaDbId ?? themeId;
     try {
-      await registrarTemaCompletado(idFinal, pasoActual?.id, eventMutation.mutateAsync);
+      const resp = await registrarTemaCompletado(
+        idFinal,
+        pasoActual?.id,
+        eventMutation.mutateAsync,
+      );
+      if (resp) {
+        setResultadoTema(resp);
+      }
     } catch {
       // permitir cerrar la lección aunque esté sin conexión
     }
     void playSound("insignia");
-  };
+  }, [eventMutation.mutateAsync, pasoActual?.id, temaDbId, themeId]);
+
+  useEffect(() => {
+    if (
+      isLoading ||
+      isError ||
+      !temaDbId ||
+      !allActivitiesCompleted ||
+      completionSentForRef.current === temaDbId
+    ) {
+      return;
+    }
+    completionSentForRef.current = temaDbId;
+    void completarTema();
+  }, [allActivitiesCompleted, completarTema, isError, isLoading, temaDbId]);
 
   return {
     themeQuery,
@@ -187,7 +205,10 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
     isError,
     isSavingProgress: eventMutation.isPending,
     progressError: eventMutation.error,
-    progresoConfirmado: eventMutation.isSuccess,
+    progresoConfirmado: eventMutation.isSuccess || yaCompletadoEnProgreso,
+    yaCompletadoAntes: resultadoTema?.ya_completada ?? yaCompletadoEnProgreso,
+    xpOtorgadaTema: resultadoTema?.xp_otorgada ?? null,
+    logrosGanadosTema: resultadoTema?.logros_ganados ?? [],
     completarTema,
   };
 }

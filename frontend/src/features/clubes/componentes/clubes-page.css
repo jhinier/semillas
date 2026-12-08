@@ -332,7 +332,7 @@
 
 .clubes-page__body { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.25rem; align-items: start; }
 .clubes-page__main { min-width: 0; }
-.clubes-page__aside { position: sticky; top: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.clubes-page__aside { display: flex; flex-direction: column; gap: 1rem; }
 
 .club-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .club-panel,

@@ -21,17 +21,31 @@ export function crearCasoRegistrarEvento({ progreso }: Dependencias) {
     const resultado = await progreso.registrarEvento(usuarioId, entrada);
 
     if (!resultado) {
-      return { duplicado: true, mensaje: "Evento ya procesado" };
+      return {
+        duplicado: true,
+        ya_completada: true,
+        xp_otorgada: 0,
+        logros_ganados: [],
+        mensaje: "Evento ya procesado",
+      };
     }
 
-    const { data, logrosGanados } = resultado;
+    const { data, logrosGanados, yaCompletada, xpOtorgada } = resultado;
 
     if (!data) {
-      return { duplicado: true, mensaje: "Evento ya procesado" };
+      return {
+        duplicado: true,
+        ya_completada: Boolean(yaCompletada),
+        xp_otorgada: 0,
+        logros_ganados: logrosGanados ?? [],
+        mensaje: "Evento ya procesado",
+      };
     }
 
     return {
       duplicado: false,
+      ya_completada: Boolean(yaCompletada),
+      xp_otorgada: Number((data as { xpOtorgada?: number }).xpOtorgada ?? xpOtorgada ?? 0),
       evento: data,
       logros_ganados: logrosGanados ?? [],
     };

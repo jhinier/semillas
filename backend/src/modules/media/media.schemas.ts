@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const tipoRecursoEnum = z.enum(["imagen", "audio", "video", "documento"]);
+export const tipoRecursoEnum = z.enum(["imagen", "icono", "audio", "video", "documento"]);
 
 const metadataTecnicaSchema = z.object({
   anchoPx: z.number().int().positive().nullable().optional(),
@@ -20,9 +20,13 @@ export const actualizarRecursoSchema = z
   .object({
     titulo: z.string().trim().min(2).max(120).optional(),
     textoAlternativo: z.string().trim().max(300).nullable().optional(),
+    tipo: tipoRecursoEnum.optional(),
   })
   .refine(
-    (data) => data.titulo !== undefined || data.textoAlternativo !== undefined,
+    (data) =>
+      data.titulo !== undefined ||
+      data.textoAlternativo !== undefined ||
+      data.tipo !== undefined,
     "Debes enviar al menos un campo para actualizar",
   );
 

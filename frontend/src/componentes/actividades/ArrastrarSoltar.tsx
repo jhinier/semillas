@@ -145,18 +145,18 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
                     aria-label={`Mover ${item.text} hacia arriba`}
                     onClick={() => moveItem(index, 'up')}
                     disabled={index === 0}
-                    className="p-3 md:p-2 text-slate-500 bg-slate-50 hover:text-blue-600 hover:bg-blue-100 border border-slate-200 rounded-xl disabled:opacity-30 disabled:hover:bg-slate-50 disabled:hover:text-slate-500 transition-colors shadow-sm dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2.5 text-slate-700 bg-slate-100 hover:text-blue-700 hover:bg-blue-100 border border-slate-300 rounded-xl disabled:opacity-40 disabled:hover:bg-slate-100 disabled:hover:text-slate-700 transition-colors shadow-sm dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                   >
-                    <ArrowUp size={24} className="md:w-6 md:h-6 w-7 h-7" />
+                    <ArrowUp size={22} />
                   </button>
                   <button 
                     type="button"
                     aria-label={`Mover ${item.text} hacia abajo`}
                     onClick={() => moveItem(index, 'down')}
                     disabled={index === items.length - 1}
-                    className="p-3 md:p-2 text-slate-500 bg-slate-50 hover:text-blue-600 hover:bg-blue-100 border border-slate-200 rounded-xl disabled:opacity-30 disabled:hover:bg-slate-50 disabled:hover:text-slate-500 transition-colors shadow-sm dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2.5 text-slate-700 bg-slate-100 hover:text-blue-700 hover:bg-blue-100 border border-slate-300 rounded-xl disabled:opacity-40 disabled:hover:bg-slate-100 disabled:hover:text-slate-700 transition-colors shadow-sm dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                   >
-                    <ArrowDown size={24} className="md:w-6 md:h-6 w-7 h-7" />
+                    <ArrowDown size={22} />
                   </button>
                 </div>
               </div>
@@ -174,10 +174,10 @@ export function ArrastrarSoltar({ actividad, onComplete }: ArrastrarSoltarProps)
             <button
               type="button"
               onClick={handleVerificar}
-              style={{ backgroundColor: '#059669', color: '#ffffff', borderColor: '#047857' }}
-              className="px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-lg md:text-xl shadow-xl hover:scale-105 active:scale-95 transition-transform flex items-center gap-3 border-4 w-full sm:w-auto justify-center"
+              style={{ backgroundColor: '#047857', color: '#ffffff', borderColor: '#065f46' }}
+              className="min-h-[52px] px-8 py-3.5 rounded-full font-black text-base sm:text-lg shadow-xl hover:scale-[1.02] active:scale-95 transition-transform flex items-center gap-3 border-4 w-full sm:w-auto justify-center"
             >
-              <Check size={24} className="md:w-7 md:h-7" strokeWidth={4} />
+              <Check size={22} strokeWidth={3.5} />
               Comprobar
             </button>
           </div>

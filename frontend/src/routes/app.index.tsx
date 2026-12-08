@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import dashboardBannerImg from "@/assets/images/banners/Dashboard_prinicipal.webp";
 import senderoPadreImg from "@/assets/images/Ilustraciones/Senda del Padre.webp";
 import senderoHijoImg from "@/assets/images/Ilustraciones/Senda del hijo.webp";
@@ -15,6 +15,7 @@ export const Route = createFileRoute("/app/")({
 });
 
 function AppHomePage() {
+  const navigate = useNavigate();
   const {
     verseOfTheDay,
     nombreUsuario,
@@ -31,6 +32,8 @@ function AppHomePage() {
         numeroNivel={progreso.numeroNivel}
         nombreNivel={progreso.nombreNivel}
         totalInsignias={progreso.totalInsignias}
+        onVerHistorial={() => void navigate({ to: "/app/perfil" })}
+        onVerLogros={() => void navigate({ to: "/app/logros" })}
       />
 
       {isError ? (

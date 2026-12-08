@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   Layers3,
   List,
+  Medal,
   Search,
   Video,
   Volume2,
@@ -40,7 +41,8 @@ const TYPE_OPTIONS: Array<{
   icon: typeof Layers3;
 }> = [
   { id: "", label: "Todos", icon: Layers3 },
-  { id: "imagen", label: "Imágenes", icon: ImageIcon },
+  { id: "imagen", label: "Imágenes de temas", icon: ImageIcon },
+  { id: "icono", label: "Insignias", icon: Medal },
   { id: "audio", label: "Audios", icon: Volume2 },
   { id: "video", label: "Videos", icon: Video },
   { id: "documento", label: "Documentos", icon: FileText },

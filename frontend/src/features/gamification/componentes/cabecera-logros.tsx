@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { CampanaBadge } from "@/componentes/ui/chip";
+import { resolverAvatar } from "@/shared/constants/avatares";
 
 export const CabeceraLogros: React.FC = () => {
   return (
@@ -17,7 +18,7 @@ export const CabeceraLogros: React.FC = () => {
           <div
             className="w-7 h-7 rounded-full bg-cover"
             style={{
-              backgroundImage: "url('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&q=80')",
+              backgroundImage: `url('${resolverAvatar("1")}')`,
             }}
           />
           <div className="text-left">

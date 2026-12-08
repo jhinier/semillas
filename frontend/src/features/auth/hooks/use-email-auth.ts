@@ -63,15 +63,32 @@ export function useEmailAuth({ onSuccess }: UseEmailAuthOptions): UseEmailAuthRe
         onSuccess();
       } else {
         const registerData = data as RegisterFormData;
-        const { error: err } = await registrarConCorreo(registerData.email, registerData.password);
+        const { data: signUpData, error: err } = await registrarConCorreo(
+          registerData.email,
+          registerData.password,
+        );
         if (err) {
           setError(obtenerMensajeError(err.message));
           return;
         }
+        if (
+          signUpData?.user &&
+          Array.isArray(signUpData.user.identities) &&
+          signUpData.user.identities.length === 0
+        ) {
+          setError("Este correo ya está registrado. Inicia sesión o recupera tu contraseña.");
+          return;
+        }
+        if (signUpData?.session) {
+          onSuccess();
+          return;
+        }
         setCuentaCreada(true);
       }
-    } catch {
-      setError("Error de conexión. Intenta de nuevo.");
+    } catch (errorCapturado) {
+      const mensajeCrudo =
+        errorCapturado instanceof Error ? errorCapturado.message : "Error de conexión";
+      setError(obtenerMensajeError(mensajeCrudo));
     } finally {
       setPending(false);
     }

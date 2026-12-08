@@ -96,8 +96,8 @@ export function AdminClubesPanelVista({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_11rem_12rem] gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <label className="relative min-w-0">
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_11rem_12rem]">
+        <label className="relative min-w-0 sm:col-span-2 lg:col-span-1">
           <span className="sr-only">Buscar clubes</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input

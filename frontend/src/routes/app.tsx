@@ -65,6 +65,14 @@ function AppLayout() {
   const logrosBadge = (gamificacionQuery.data?.pendientes_reclamar ?? 0) > 0;
 
   useEffect(() => {
+    try {
+      localStorage.removeItem("semillas_franja_prueba_id");
+    } catch {
+      // ignorar
+    }
+  }, []);
+
+  useEffect(() => {
     const scopeId = meQuery.data?.perfil?.id || meQuery.data?.usuario?.id;
     const rawSize =
       meQuery.data?.perfil?.tamano_texto_preferido ||

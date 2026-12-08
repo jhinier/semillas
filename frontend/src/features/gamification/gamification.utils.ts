@@ -176,55 +176,20 @@ function leerEstadisticasProgresoLocal(): {
 }
 
 export function crearGamificacionOffline(): GamificacionPropia {
-  const stats = leerEstadisticasProgresoLocal();
-  const reclamados = leerLogrosReclamadosLocales();
-
-  const logrosDesbloqueados: LogroUsuarioGamificacion[] = [];
-  for (const logro of CATALOGO_LOGROS_DEFAULT) {
-    let cumplido = false;
-    if (logro.codigo_criterio === "temas_completados") {
-      cumplido = stats.temasCompletados >= (logro.valor_criterio ?? 1);
-    } else if (logro.codigo_criterio === "actividades_completadas") {
-      cumplido = stats.actividadesCompletadas >= (logro.valor_criterio ?? 1);
-    }
-
-    if (cumplido || reclamados[logro.id]) {
-      logrosDesbloqueados.push({
-        usuario_id: "local",
-        logro_id: logro.id,
-        ganado_en: stats.ultimoCompletadoEn,
-        reclamado_en: reclamados[logro.id] ?? null,
-        logro,
-      });
-    }
-  }
-
-  const bonoReclamado = logrosDesbloqueados.reduce(
-    (acc, item) => acc + (item.reclamado_en && item.logro ? item.logro.bono_xp : 0),
-    0,
-  );
-  const xpTotal =
-    stats.temasCompletados * 150 + stats.actividadesCompletadas * 25 + bonoReclamado;
-
-  const reglaActual =
-    REGLAS_NIVEL_DEFAULT.filter((r) => r.xp_minima <= xpTotal).at(-1) ??
-    REGLAS_NIVEL_DEFAULT[0]!;
-  const pendientesReclamar = logrosDesbloqueados.filter((l) => !l.reclamado_en).length;
-
   return {
     nivel: {
       usuario_id: "local",
-      xp_total: xpTotal,
-      numero_nivel: reglaActual.numero_nivel,
-      nombre_nivel: reglaActual.nombre,
+      xp_total: 0,
+      numero_nivel: REGLAS_NIVEL_DEFAULT[0]!.numero_nivel,
+      nombre_nivel: REGLAS_NIVEL_DEFAULT[0]!.nombre,
     },
-    logros: logrosDesbloqueados,
-    catalogo_logros: CATALOGO_LOGROS_DEFAULT,
+    logros: [],
+    catalogo_logros: [],
     reglas_nivel: REGLAS_NIVEL_DEFAULT,
     racha: {
-      actual: stats.temasCompletados > 0 || stats.actividadesCompletadas > 0 ? 1 : 0,
-      mejor: stats.temasCompletados > 0 || stats.actividadesCompletadas > 0 ? 1 : 0,
+      actual: 0,
+      mejor: 0,
     },
-    pendientes_reclamar: pendientesReclamar,
+    pendientes_reclamar: 0,
   };
 }

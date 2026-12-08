@@ -100,6 +100,7 @@ export function esUrlDirectaValida(url?: string | null): boolean {
   const limpia = url.trim();
   if (!limpia) return false;
   if (limpia.startsWith("/src/assets/")) return false;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/src\/assets\//i.test(limpia)) return false;
   if (limpia.startsWith("/media/")) return false;
   if (MEDIA_ENDPOINT_URL_REGEX.test(limpia)) return false;
   if (limpia.startsWith("privada://")) return false;
@@ -131,7 +132,10 @@ export function useResolvedMediaUrl({
   const fallbackSrc = obtenerIlustracionFallback(fallbackHint || rawUrl || resourceId);
 
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(() => {
-    if (rawUrl?.startsWith("/src/assets/")) {
+    if (
+      rawUrl?.startsWith("/src/assets/") ||
+      (rawUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/src\/assets\//i.test(rawUrl))
+    ) {
       return obtenerIlustracionFallback(rawUrl);
     }
     if (esUrlDirectaValida(rawUrl)) {
@@ -150,7 +154,10 @@ export function useResolvedMediaUrl({
     setTriedSignedRefresh(false);
     setUsingFallback(false);
 
-    if (rawUrl?.startsWith("/src/assets/")) {
+    if (
+      rawUrl?.startsWith("/src/assets/") ||
+      (rawUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/src\/assets\//i.test(rawUrl))
+    ) {
       setResolvedUrl(obtenerIlustracionFallback(rawUrl));
       setIsLoading(false);
       return;

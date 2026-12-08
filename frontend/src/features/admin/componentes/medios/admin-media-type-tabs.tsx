@@ -1,6 +1,6 @@
 import { TabsOpciones } from "@/componentes/ui/tabs-opciones";
 
-export type TipoMedia = "" | "imagen" | "audio" | "video" | "documento";
+export type TipoMedia = "" | "imagen" | "icono" | "audio" | "video" | "documento";
 
 type Props = {
   activeTab: TipoMedia;
@@ -8,7 +8,8 @@ type Props = {
 };
 
 const tabs: { id: TipoMedia; label: string; icon: string; badgeClassName: string }[] = [
-  { id: "imagen", label: "Imágenes", icon: "fa-solid fa-image", badgeClassName: "bg-emerald-100 text-emerald-600" },
+  { id: "imagen", label: "Imágenes de temas", icon: "fa-solid fa-image", badgeClassName: "bg-emerald-100 text-emerald-600" },
+  { id: "icono", label: "Insignias", icon: "fa-solid fa-medal", badgeClassName: "bg-amber-100 text-amber-700" },
   { id: "audio", label: "Audio", icon: "fa-solid fa-volume-high", badgeClassName: "bg-violet-100 text-violet-600" },
   { id: "video", label: "Video", icon: "fa-solid fa-circle-play", badgeClassName: "bg-rose-100 text-rose-600" },
   { id: "documento", label: "Documentos", icon: "fa-solid fa-file-lines", badgeClassName: "bg-teal-100 text-teal-600" },

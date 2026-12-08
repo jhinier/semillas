@@ -47,6 +47,12 @@ function crearRepo(): RepoFalso {
     async reclamarLogro() {
       return null;
     },
+    async reconciliarLogrosUsuario() {
+      return [];
+    },
+    async listarHistorialXp() {
+      return [];
+    },
   } as RepoFalso;
 }
 

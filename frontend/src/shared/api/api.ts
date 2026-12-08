@@ -7,11 +7,26 @@ export { RUTAS_API } from "./rutas-api";
 export type { Usuario, Perfil, Senda, GrupoEdad, Tema, Paso, Actividad, EventoProgreso, ContenidoPaso } from "./schemas";
 
 export function obtenerMensajeErrorApi(error: unknown): string {
-  if (typeof error === "string" && error.trim()) return error;
+  if (typeof error === "string") {
+    const limpio = error.trim();
+    if (limpio && limpio !== "[object Object]") return limpio;
+    return "No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.";
+  }
   if (error && typeof error === "object") {
-    const detalle = error as { mensaje?: unknown; message?: unknown };
-    if (typeof detalle.mensaje === "string" && detalle.mensaje.trim()) return detalle.mensaje;
-    if (typeof detalle.message === "string" && detalle.message.trim()) return detalle.message;
+    const detalle = error as {
+      mensaje?: unknown;
+      message?: unknown;
+      details?: unknown;
+      error?: unknown;
+    };
+    for (const candidato of [detalle.mensaje, detalle.message, detalle.details, detalle.error]) {
+      if (typeof candidato === "string" && candidato.trim() && candidato.trim() !== "[object Object]") {
+        return candidato.trim();
+      }
+    }
+    if (detalle.error && typeof detalle.error === "object") {
+      return obtenerMensajeErrorApi(detalle.error);
+    }
   }
   return "Error de conexión";
 }
@@ -24,7 +39,7 @@ let promesaRenovacionInvitado: Promise<boolean> | null = null;
  * para que todas las peticiones autenticadas funcionen de forma transparente.
  * Nunca crea una sesión si el usuario cerró sesión o no tiene sesión activa.
  */
-export async function asegurarSesionInvitadoRemota(forzar = false): Promise<boolean> {
+export async function asegurarSesionInvitadoRemota(_forzar = false): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
   if (sessionStorageApi.isExplicitlyLoggedOut()) return false;
   if (sessionStorageApi.getAccessToken()) return true;
@@ -38,7 +53,7 @@ export async function asegurarSesionInvitadoRemota(forzar = false): Promise<bool
   const esSesionOffline =
     idActual.startsWith("offline-") || tokenActual.startsWith("offline-");
 
-  if (!forzar && !esSesionOffline) return true;
+  if (!esSesionOffline) return false;
   if (promesaRenovacionInvitado) return promesaRenovacionInvitado;
 
   promesaRenovacionInvitado = (async () => {
@@ -153,13 +168,14 @@ export async function peticion<T>(
     throw new ErrorApi("Error de conexión", 0, "NETWORK_ERROR");
   }
 
-  // Si la sesión de invitado expiró o no existe en el servidor (401), renovarla automáticamente y reintentar una vez
+  // Si la sesión de invitado local aún era offline (`offline-...`), sincronizarla una vez
   if (
     res.status === 401 &&
     autenticar &&
     !sessionStorageApi.isExplicitlyLoggedOut() &&
     !sessionStorageApi.getAccessToken() &&
-    sessionStorageApi.getGuestUserId()
+    (sessionStorageApi.getGuestUserId()?.startsWith("offline-") ||
+      sessionStorageApi.getGuestToken()?.startsWith("offline-"))
   ) {
     const renovada = await asegurarSesionInvitadoRemota(true);
     if (renovada) {

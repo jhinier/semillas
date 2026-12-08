@@ -26,7 +26,7 @@ export function ParColumn({
 }: ParColumnProps) {
   return (
     <div className="flex-1 flex flex-col gap-4">
-      <h4 className="text-center font-bold text-slate-400 mb-2 uppercase tracking-widest text-sm">
+      <h4 className="text-center font-bold text-slate-600 dark:text-slate-300 mb-2 uppercase tracking-widest text-sm">
         {titulo}
       </h4>
       {pares.map((par, i) => {

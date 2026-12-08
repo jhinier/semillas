@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Edit3, LockKeyhole, RefreshCw, Trash2 } from "lucide-react";
 import type { Club } from "@/features/clubes/clubes.api";
 import type { CrearClubInput } from "@/features/clubes/hooks/use-clubes-page";
@@ -15,6 +15,11 @@ interface AjustesClubProps {
 export function AjustesClub({ club, pending, onUpdate, onRegenerate, onArchive }: AjustesClubProps) {
   const [nombre, setNombre] = useState(club.nombre);
   const [descripcion, setDescripcion] = useState(club.descripcion ?? "");
+
+  useEffect(() => {
+    setNombre(club.nombre);
+    setDescripcion(club.descripcion ?? "");
+  }, [club.id, club.nombre, club.descripcion]);
   return (
     <div className="club-settings-grid">
       <section className="club-section-card">

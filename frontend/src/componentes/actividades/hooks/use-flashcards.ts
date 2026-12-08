@@ -28,13 +28,6 @@ interface UseFlashcardsProps {
   onComplete: (actividadId: string, xpRecompensa: number) => void;
 }
 
-const PARES_DEFAULT: Array<{ a: string; b: string }> = [
-  { a: "Dios es Amor", b: "1 Juan 4:8" },
-  { a: "Jesús el Hijo", b: "Juan 3:16" },
-  { a: "Espíritu Santo", b: "Consolador y Guía" },
-  { a: "El Padre", b: "Creador Fiel" },
-];
-
 export function construirMazoFlashcards(actividad: Actividad): FlashcardItem[] {
   const configuracion = (actividad.configuracion ?? {}) as FlashcardConfiguracion;
   const paresData: ParData[] = Array.isArray(configuracion.pares)
@@ -97,12 +90,6 @@ export function construirMazoFlashcards(actividad: Actividad): FlashcardItem[] {
       const textoB = op.retroalimentacion?.trim() ? op.retroalimentacion.trim() : textoA;
       deck.push({ uid: `${parId}_1`, parId, texto: textoA, isFlipped: false, isMatched: false });
       deck.push({ uid: `${parId}_2`, parId, texto: textoB, isFlipped: false, isMatched: false });
-    });
-  } else {
-    PARES_DEFAULT.forEach((par, index) => {
-      const parId = index + 1;
-      deck.push({ uid: `${parId}_1`, parId, texto: par.a, isFlipped: false, isMatched: false });
-      deck.push({ uid: `${parId}_2`, parId, texto: par.b, isFlipped: false, isMatched: false });
     });
   }
 

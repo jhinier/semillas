@@ -1,5 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { obtenerUrlFirmadaRecurso } from "../media/media.api";
+import { obtenerIlustracionFallback } from "../media/use-resolved-media-url";
 
 export const INTERVALO_RENOVACION_PORTADA_ADMIN_MS = 4 * 60 * 1000;
 
@@ -20,7 +21,7 @@ export function obtenerIdPortadaTemaAdmin(tema: TemaConPortadaAdmin) {
 }
 
 export function resolverPortadaTemaAdmin({ titulo, urlFirmada }: PortadaTemaAdmin) {
-  return urlFirmada ?? `https://api.dicebear.com/7.x/shapes/svg?seed=${encodeURIComponent(titulo)}`;
+  return urlFirmada ?? obtenerIlustracionFallback(titulo);
 }
 
 export function crearConsultaPortadaFirmadaAdmin(

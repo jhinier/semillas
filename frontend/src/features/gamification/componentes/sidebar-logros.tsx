@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Boton } from "@/componentes/ui/boton";
 import { unirClases } from "@/lib/utilidades";
+import { resolverAvatar } from "@/shared/constants/avatares";
 
 interface ElementoMenu {
   id: string;
@@ -96,7 +97,7 @@ export const SidebarIzquierdo: React.FC<PropiedadesSidebarIzquierdo> = ({
           <div
             className="w-9 h-9 rounded-full bg-[#FFFBEB] border border-[#F4B740]/30 flex items-center justify-center text-lg overflow-hidden flex-shrink-0"
             style={{
-              backgroundImage: "url('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=80&q=80')",
+              backgroundImage: `url('${resolverAvatar("1")}')`,
               backgroundSize: "cover",
             }}
           />

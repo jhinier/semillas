@@ -255,7 +255,14 @@ function AdminAjustesPage() {
           <p>Define reglas editoriales y preferencias globales de la plataforma.</p>
         </div>
         <div className="admin-theme-library__hero-actions">
-          <button type="button" className="admin-secondary-button" onClick={() => setSettings(defaults)}>
+          <button
+            type="button"
+            className="admin-secondary-button"
+            onClick={() => {
+              setSettings(defaults);
+              setDirty(true);
+            }}
+          >
             <RotateCcw size={17} /> Restaurar
           </button>
           <button

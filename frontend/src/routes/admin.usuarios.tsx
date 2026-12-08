@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, useLocation, useNavigate } from "@tanstack/rea
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { MailPlus, UserRoundPlus, Users } from "lucide-react";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 
 import { accionMasivaUsuariosAdmin } from "@/features/admin/admin.api";
 import {
@@ -105,8 +106,15 @@ function AdminUsuariosPage() {
             <button
               type="button"
               className="danger"
-              onClick={() => {
-                if (window.confirm("¿Desactivar las cuentas seleccionadas?")) {
+              onClick={async () => {
+                if (
+                  await solicitarConfirmacion({
+                    titulo: "Desactivar cuentas",
+                    mensaje: "¿Desactivar las cuentas seleccionadas?",
+                    textoConfirmar: "Desactivar",
+                    variante: "peligro",
+                  })
+                ) {
                   bulkMutation.mutate("desactivar");
                 }
               }}

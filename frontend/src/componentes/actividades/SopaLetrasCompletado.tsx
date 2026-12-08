@@ -6,18 +6,18 @@ interface SopaLetrasCompletadoProps {
 
 export function SopaLetrasCompletado({ retroalimentacion }: SopaLetrasCompletadoProps) {
   return (
-    <div className="w-full p-8 bg-green-50 rounded-3xl border-2 border-green-200 text-center animate-in zoom-in-95 mt-4 shadow-sm">
-      <div className="flex justify-center mb-6 text-green-500">
-        <div className="bg-white p-4 rounded-full shadow-md">
-          <Check size={64} strokeWidth={3} />
-        </div>
+    <div className="mt-4 flex w-full animate-in zoom-in-95 flex-col items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-5 py-4 text-center shadow-xs sm:flex-row sm:text-left dark:border-emerald-700/80 dark:bg-emerald-950/60">
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-emerald-600 shadow-xs dark:bg-emerald-900 dark:text-emerald-300">
+        <Check size={22} strokeWidth={2.75} aria-hidden="true" />
       </div>
-      <h4 className="text-3xl font-bold text-green-800 mb-4">¡Excelente Trabajo!</h4>
-      {retroalimentacion ? (
-        <p className="text-green-700 text-xl font-medium max-w-lg mx-auto">{retroalimentacion}</p>
-      ) : (
-        <p className="text-green-700 text-xl font-medium">Has encontrado todas las palabras.</p>
-      )}
+      <div className="min-w-0 flex-1">
+        <h4 className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
+          ¡Excelente Trabajo!
+        </h4>
+        <p className="mt-0.5 text-sm font-medium text-emerald-800 sm:text-base dark:text-emerald-200">
+          {retroalimentacion || "Has encontrado todas las palabras."}
+        </p>
+      </div>
     </div>
   );
 }

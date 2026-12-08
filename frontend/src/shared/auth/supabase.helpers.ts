@@ -16,13 +16,15 @@ export type ClienteSupabaseAuth = {
     }) => Promise<{ data: { url: string | null }; error: Error | null }>;
     linkIdentity: (args: {
       provider: "google";
+      options?: { redirectTo?: string };
     }) => Promise<{ data: { url: string | null }; error: Error | null }>;
     signUp: (args: {
       email: string;
       password: string;
+      options?: { emailRedirectTo?: string };
     }) => Promise<{
       data: {
-        user: { id: string } | null;
+        user: { id: string; identities?: unknown[] } | null;
         session: { access_token: string; user: { id: string } } | null;
       };
       error: Error | null;
@@ -50,7 +52,6 @@ function sincronizarTokenSesion(session: Session | null, permitirLimpiar = true)
   if (session?.access_token) {
     sessionStorageApi.setAccessToken(session.access_token);
     if (session.user?.id) sessionStorageApi.setAuthUserId(session.user.id);
-    sessionStorageApi.clearGuestSession();
     return;
   }
 
@@ -160,8 +161,11 @@ export async function iniciarSesionFacebookConCliente(cliente: ClienteSupabaseAu
 }
 
 export async function vincularGoogleConCliente(cliente: ClienteSupabaseAuth) {
+  const origin = typeof window !== "undefined" ? window.location?.origin : undefined;
+  const redirectTo = origin ? `${origin}/auth/callback` : undefined;
   const { data, error } = await cliente.auth.linkIdentity({
     provider: "google",
+    ...(redirectTo ? { options: { redirectTo } } : {}),
   });
 
   if (error) {
@@ -191,9 +195,12 @@ export async function registrarConCorreoConCliente(
   email: string,
   password: string,
 ) {
+  const origin = typeof window !== "undefined" ? window.location?.origin : undefined;
+  const emailRedirectTo = origin ? `${origin}/auth/callback` : undefined;
   const { data, error } = await cliente.auth.signUp({
     email,
     password,
+    ...(emailRedirectTo ? { options: { emailRedirectTo } } : {}),
   });
 
   return { data, error };

@@ -1,8 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Globe, Lock, ArrowLeft, LoaderCircle, CheckCircle } from "lucide-react";
-import { supabase } from "@/shared/auth/supabase";
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Globe,
+  LoaderCircle,
+  Lock,
+} from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/shared/auth/supabase";
+import { obtenerMensajeError } from "@/features/auth/utils/auth-errors.utils";
 import logoImg from "@/assets/images/logos/Logotipo.webp";
 import "../estilos.css";
 import "./login.css";
@@ -14,17 +24,59 @@ export const Route = createFileRoute("/restablecer-contrasena")({
 function RestablecerContrasenaPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [mostrarPassword, setMostrarPassword] = useState(false);
+  const [mostrarConfirmar, setMostrarConfirmar] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
+  const [sesionRecuperacionLista, setSesionRecuperacionLista] = useState<boolean | null>(null);
+  const [actualizada, setActualizada] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let activo = true;
+
+    const verificarSesion = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (activo) {
+          setSesionRecuperacionLista(Boolean(data.session));
+        }
+      } catch {
+        if (activo) {
+          setSesionRecuperacionLista(false);
+        }
+      }
+    };
+
+    void verificarSesion();
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!activo) return;
+      if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") {
+        setSesionRecuperacionLista(Boolean(session));
+      }
+    });
+
+    return () => {
+      activo = false;
+      authSub.subscription.unsubscribe();
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setErrorMensaje(null);
+
     if (password.length < 6) {
-      toast.error("La contraseña debe tener al menos 6 caracteres.");
+      const msg = "La contraseña debe tener al menos 6 caracteres.";
+      setErrorMensaje(msg);
+      toast.error(msg);
       return;
     }
     if (password !== confirmPassword) {
-      toast.error("Las contraseñas no coinciden.");
+      const msg = "Las contraseñas no coinciden.";
+      setErrorMensaje(msg);
+      toast.error(msg);
       return;
     }
 
@@ -33,13 +85,24 @@ function RestablecerContrasenaPage() {
       const { error } = await supabase.auth.updateUser({ password });
 
       if (error) {
-        toast.error(error.message || "No se pudo actualizar la contraseña.");
-      } else {
-        toast.success("¡Contraseña restablecida con éxito! Ya puedes iniciar sesión.");
-        void navigate({ to: "/login", search: { redirect: "/onboarding" } });
+        const msg = obtenerMensajeError(
+          error,
+          "No se pudo actualizar la contraseña. Verifica que el enlace de recuperación siga vigente.",
+        );
+        setErrorMensaje(msg);
+        toast.error(msg);
+        return;
       }
+
+      setActualizada(true);
+      toast.success("¡Contraseña restablecida con éxito! Ya puedes iniciar sesión.");
     } catch (err) {
-      toast.error("Ocurrió un error inesperado.");
+      const msg = obtenerMensajeError(
+        err,
+        "Ocurrió un error inesperado al guardar tu nueva contraseña.",
+      );
+      setErrorMensaje(msg);
+      toast.error(msg);
     } finally {
       setIsPending(false);
     }
@@ -63,92 +126,145 @@ function RestablecerContrasenaPage() {
           </div>
         </header>
 
-        <main className="login-main flex items-center justify-center py-10" id="main-content" role="main">
-          <section className="login-panel login-panel--form max-w-md w-full bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-slate-100">
-            <div className="login-welcome mb-6">
-              <span className="login-welcome__eyebrow font-bold text-verde-brote uppercase tracking-wider text-xs">
-                Nueva Contraseña
-              </span>
-              <h1 className="text-xl md:text-2xl font-black text-green-950 mt-1">
-                Restablecer Contraseña
-              </h1>
-              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                Ingresa y confirma tu nueva contraseña de acceso.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              {/* Contraseña */}
-              <div className="flex flex-col gap-1">
-                <label htmlFor="pass" className="text-xs font-bold text-slate-500">
-                  Nueva contraseña
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-3 text-slate-400">
-                    <Lock size={16} />
-                  </span>
-                  <input
-                    id="pass"
-                    type="password"
-                    required
-                    placeholder="Mínimo 6 caracteres"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-verde-brote bg-slate-50"
-                  />
-                </div>
-              </div>
-
-              {/* Confirmar Contraseña */}
-              <div className="flex flex-col gap-1">
-                <label htmlFor="confirmPass" className="text-xs font-bold text-slate-500">
-                  Confirmar nueva contraseña
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-3 text-slate-400">
-                    <Lock size={16} />
-                  </span>
-                  <input
-                    id="confirmPass"
-                    type="password"
-                    required
-                    placeholder="Repite la contraseña"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-verde-brote bg-slate-50"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isPending}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-verde-brote hover:bg-verde-brote/90 text-white font-bold py-3.5 text-sm shadow-sm transition mt-2"
-              >
-                {isPending ? (
-                  <>
-                    <LoaderCircle className="animate-spin" size={16} />
-                    <span>Guardando...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle size={16} />
-                    <span>Guardar contraseña</span>
-                  </>
-                )}
-              </button>
-
-              <div className="flex justify-center mt-4">
-                <Link
-                  to="/login"
-                  search={{ redirect: "/onboarding" }}
-                  className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-green-950 transition"
+        <main className="login-main login-main--centered" id="main-content" role="main">
+          <section className="login-recovery-card" aria-labelledby="restablecer-titulo">
+            {actualizada ? (
+              <div className="login-recovery-success" role="status">
+                <span className="login-recovery-success__icon" aria-hidden="true">
+                  <CheckCircle2 size={28} />
+                </span>
+                <h1 id="restablecer-titulo" className="login-recovery-title">
+                  Contraseña actualizada
+                </h1>
+                <p>
+                  Tu nueva contraseña ya está guardada. Ahora puedes ingresar a tu cuenta de Semillas.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void navigate({ to: "/login", search: { redirect: "/onboarding" } })}
+                  className="login-submit mt-2"
                 >
-                  <ArrowLeft size={14} />
-                  Volver al inicio de sesión
-                </Link>
+                  Ir a iniciar sesión
+                </button>
               </div>
-            </form>
+            ) : (
+              <>
+                <div className="login-recovery-header">
+                  <span className="login-welcome__eyebrow">Nueva contraseña</span>
+                  <h1 id="restablecer-titulo" className="login-recovery-title">
+                    Restablecer contraseña
+                  </h1>
+                  <p className="login-recovery-subtitle">
+                    Ingresa y confirma tu nueva contraseña de acceso.
+                  </p>
+                </div>
+
+                {sesionRecuperacionLista === false ? (
+                  <div className="login-recovery-alert login-recovery-alert--warning" role="status">
+                    <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      No detectamos un enlace de recuperación activo. Abre esta página desde el enlace de tu correo o{" "}
+                      <Link to="/recuperar-contrasena" className="underline font-extrabold">
+                        solicita uno nuevo
+                      </Link>
+                      .
+                    </span>
+                  </div>
+                ) : null}
+
+                {errorMensaje ? (
+                  <div className="login-recovery-alert" role="alert">
+                    <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{errorMensaje}</span>
+                  </div>
+                ) : null}
+
+                <form onSubmit={handleSubmit} noValidate className="login-email-form">
+                  <div className="login-field-group">
+                    <label htmlFor="pass" className="login-recovery-label">
+                      Nueva contraseña
+                    </label>
+                    <div className="login-field">
+                      <Lock size={18} className="login-field__icon" aria-hidden="true" />
+                      <input
+                        id="pass"
+                        type={mostrarPassword ? "text" : "password"}
+                        required
+                        autoComplete="new-password"
+                        placeholder="Mínimo 6 caracteres"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (errorMensaje) setErrorMensaje(null);
+                        }}
+                        className="login-field__input"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setMostrarPassword((prev) => !prev)}
+                        aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                        className="login-field__toggle"
+                      >
+                        {mostrarPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="login-field-group">
+                    <label htmlFor="confirmPass" className="login-recovery-label">
+                      Confirmar nueva contraseña
+                    </label>
+                    <div className="login-field">
+                      <Lock size={18} className="login-field__icon" aria-hidden="true" />
+                      <input
+                        id="confirmPass"
+                        type={mostrarConfirmar ? "text" : "password"}
+                        required
+                        autoComplete="new-password"
+                        placeholder="Repite la contraseña"
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          if (errorMensaje) setErrorMensaje(null);
+                        }}
+                        className="login-field__input"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setMostrarConfirmar((prev) => !prev)}
+                        aria-label={mostrarConfirmar ? "Ocultar confirmación" : "Mostrar confirmación"}
+                        className="login-field__toggle"
+                      >
+                        {mostrarConfirmar ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button type="submit" disabled={isPending} className="login-submit">
+                    {isPending ? (
+                      <>
+                        <LoaderCircle className="animate-spin" size={18} aria-hidden="true" />
+                        <span>Guardando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={18} aria-hidden="true" />
+                        <span>Guardar contraseña</span>
+                      </>
+                    )}
+                  </button>
+
+                  <Link
+                    to="/login"
+                    search={{ redirect: "/onboarding" }}
+                    className="login-recovery-back"
+                  >
+                    <ArrowLeft size={15} aria-hidden="true" />
+                    Volver al inicio de sesión
+                  </Link>
+                </form>
+              </>
+            )}
           </section>
         </main>
       </div>

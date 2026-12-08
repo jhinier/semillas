@@ -49,8 +49,30 @@ describe("MediaGalleryDialog", () => {
     expect(html).toContain("Recurso seleccionado");
     expect(html).toContain("Usar recurso");
     expect(html).toContain("Quitar recurso actual");
+    expect(html).toContain("Eliminar de la biblioteca");
     expect(html).toContain(`title="${recurso.titulo}"`);
+    expect(html).not.toContain("media-library-upload-shortcut");
     expect(html).not.toContain("Ver vista previa de");
+  });
+
+  it("oculta la barra de pestañas de tipo cuando solo acepta un tipo de recurso", () => {
+    const html = renderToStaticMarkup(
+      <MediaGalleryDialog
+        open
+        title="Insignia para medalla de logro"
+        acceptedTypes={["icono"]}
+        resources={[{ ...recurso, tipo: "icono" }]}
+        selectedResourceId="recurso-1"
+        onClose={() => undefined}
+        onRemove={() => undefined}
+        onSelect={() => undefined}
+        onUpload={() => undefined}
+      />,
+    );
+
+    expect(html).not.toContain("media-library-type-tabs");
+    expect(html).not.toContain("media-library-upload-shortcut");
+    expect(html).toContain("Eliminar de la biblioteca");
   });
 
   it("no renderiza contenido cuando está cerrado", () => {

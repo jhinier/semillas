@@ -1,4 +1,5 @@
 import type { GrupoEdad, Perfil, Usuario } from "@/shared/api/api";
+import type { Club } from "@/features/clubes/clubes.api";
 import type { ActualizarPerfilDatos, GamificacionMiRespuesta, ProgresoMiRespuesta } from "./profile.api";
 import { useProfileDashboard } from "./hooks/use-profile-dashboard";
 import { ProfileSectionNav, type ProfileSection } from "./componentes/profile-section-nav";
@@ -7,6 +8,8 @@ import { ProfilePreferencesForm } from "./componentes/profile-preferences-form";
 import { SeccionEncabezado } from "./componentes/seccion-encabezado";
 import { SeccionMetricas } from "./componentes/seccion-metricas";
 import { SeccionLogros } from "./componentes/seccion-logros";
+import { SeccionHistorialXp } from "./componentes/seccion-historial-xp";
+import { SeccionClubes } from "./componentes/seccion-clubes";
 import { SeccionCuenta } from "./componentes/seccion-cuenta";
 import { SeccionPreferencias } from "./componentes/seccion-preferencias";
 
@@ -15,6 +18,8 @@ export type PerfilDashboardProps = {
   perfil: Perfil;
   gamificacion: GamificacionMiRespuesta | undefined;
   progreso: ProgresoMiRespuesta | undefined;
+  clubes?: Club[];
+  cargandoClubes?: boolean;
   gruposEdad: GrupoEdad[];
   activeSection: ProfileSection;
   isSaving: boolean;
@@ -23,6 +28,7 @@ export type PerfilDashboardProps = {
   onVincularGoogle: () => void;
   onVincularCorreo: () => void;
   onVerLogros: () => void;
+  onVerClubes?: () => void;
   onEmpezarTema: () => void;
   onCerrarSesion: () => void;
 };
@@ -32,6 +38,8 @@ export function ProfileDashboard({
   perfil,
   gamificacion,
   progreso,
+  clubes = [],
+  cargandoClubes = false,
   gruposEdad,
   activeSection,
   isSaving,
@@ -40,6 +48,7 @@ export function ProfileDashboard({
   onVincularGoogle,
   onVincularCorreo,
   onVerLogros,
+  onVerClubes = () => undefined,
   onEmpezarTema,
   onCerrarSesion,
 }: PerfilDashboardProps) {
@@ -105,6 +114,14 @@ export function ProfileDashboard({
               totalActividades={completados.actividades}
               onVerLogros={onVerLogros}
               onEmpezar={onEmpezarTema}
+            />
+
+            <SeccionHistorialXp historial={gamificacion?.historial_xp ?? []} />
+
+            <SeccionClubes
+              clubes={clubes}
+              cargando={cargandoClubes}
+              onVerClubes={onVerClubes}
             />
           </div>
 

@@ -42,11 +42,9 @@ export function SopaLetrasActividad({ actividad, onComplete }: SopaLetrasProps) 
   const [completed, setCompleted] = useState(false);
   const [errorFlash, setErrorFlash] = useState<Set<string>>(new Set());
 
-  const palabrasConfiguradas = (actividad.configuracion?.palabras || [])
+  const palabrasNormalizadas = (actividad.configuracion?.palabras || [])
     .map(normalizarPalabraSopa)
     .filter((w: string) => w.length >= 2);
-  const palabrasNormalizadas =
-    palabrasConfiguradas.length > 0 ? palabrasConfiguradas : ["FE", "AMOR", "GRACIA"];
   const palabrasKey = palabrasNormalizadas.join("|");
   const maxPalabra = Math.max(0, ...palabrasNormalizadas.map((w) => w.length));
   const numFilas = Math.min(18, Math.max(actividad.configuracion?.filas || 10, maxPalabra, 6));
@@ -121,6 +119,14 @@ export function SopaLetrasActividad({ actividad, onComplete }: SopaLetrasProps) 
       setSelectionStart(null);
     }
   };
+
+  if (palabrasNormalizadas.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-base font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+        Esta actividad aún no tiene palabras configuradas.
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-4xl mx-auto py-2 animate-in fade-in zoom-in-95">

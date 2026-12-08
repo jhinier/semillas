@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
 
 import { asegurarGrupoEdadEnTema, obtenerPasosAdmin, guardarParlante, obtenerTemaAdmin } from "../admin.api";
 import { obtenerGruposEdad, obtenerPasosCrecer } from "../../catalog/catalog.api";
@@ -473,14 +474,19 @@ export function useThemeCrecerPage({
   const isCurrentDirty = Boolean(currentDraftKey && drafts[currentDraftKey]);
 
   useBlocker({
-    shouldBlockFn: () => {
+    shouldBlockFn: async () => {
       if (!hasUnsavedChanges) return false;
       const label = unsavedDraftCount === 1
         ? "un borrador sin guardar"
         : `${unsavedDraftCount} borradores sin guardar`;
-      return !window.confirm(
-        `Tienes ${label} en el Editor CRECER. ¿Deseas salir de todos modos? Los borradores se conservarán temporalmente en esta pestaña.`,
-      );
+      const salir = await solicitarConfirmacion({
+        titulo: "Cambios sin guardar en CRECER",
+        mensaje: `Tienes ${label} en el Editor CRECER. ¿Deseas salir de todos modos? Los borradores se conservarán temporalmente en esta pestaña.`,
+        textoConfirmar: "Salir del editor",
+        textoCancelar: "Seguir editando",
+        variante: "advertencia",
+      });
+      return !salir;
     },
     enableBeforeUnload: hasUnsavedChanges,
   });

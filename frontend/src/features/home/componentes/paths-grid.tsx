@@ -5,13 +5,23 @@ export interface PathsGridProps {
   sendaPadreImg: string;
   sendaHijoImg: string;
   sendaEspirituImg: string;
+  sendas?: Array<{
+    codigo: string;
+    nombre: string;
+    descripcion?: string | null;
+  }>;
 }
 
 export const PathsGrid: React.FC<PathsGridProps> = ({
   sendaPadreImg,
   sendaHijoImg,
   sendaEspirituImg,
+  sendas,
 }) => {
+  const padre = sendas?.find((s) => s.codigo === "padre");
+  const hijo = sendas?.find((s) => s.codigo === "hijo");
+  const espiritu = sendas?.find((s) => s.codigo === "espiritu");
+
   return (
     <section className="home-paths" aria-labelledby="home-paths-title">
       <div className="home-section-head">
@@ -25,7 +35,7 @@ export const PathsGrid: React.FC<PathsGridProps> = ({
           imagenUrl={sendaPadreImg}
           label="Senda del"
           titulo="Padre"
-          descripcion="Dios es nuestro Padre amoroso."
+          descripcion={padre?.descripcion || "Dios es nuestro Padre amoroso."}
           hash="padre"
         />
         <SendaCard
@@ -33,7 +43,7 @@ export const PathsGrid: React.FC<PathsGridProps> = ({
           imagenUrl={sendaHijoImg}
           label="Senda del"
           titulo="Hijo"
-          descripcion="Jesús es nuestro Salvador y amigo."
+          descripcion={hijo?.descripcion || "Jesús es nuestro Salvador y amigo."}
           hash="hijo"
         />
         <SendaCard
@@ -41,7 +51,7 @@ export const PathsGrid: React.FC<PathsGridProps> = ({
           imagenUrl={sendaEspirituImg}
           label="Senda del"
           titulo="Espíritu Santo"
-          descripcion="El Espíritu Santo nos guía y fortalece."
+          descripcion={espiritu?.descripcion || "El Espíritu Santo nos guía y fortalece."}
           hash="espiritu"
         />
       </div>

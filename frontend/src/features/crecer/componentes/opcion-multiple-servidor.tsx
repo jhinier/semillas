@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, RotateCcw, X } from "lucide-react";
+import { Check, Loader2, RotateCcw, Trophy, X } from "lucide-react";
 import { useState } from "react";
 import type { Actividad } from "../../../shared/api/api";
 import { randomUUID } from "../../../shared/utils/uuid";
 import { responderActividad } from "../../activities/activities.api";
 import { playSound } from "../../../lib/audio";
 import { Boton } from "../../../componentes/ui/boton";
+import type { ResultadoCompletarActividad } from "./actividad-wrapper";
 
 type ResultadoRespuesta = Awaited<ReturnType<typeof responderActividad>>;
 
@@ -33,7 +34,10 @@ export function obtenerTextoRetroalimentacion(
 
 type Props = {
   actividad: Actividad;
-  onComplete?: (actividadId: string, xp?: number) => void;
+  onComplete?: (
+    actividadId: string,
+    xp?: number,
+  ) => void | ResultadoCompletarActividad | Promise<void | ResultadoCompletarActividad>;
 };
 
 export function OpcionMultipleServidor({ actividad, onComplete }: Props) {
@@ -135,7 +139,7 @@ export function OpcionMultipleServidor({ actividad, onComplete }: Props) {
             type="button"
             disabled={respuestaMutation.isPending || respondida}
             onClick={() => responder(opcion.id)}
-            className={`flex w-full items-center gap-3 rounded-xl border-2 p-4 text-left transition-all disabled:cursor-default ${clases}`}
+            className={`flex min-h-[48px] w-full items-center gap-3 rounded-xl border-2 p-4 text-left text-base transition-all disabled:cursor-default ${clases}`}
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-sm font-black text-violet-700 shadow-sm dark:bg-slate-700 dark:text-violet-300">
               {opcion.etiqueta ?? opcion.orden}
@@ -155,7 +159,7 @@ export function OpcionMultipleServidor({ actividad, onComplete }: Props) {
               ? respuestaMutation.error.message
               : "No se pudo verificar la respuesta."}
           </span>
-          <Boton variante="contorno" tamano="pequeno" onClick={reintentar}>
+          <Boton variante="contorno" tamano="mediano" onClick={reintentar}>
             <RotateCcw size={15} /> Reintentar
           </Boton>
         </div>
@@ -165,20 +169,32 @@ export function OpcionMultipleServidor({ actividad, onComplete }: Props) {
         <div
           className={`mt-2 rounded-2xl border p-4 ${
             resultado.resultado.correcta
-              ? "border-green-300 bg-green-50/90 text-green-800 dark:border-green-800 dark:bg-green-950/60 dark:text-green-200"
-              : "border-red-300 bg-red-50/90 text-red-800 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200"
+              ? "border-green-300 bg-green-50/90 text-green-900 dark:border-green-800 dark:bg-green-950/60 dark:text-green-100"
+              : "border-red-300 bg-red-50/90 text-red-900 dark:border-red-800 dark:bg-red-950/60 dark:text-red-100"
           }`}
         >
-          <p
-            className={`text-base font-black ${
-              resultado.resultado.correcta
-                ? "text-green-800 dark:text-green-200"
-                : "text-red-800 dark:text-red-200"
-            }`}
-          >
-            {resultado.resultado.correcta ? "¡Correcto!" : "Respuesta incorrecta"}
-          </p>
-          <p className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p
+              className={`text-base font-black ${
+                resultado.resultado.correcta
+                  ? "text-green-900 dark:text-green-100"
+                  : "text-red-900 dark:text-red-100"
+              }`}
+            >
+              {resultado.resultado.correcta ? "¡Correcto!" : "Respuesta incorrecta"}
+            </p>
+            {resultado.resultado.correcta ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900 dark:bg-amber-950/80 dark:text-amber-200">
+                <Trophy size={14} aria-hidden="true" />
+                {"offline" in resultado && resultado.offline
+                  ? "Guardado sin conexión · XP pendiente de sincronizar"
+                  : resultado.resultado.xp_otorgada > 0
+                    ? `+${resultado.resultado.xp_otorgada} XP ganados`
+                    : "Repaso completado · XP ya otorgado"}
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1.5 text-sm sm:text-base font-medium text-slate-700 dark:text-slate-200">
             {obtenerTextoRetroalimentacion(
               resultado.resultado.retroalimentacion,
               resultado.resultado.correcta,
@@ -186,7 +202,7 @@ export function OpcionMultipleServidor({ actividad, onComplete }: Props) {
             )}
           </p>
           {!resultado.resultado.correcta ? (
-            <Boton variante="contorno" tamano="pequeno" onClick={reintentar} className="mt-3">
+            <Boton variante="contorno" tamano="mediano" onClick={reintentar} className="mt-3">
               <RotateCcw size={15} />
               Intentar otra vez
             </Boton>

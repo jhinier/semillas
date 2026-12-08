@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { solicitarConfirmacion } from "../componentes/ui/dialogo-confirmacion-global";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -715,12 +716,15 @@ function AdminActivitiesPage() {
                             type="button"
                             role="menuitem"
                             className="activity-library-row__delete"
-                            onClick={() => {
+                            onClick={async () => {
                               setOpenMenuId(null);
                               if (
-                                window.confirm(
-                                  `¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`,
-                                )
+                                await solicitarConfirmacion({
+                                  titulo: "Eliminar actividad",
+                                  mensaje: `¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`,
+                                  textoConfirmar: "Eliminar",
+                                  variante: "peligro",
+                                })
                               ) {
                                 deleteMutation.mutate(activity.id);
                               }
@@ -868,12 +872,15 @@ function AdminActivitiesPage() {
                             type="button"
                             role="menuitem"
                             className="activity-library-row__delete"
-                            onClick={() => {
+                            onClick={async () => {
                               setOpenMenuId(null);
                               if (
-                                window.confirm(
-                                  `¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`,
-                                )
+                                await solicitarConfirmacion({
+                                  titulo: "Eliminar actividad",
+                                  mensaje: `¿Eliminar “${activity.titulo}”? Esta acción no se puede deshacer.`,
+                                  textoConfirmar: "Eliminar",
+                                  variante: "peligro",
+                                })
                               ) {
                                 deleteMutation.mutate(activity.id);
                               }

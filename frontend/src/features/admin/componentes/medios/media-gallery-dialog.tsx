@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -7,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   Check,
   Expand,
@@ -20,14 +22,23 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 
-import type { RecursoMultimedia } from "../../../media/media.api";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
+import { obtenerMensajeErrorApi } from "@/shared/api/api";
+import { ErrorApi } from "@/shared/api/error-api";
+import {
+  eliminarRecursoMultimedia,
+  obtenerRecursoMultimedia,
+  type DetalleRecursoMultimedia,
+  type RecursoMultimedia,
+} from "../../../media/media.api";
 import {
   useResolvedMediaUrl,
   obtenerIlustracionFallback,
 } from "../../../media/use-resolved-media-url";
 
-type TipoSeleccionable = "imagen" | "audio" | "video";
+type TipoSeleccionable = "imagen" | "icono" | "audio" | "video";
 type TipoFiltro = TipoSeleccionable | "todos";
 type InspectorMode = "details" | "upload";
 
@@ -45,22 +56,26 @@ type MediaGalleryDialogProps = {
     file: File,
     metadata: { titulo: string; textoAlternativo: string },
   ) => void | Promise<void>;
+  onResourceDeleted?: (resourceId: string) => void;
 };
 
 const etiquetasTipo: Record<TipoSeleccionable, string> = {
-  imagen: "Imágenes",
+  imagen: "Imágenes de temas",
+  icono: "Insignias",
   video: "Videos",
   audio: "Audios",
 };
 
 const acceptByType: Record<TipoSeleccionable, string> = {
   imagen: "image/jpeg,image/png,image/webp",
+  icono: "image/jpeg,image/png,image/webp",
   audio: "audio/mpeg,audio/aac,audio/ogg,audio/webm",
   video: "video/mp4,video/webm",
 };
 
 const maxFileSizeByType: Record<TipoSeleccionable, number> = {
   imagen: 5 * 1024 * 1024,
+  icono: 5 * 1024 * 1024,
   audio: 20 * 1024 * 1024,
   video: 50 * 1024 * 1024,
 };
@@ -76,7 +91,9 @@ export function MediaGalleryDialog({
   onRemove,
   onSelect,
   onUpload,
+  onResourceDeleted,
 }: MediaGalleryDialogProps) {
+  const queryClient = useContext(QueryClientContext);
   const dialogRef = useRef<HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -98,6 +115,8 @@ export function MediaGalleryDialog({
   const [isDragging, setIsDragging] = useState(false);
   const [expandedImageUrl, setExpandedImageUrl] = useState<string | null>(null);
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   closeRef.current = onClose;
   expandedImageRef.current = expandedImageUrl;
@@ -188,14 +207,16 @@ export function MediaGalleryDialog({
   const availableResources = useMemo(
     () =>
       resources
-        .filter((resource) =>
-          acceptedTypes.includes(resource.tipo as TipoSeleccionable),
+        .filter(
+          (resource) =>
+            !deletedIds.has(resource.id) &&
+            acceptedTypes.includes(resource.tipo as TipoSeleccionable),
         )
         .sort(
           (a, b) =>
             new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime(),
         ),
-    [acceptedTypesKey, resources],
+    [acceptedTypesKey, deletedIds, resources],
   );
 
   const countsByType = useMemo(
@@ -207,7 +228,7 @@ export function MediaGalleryDialog({
           ).length;
           return counts;
         },
-        { imagen: 0, audio: 0, video: 0 },
+        { imagen: 0, icono: 0, audio: 0, video: 0 },
       ),
     [acceptedTypesKey, availableResources],
   );
@@ -241,8 +262,8 @@ export function MediaGalleryDialog({
   if (!open) return null;
 
   const accept = acceptedTypes.map((type) => acceptByType[type]).join(",");
-  const selectedFileType = file ? getSelectableFileType(file) : null;
-  const requiresAltText = selectedFileType === "imagen";
+  const selectedFileType = file ? getSelectableFileType(file, acceptedTypes) : null;
+  const requiresAltText = selectedFileType === "imagen" || selectedFileType === "icono";
   const canUpload = Boolean(
     file &&
       !uploadError &&
@@ -261,7 +282,7 @@ export function MediaGalleryDialog({
   const handleFileChange = (selectedFile: File | undefined) => {
     if (!selectedFile) return;
 
-    const fileType = getSelectableFileType(selectedFile);
+    const fileType = getSelectableFileType(selectedFile, acceptedTypes);
     if (!fileType || !acceptedTypes.includes(fileType)) {
       setUploadError(
         `El formato del archivo «${selectedFile.name}» no es compatible con este campo. Usa ${getAcceptedTypesHelp(acceptedTypes)}.`,
@@ -323,7 +344,91 @@ export function MediaGalleryDialog({
   };
 
   const handleClose = () => {
-    if (!isUploading) closeRef.current();
+    if (!isUploading && !deletingId) closeRef.current();
+  };
+
+  const handleDeleteResource = async (resource: RecursoMultimedia) => {
+    if (deletingId || isUploading) return;
+    setDeletingId(resource.id);
+
+    const construirMensajeEnUso = (detalle: DetalleRecursoMultimedia | null) => {
+      if (detalle && detalle.uso_total > 0) {
+        const lineas = (detalle.usos ?? [])
+          .slice(0, 5)
+          .map((uso) => `• ${uso.contexto}: ${uso.titulo}`);
+        return [
+          `Este recurso se usa en ${detalle.uso_total} ${detalle.uso_total === 1 ? "lugar" : "lugares"}:`,
+          ...lineas,
+          "Se quitará de esos lugares y se eliminará definitivamente.",
+        ].join("\n");
+      }
+      return "Este recurso se usa en uno o más contenidos. Se quitará de esos lugares y se eliminará definitivamente.";
+    };
+
+    try {
+      const detalle = await obtenerRecursoMultimedia(resource.id).catch(() => null);
+      const enUso = Boolean(detalle && detalle.uso_total > 0);
+
+      if (enUso) {
+        const confirmado = await solicitarConfirmacion({
+          titulo: "Eliminar recurso en uso",
+          mensaje: construirMensajeEnUso(detalle),
+          textoConfirmar: "Desvincular y eliminar",
+          variante: "peligro",
+        });
+        if (!confirmado) return;
+        await eliminarRecursoMultimedia(resource.id, { forzar: true });
+      } else {
+        const confirmado = await solicitarConfirmacion({
+          titulo: "Eliminar recurso",
+          mensaje: `¿Eliminar «${resource.titulo || "este recurso"}» de la biblioteca? Esta acción no se puede deshacer.`,
+          textoConfirmar: "Eliminar",
+          variante: "peligro",
+        });
+        if (!confirmado) return;
+
+        try {
+          await eliminarRecursoMultimedia(resource.id);
+        } catch (error) {
+          if (error instanceof ErrorApi && error.status === 409) {
+            const detalleFresco = await obtenerRecursoMultimedia(resource.id).catch(() => null);
+            const confirmarForzar = await solicitarConfirmacion({
+              titulo: "Eliminar recurso en uso",
+              mensaje: construirMensajeEnUso(detalleFresco),
+              textoConfirmar: "Desvincular y eliminar",
+              variante: "peligro",
+            });
+            if (!confirmarForzar) return;
+            await eliminarRecursoMultimedia(resource.id, { forzar: true });
+          } else {
+            throw error;
+          }
+        }
+      }
+
+      setDeletedIds((prev) => {
+        const next = new Set(prev);
+        next.add(resource.id);
+        return next;
+      });
+      toast.success("Recurso eliminado");
+      if (pendingResourceId === resource.id) {
+        setPendingResourceId(null);
+      }
+      onResourceDeleted?.(resource.id);
+      if (resource.id === selectedResourceId) {
+        onRemove();
+      }
+      if (queryClient) {
+        void queryClient.invalidateQueries({ queryKey: ["admin"] });
+        void queryClient.invalidateQueries({ queryKey: ["media"] });
+        void queryClient.invalidateQueries({ queryKey: ["logros"] });
+      }
+    } catch (error) {
+      toast.error(obtenerMensajeErrorApi(error));
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -404,50 +509,35 @@ export function MediaGalleryDialog({
                 ) : null}
               </label>
 
-              <button
-                type="button"
-                className="media-library-upload-shortcut"
-                onClick={() => {
-                  if (fileInputRef.current) {
-                    fileInputRef.current.value = "";
-                    fileInputRef.current.click();
-                  }
-                  setInspectorMode("upload");
-                }}
-              >
-                <Upload size={16} />
-                Subir recurso
-              </button>
+              <p className="media-library-results-count" aria-live="polite">
+                {visibleResources.length === 1
+                  ? "1 resultado"
+                  : `${visibleResources.length} resultados`}
+              </p>
 
-              <div
-                className="media-library-type-tabs"
-                aria-label="Filtrar por tipo de recurso"
-              >
-                {acceptedTypes.length > 1 ? (
+              {acceptedTypes.length > 1 ? (
+                <div
+                  className="media-library-type-tabs"
+                  aria-label="Filtrar por tipo de recurso"
+                >
                   <FilterButton
                     active={selectedType === "todos"}
                     label="Todos"
                     count={availableResources.length}
                     onClick={() => setSelectedType("todos")}
                   />
-                ) : null}
 
-                {acceptedTypes.map((type) => (
-                  <FilterButton
-                    key={type}
-                    active={selectedType === type}
-                    label={etiquetasTipo[type]}
-                    count={countsByType[type]}
-                    onClick={() => setSelectedType(type)}
-                  />
-                ))}
-              </div>
-
-              <p className="media-library-results-count" aria-live="polite">
-                {visibleResources.length === 1
-                  ? "1 resultado"
-                  : `${visibleResources.length} resultados`}
-              </p>
+                  {acceptedTypes.map((type) => (
+                    <FilterButton
+                      key={type}
+                      active={selectedType === type}
+                      label={etiquetasTipo[type]}
+                      count={countsByType[type]}
+                      onClick={() => setSelectedType(type)}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
 
             {visibleResources.length ? (
@@ -524,13 +614,7 @@ export function MediaGalleryDialog({
                 role="tab"
                 aria-selected={inspectorMode === "upload"}
                 className={inspectorMode === "upload" ? "is-active" : ""}
-                onClick={() => {
-                  setInspectorMode("upload");
-                  if (fileInputRef.current) {
-                    fileInputRef.current.value = "";
-                    fileInputRef.current.click();
-                  }
-                }}
+                onClick={() => setInspectorMode("upload")}
               >
                 Subir nuevo
               </button>
@@ -539,7 +623,10 @@ export function MediaGalleryDialog({
             {inspectorMode === "details" ? (
               <ResourceDetails
                 resource={pendingResource}
+                isDeleting={Boolean(pendingResource && deletingId === pendingResource.id)}
+                disabled={isUploading || Boolean(deletingId)}
                 onExpand={setExpandedImageUrl}
+                onDelete={(item) => void handleDeleteResource(item)}
               />
             ) : (
               <UploadPanel
@@ -670,10 +757,16 @@ function FilterButton({
 
 function ResourceDetails({
   resource,
+  isDeleting,
+  disabled,
   onExpand,
+  onDelete,
 }: {
   resource: RecursoMultimedia | null;
+  isDeleting: boolean;
+  disabled: boolean;
   onExpand: (url: string) => void;
+  onDelete: (resource: RecursoMultimedia) => void;
 }) {
   if (!resource) {
     return (
@@ -722,6 +815,25 @@ function ResourceDetails({
           <dd>{formatDate(resource.creado_en)}</dd>
         </div>
       </dl>
+
+      <div className="media-library-details__danger">
+        <button
+          type="button"
+          className="media-library-delete-button"
+          disabled={disabled || isDeleting}
+          onClick={() => onDelete(resource)}
+        >
+          {isDeleting ? (
+            <Loader2 size={15} className="animate-spin" />
+          ) : (
+            <Trash2 size={15} />
+          )}
+          {isDeleting ? "Eliminando..." : "Eliminar de la biblioteca"}
+        </button>
+        <p className="media-library-details__danger-hint">
+          Quitar recurso actual solo lo desasigna; eliminar lo borra de la biblioteca.
+        </p>
+      </div>
     </section>
   );
 }
@@ -941,18 +1053,21 @@ function MediaPreview({
   alt: string;
   onExpand: (url: string) => void;
 }) {
+  const esImagen = tipo === "imagen" || tipo === "icono";
   const resolved = useResolvedMediaUrl({
     resourceId: resourceId ?? null,
     rawUrl: url,
     fallbackHint: fallbackHint || alt,
-    useFallbackOnError: tipo === "imagen",
+    useFallbackOnError: esImagen,
   });
 
-  const finalUrl = resolved.src || (tipo === "imagen" ? obtenerIlustracionFallback(fallbackHint || alt) : url);
+  const finalUrl = resolved.src || (esImagen ? obtenerIlustracionFallback(fallbackHint || alt) : url);
 
-  if (tipo === "imagen") {
+  if (esImagen) {
     return (
-      <div className="media-library-preview media-library-preview--image">
+      <div
+        className={`media-library-preview media-library-preview--image ${tipo === "icono" ? "media-library-preview--icono" : ""}`}
+      >
         <img
           src={finalUrl}
           alt={alt}
@@ -1021,19 +1136,22 @@ function ImageViewer({ url, onClose }: { url: string; onClose: () => void }) {
 }
 
 function MediaThumbnail({ resource }: { resource: RecursoMultimedia }) {
+  const esImagen = resource.tipo === "imagen" || resource.tipo === "icono";
   const resolved = useResolvedMediaUrl({
     resourceId: resource.id,
     rawUrl: resource.url_publica,
     fallbackHint: resource.titulo || resource.texto_alternativo,
-    useFallbackOnError: resource.tipo === "imagen",
+    useFallbackOnError: esImagen,
   });
 
-  if (resource.tipo === "imagen") {
+  if (esImagen) {
     const thumbSrc =
       resolved.src ||
       obtenerIlustracionFallback(resource.titulo || resource.texto_alternativo);
     return (
-      <span className="media-library-card__thumbnail">
+      <span
+        className={`media-library-card__thumbnail ${resource.tipo === "icono" ? "media-library-card__thumbnail--icono" : ""}`}
+      >
         <img
           src={thumbSrc}
           alt=""
@@ -1060,15 +1178,24 @@ function MediaThumbnail({ resource }: { resource: RecursoMultimedia }) {
   );
 }
 
-function getSelectableFileType(file: File): TipoSeleccionable | null {
-  if (file.type.startsWith("image/")) return "imagen";
+function getSelectableFileType(
+  file: File,
+  acceptedTypes: TipoSeleccionable[] = [],
+): TipoSeleccionable | null {
+  if (file.type.startsWith("image/")) {
+    if (acceptedTypes.includes("icono") && !acceptedTypes.includes("imagen")) {
+      return "icono";
+    }
+    return "imagen";
+  }
   if (file.type.startsWith("audio/")) return "audio";
   if (file.type.startsWith("video/")) return "video";
   return null;
 }
 
 function getTypeLabel(type: RecursoMultimedia["tipo"]) {
-  if (type === "imagen") return "Imagen";
+  if (type === "imagen") return "Imagen de tema";
+  if (type === "icono") return "Insignia";
   if (type === "audio") return "Audio";
   if (type === "video") return "Video";
   return "Documento";
@@ -1076,7 +1203,7 @@ function getTypeLabel(type: RecursoMultimedia["tipo"]) {
 
 function getAcceptedTypesHelp(types: TipoSeleccionable[]) {
   const formats = types.flatMap((type) => {
-    if (type === "imagen") return ["JPG", "PNG", "WebP"];
+    if (type === "imagen" || type === "icono") return ["JPG", "PNG", "WebP"];
     if (type === "audio") return ["MP3", "AAC", "OGG"];
     return ["MP4", "WebM"];
   });

@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { obtenerMiPerfil } from "../features/perfil/profile.api";
+import { obtenerMiPerfil, reclamarCuentaInvitada } from "../features/perfil/profile.api";
 import { obtenerRutaPostLogin } from "../shared/auth/post-login";
 import { sincronizarSesionAutenticada } from "../shared/auth/supabase";
+import { sessionStorageApi } from "../shared/api/session";
+import { migrarInvitadoSiCorresponde } from "../features/auth/migracion-invitado";
 import { queryClient } from "../app/query-client";
 import { notificarErrorVisible } from "../shared/feedback/error-feedback";
 
@@ -17,6 +19,18 @@ type ResolverRedireccionAuthCallbackDependencias = {
   obtenerMiPerfil: typeof obtenerMiPerfil;
 };
 
+function consumirRedirectGuardado(): string | null {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    const raw = sessionStorage.getItem("semillas_auth_redirect");
+    sessionStorage.removeItem("semillas_auth_redirect");
+    if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 export async function resolverRedireccionAuthCallback({
   estaActivo,
   navegar,
@@ -25,14 +39,35 @@ export async function resolverRedireccionAuthCallback({
 }: ResolverRedireccionAuthCallbackDependencias) {
   try {
     await sincronizarSesionAutenticada();
+    await migrarInvitadoSiCorresponde({
+      guestUserId: sessionStorageApi.getGuestUserId(),
+      accessToken: sessionStorageApi.getAccessToken(),
+      vincularCuenta: reclamarCuentaInvitada,
+      limpiarSesionInvitado: () => sessionStorageApi.clearGuestSession(),
+    }).catch(() => {
+      sessionStorageApi.clearGuestSession();
+    });
+    queryClient.removeQueries({ queryKey: ["me"] });
+
     const respuestaPerfil = await queryClient.ensureQueryData({
       queryKey: ["me"],
       queryFn: obtenerMiPerfil,
     });
-    const destino = obtenerRutaPostLogin(respuestaPerfil.perfil, respuestaPerfil.usuario);
+    const destinoPorRol = obtenerRutaPostLogin(respuestaPerfil.perfil, respuestaPerfil.usuario);
+    const redirectGuardado = consumirRedirectGuardado();
+    const destino =
+      redirectGuardado &&
+      redirectGuardado !== "/onboarding" &&
+      (!redirectGuardado.startsWith("/admin") || respuestaPerfil.usuario?.rol === "administrador")
+        ? redirectGuardado
+        : destinoPorRol;
 
     if (estaActivo()) {
-      navegar({ to: destino, replace: true });
+      if (destino.includes("?") && typeof window !== "undefined") {
+        window.location.replace(destino);
+      } else {
+        navegar({ to: destino, replace: true });
+      }
     }
   } catch (error) {
     notificarErrorVisible({

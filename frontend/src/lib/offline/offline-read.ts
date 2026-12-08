@@ -43,8 +43,7 @@ export async function obtenerActividadesLocalesPorTema(serverId: string, grupoEd
     mapearActividadLocal(actividad, serverIdFinal, pasoServerPorLocal),
   );
   if (grupoEdadId) {
-    const filtradas = mapeadas.filter((a) => !a.grupo_edad_id || a.grupo_edad_id === grupoEdadId);
-    if (filtradas.length > 0) return filtradas;
+    return mapeadas.filter((a) => !a.grupo_edad_id || a.grupo_edad_id === grupoEdadId);
   }
   return mapeadas;
 }
@@ -144,10 +143,9 @@ function mapearPasoLocal(local: PasoLocal, temaServerId: string, grupoEdadId?: s
     datos_extra: contenido.datosExtra,
   }));
 
-  const contenidosFiltrados =
-    grupoEdadId && todosContenidos.some((c) => c.grupo_edad_id === grupoEdadId)
-      ? todosContenidos.filter((c) => c.grupo_edad_id === grupoEdadId)
-      : todosContenidos;
+  const contenidosFiltrados = grupoEdadId
+    ? todosContenidos.filter((c) => c.grupo_edad_id === grupoEdadId)
+    : todosContenidos;
 
   const todasPreguntas = local.preguntas.map((pregunta) => ({
     id: pregunta.id,
@@ -156,10 +154,9 @@ function mapearPasoLocal(local: PasoLocal, temaServerId: string, grupoEdadId?: s
     orden: pregunta.orden,
   }));
 
-  const preguntasFiltradas =
-    grupoEdadId && todasPreguntas.some((p) => p.grupo_edad_id === grupoEdadId)
-      ? todasPreguntas.filter((p) => p.grupo_edad_id === grupoEdadId)
-      : todasPreguntas;
+  const preguntasFiltradas = grupoEdadId
+    ? todasPreguntas.filter((p) => p.grupo_edad_id === grupoEdadId)
+    : todasPreguntas;
 
   return {
     id: local.serverId ?? local.localId,

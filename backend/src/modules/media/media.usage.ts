@@ -1,7 +1,7 @@
 import type { FuenteUsoMedia } from "./media.repository";
 
 export type UsoRecursoMedia = {
-  tipo: "tema" | "senda" | "paso" | "actividad";
+  tipo: "tema" | "senda" | "paso" | "actividad" | "logro";
   entidad_id: string;
   titulo: string;
   contexto: string;
@@ -22,6 +22,54 @@ function encontrarRutasConId(valor: unknown, id: string, ruta = ""): string[] {
     );
   }
   return [];
+}
+
+export function limpiarReferenciasRecurso(
+  valor: unknown,
+  id: string,
+): { valor: unknown; cambiado: boolean } {
+  if (typeof valor === "string") {
+    if (valor === id) return { valor: null, cambiado: true };
+    if (valor.includes(`/media/${id}/`)) return { valor: "", cambiado: true };
+    return { valor, cambiado: false };
+  }
+
+  if (Array.isArray(valor)) {
+    let cambiado = false;
+    const copia = valor.map((item) => {
+      const res = limpiarReferenciasRecurso(item, id);
+      if (res.cambiado) cambiado = true;
+      return res.valor;
+    });
+    return { valor: copia, cambiado };
+  }
+
+  if (valor && typeof valor === "object") {
+    const entrada = valor as Record<string, unknown>;
+    const copia: Record<string, unknown> = {};
+    let cambiado = false;
+    const clavesHermanasALimpiar: string[] = [];
+
+    for (const [clave, item] of Object.entries(entrada)) {
+      if (clave.endsWith("_recurso_id") && item === id) {
+        clavesHermanasALimpiar.push(clave.replace(/_recurso_id$/, ""));
+      }
+      const res = limpiarReferenciasRecurso(item, id);
+      if (res.cambiado) cambiado = true;
+      copia[clave] = res.valor;
+    }
+
+    for (const claveHermana of clavesHermanasALimpiar) {
+      if (typeof copia[claveHermana] === "string") {
+        copia[claveHermana] = "";
+        cambiado = true;
+      }
+    }
+
+    return { valor: copia, cambiado };
+  }
+
+  return { valor, cambiado: false };
 }
 
 export function construirUsosRecurso(
@@ -105,6 +153,18 @@ export function construirUsosRecurso(
       contexto: `Configuración de actividad (${rutas.join(", ")})`,
       tema_id: actividad.tema_id,
       href: `/admin/temas/${actividad.tema_id}/activities`,
+    });
+  }
+
+  for (const logro of fuentes.logros ?? []) {
+    if (!logro.url_icono || !logro.url_icono.includes(id)) continue;
+    usos.push({
+      tipo: "logro",
+      entidad_id: logro.id,
+      titulo: logro.nombre,
+      contexto: "Insignia de logro",
+      tema_id: null,
+      href: "/admin/logros",
     });
   }
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, LoaderCircle, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
 import { obtenerGruposEdad, GRUPOS_EDAD_OFFLINE } from "@/features/catalog/catalog.api";
+import { listarMisClubes } from "@/features/clubes/clubes.api";
 import { crearGamificacionOffline } from "@/features/gamification/gamification.api";
 import {
   actualizarPerfil,
@@ -54,6 +55,11 @@ function ProfilePage() {
     queryFn: obtenerMiProgreso,
     staleTime: 1000 * 60 * 3,
   });
+  const clubesQuery = useQuery({
+    queryKey: ["clubs", "mine"],
+    queryFn: listarMisClubes,
+    staleTime: 1000 * 60 * 3,
+  });
   const gruposEdadQuery = useQuery({
     queryKey: ["catalog", "age-groups"],
     queryFn: obtenerGruposEdad,
@@ -93,7 +99,7 @@ function ProfilePage() {
     id: usuario.id,
     usuario_id: usuario.id,
     apodo: usuario.nombre_visible || (usuario.rol === "administrador" ? "Administrador" : "Semillero"),
-    grupo_edad_id: usuario.rol === "administrador" ? null : "semillas",
+    grupo_edad_id: null,
     url_avatar: null,
     clave_avatar: "1",
     prefiere_audio: true,
@@ -115,7 +121,12 @@ function ProfilePage() {
   async function linkGoogle() {
     try {
       if (esInvitado) {
-        await iniciarSesionGoogle(`${window.location.origin}/app/perfil?seccion=resumen`);
+        try {
+          sessionStorage.setItem("semillas_auth_redirect", "/app/perfil?seccion=resumen");
+        } catch {
+          // ignorar
+        }
+        await iniciarSesionGoogle(`${window.location.origin}/auth/callback`);
         return;
       }
       await vincularGoogle();
@@ -165,8 +176,10 @@ function ProfilePage() {
     <ProfileDashboard
       usuario={usuario}
       perfil={perfil}
-      gamificacion={gamificacionQuery.data ?? crearGamificacionOffline()}
+      gamificacion={gamificacionQuery.data}
       progreso={progresoQuery.data ?? { progresos_tema: [], progresos_actividad: [] }}
+      clubes={clubesQuery.data ?? []}
+      cargandoClubes={clubesQuery.isLoading}
       gruposEdad={
         gruposEdadQuery.data?.length
           ? gruposEdadQuery.data
@@ -181,6 +194,7 @@ function ProfilePage() {
       onVincularGoogle={() => void linkGoogle()}
       onVincularCorreo={linkCorreo}
       onVerLogros={() => void navigate({ to: "/app/logros" })}
+      onVerClubes={() => void navigate({ to: "/app/clubes" })}
       onEmpezarTema={() => void navigate({ to: "/app/temas" })}
       onCerrarSesion={() => void handleLogout()}
     />

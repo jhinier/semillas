@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
@@ -16,6 +16,7 @@ import {
 
 import type { ActividadAdmin } from "../../admin.api";
 import { FASES_CRECER } from "@/features/crecer/crecer-fases";
+import { renderizarEnCapaModalAdmin, useContenedorModalAdmin } from "../admin-modal-portal";
 import { getActivityTypeDefinition } from "./activity-type-catalog";
 
 export interface MethodologyStepItem {
@@ -84,6 +85,18 @@ export function MethodologyActivitiesPanel({
     activeStepCode || FASES_CRECER[0]?.codigo || "conectar",
   );
   const [selectedTypeId, setSelectedTypeId] = useState<string>("");
+  const contenedorModal = useContenedorModalAdmin();
+
+  useEffect(() => {
+    if (!pickerOpen || typeof window === "undefined") return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [pickerOpen]);
 
   const orderedActivities = useMemo(
     () => [...activities].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0)),
@@ -221,133 +234,154 @@ export function MethodologyActivitiesPanel({
         </div>
       </div>
 
-      {pickerOpen && activityTypes.length > 0 ? (
-        <div
-          role="region"
-          aria-label="Elegir fase CRECER y tipo de actividad"
-          className="mt-4 rounded-2xl border-2 border-violet-300 bg-violet-50/55 p-4 shadow-sm dark:border-violet-500/50 dark:bg-violet-950/25"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="admin-eyebrow">Nueva actividad en la metodología</span>
-              <h3 className="mt-0.5 text-base font-black text-slate-900 dark:text-slate-100">
-                Elige de qué fase CRECER es y qué actividad quieres agregar
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPickerOpen(false)}
-              aria-label="Cerrar selector de fase y actividad"
-              className="admin-icon-button !h-8 !w-8"
+      {pickerOpen && activityTypes.length > 0
+        ? renderizarEnCapaModalAdmin(
+            <div
+              className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setPickerOpen(false);
+                }
+              }}
             >
-              <X size={16} />
-            </button>
-          </div>
-
-          <div className="mt-3">
-            <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              1. ¿En qué fase de CRECER va esta actividad?
-            </span>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              {phasesWithActivities.phases.map((phase) => {
-                const isSelected = phase.codigo === selectedPhaseCode;
-                return (
-                  <button
-                    key={phase.codigo}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedPhaseCode(phase.codigo)}
-                    className={`flex flex-col items-start rounded-xl border p-2.5 text-left text-xs transition ${
-                      isSelected
-                        ? "border-violet-600 bg-violet-600 text-white shadow-sm"
-                        : "border-slate-200 bg-white text-slate-800 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    }`}
-                  >
-                    <span className="font-black">
-                      {phase.numero}. {phase.nombre}
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="quick-activity-picker-title"
+                className="flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-700">
+                  <div>
+                    <span className="admin-eyebrow">
+                      Nueva actividad {selectedPhaseForPicker ? `· Fase ${selectedPhaseForPicker.numero}: ${selectedPhaseForPicker.nombre}` : ""}
                     </span>
-                    <small
-                      className={`mt-0.5 text-[11px] font-semibold ${
-                        isSelected
-                          ? "text-violet-100"
-                          : phase.items.length === 0
-                            ? "text-amber-700 dark:text-amber-300"
-                            : "text-emerald-700 dark:text-emerald-300"
-                      }`}
+                    <h3
+                      id="quick-activity-picker-title"
+                      className="mt-0.5 text-lg font-black text-slate-900 dark:text-slate-100"
                     >
-                      {phase.items.length === 0
-                        ? "Sin actividad"
-                        : `${phase.items.length} ${phase.items.length === 1 ? "actividad" : "actividades"}`}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              2. ¿Qué tipo de actividad quieres crear?
-            </span>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {activityTypes.map((type) => {
-                const def = getActivityTypeDefinition(type.codigo);
-                const Icon = def.icono;
-                const active =
-                  (selectedTypeId || activityTypes[0]?.id) === type.id;
-                return (
+                      Elige el tipo de actividad{selectedPhaseForPicker ? ` para ${selectedPhaseForPicker.nombre}` : ""}
+                    </h3>
+                  </div>
                   <button
-                    key={type.id}
                     type="button"
-                    aria-pressed={active}
-                    onClick={() => setSelectedTypeId(type.id)}
-                    className={`flex items-center gap-3 rounded-xl border p-2.5 text-left text-xs transition ${
-                      active
-                        ? "border-violet-600 bg-white ring-2 ring-violet-500/25 dark:border-violet-400 dark:bg-slate-900"
-                        : "border-slate-200 bg-white/90 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900/70"
-                    }`}
+                    onClick={() => setPickerOpen(false)}
+                    aria-label="Cerrar selector de fase y actividad"
+                    className="admin-icon-button !h-9 !w-9 shrink-0"
                   >
-                    <span
-                      className={`admin-activity-type-icon admin-activity-type-icon--${def.tono} !h-9 !w-9 shrink-0`}
-                    >
-                      <Icon size={17} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <strong className="block truncate font-extrabold text-slate-900 dark:text-slate-100">
-                        {type.nombre}
-                      </strong>
-                      <small className="line-clamp-1 block text-[11px] text-slate-500 dark:text-slate-400">
-                        {type.descripcion || def.descripcion}
-                      </small>
-                    </span>
-                    {active ? (
-                      <Check size={16} className="shrink-0 text-violet-600 dark:text-violet-300" />
-                    ) : null}
+                    <X size={17} />
                   </button>
-                );
-              })}
-            </div>
-          </div>
+                </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-violet-200/80 pt-3 dark:border-violet-800/60">
-            <button
-              type="button"
-              className="admin-secondary-button !min-h-[2.35rem] !px-3.5 !py-1.5 text-xs"
-              onClick={() => setPickerOpen(false)}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="admin-primary-button !min-h-[2.35rem] !px-4 !py-1.5 text-xs"
-              onClick={confirmQuickCreator}
-            >
-              Continuar en {selectedPhaseForPicker?.nombre ?? "esta fase"}{" "}
-              <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>
-      ) : null}
+                <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                  <div>
+                    <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      1. ¿En qué fase de CRECER va esta actividad?
+                    </span>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {phasesWithActivities.phases.map((phase) => {
+                        const isSelected = phase.codigo === selectedPhaseCode;
+                        return (
+                          <button
+                            key={phase.codigo}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => setSelectedPhaseCode(phase.codigo)}
+                            className={`flex flex-col items-start rounded-xl border p-2.5 text-left text-xs transition ${
+                              isSelected
+                                ? "border-violet-600 bg-violet-600 text-white shadow-sm"
+                                : "border-slate-200 bg-slate-50 text-slate-800 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            }`}
+                          >
+                            <span className="font-black">
+                              {phase.numero}. {phase.nombre}
+                            </span>
+                            <small
+                              className={`mt-0.5 text-[11px] font-semibold ${
+                                isSelected
+                                  ? "text-violet-100"
+                                  : phase.items.length === 0
+                                    ? "text-amber-700 dark:text-amber-300"
+                                    : "text-emerald-700 dark:text-emerald-300"
+                              }`}
+                            >
+                              {phase.items.length === 0
+                                ? "Sin actividad"
+                                : `${phase.items.length} ${phase.items.length === 1 ? "actividad" : "actividades"}`}
+                            </small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      2. ¿Qué tipo de actividad quieres crear?
+                    </span>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {activityTypes.map((type) => {
+                        const def = getActivityTypeDefinition(type.codigo);
+                        const Icon = def.icono;
+                        const active =
+                          (selectedTypeId || activityTypes[0]?.id) === type.id;
+                        return (
+                          <button
+                            key={type.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setSelectedTypeId(type.id)}
+                            className={`flex items-center gap-3 rounded-xl border p-3 text-left text-xs transition ${
+                              active
+                                ? "border-violet-600 bg-violet-50/60 ring-2 ring-violet-500/25 dark:border-violet-400 dark:bg-violet-950/35"
+                                : "border-slate-200 bg-white hover:border-violet-300 dark:border-slate-700 dark:bg-slate-800/70"
+                            }`}
+                          >
+                            <span
+                              className={`admin-activity-type-icon admin-activity-type-icon--${def.tono} !h-9 !w-9 shrink-0`}
+                            >
+                              <Icon size={17} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <strong className="block truncate font-extrabold text-slate-900 dark:text-slate-100">
+                                {type.nombre}
+                              </strong>
+                              <small className="line-clamp-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                                {type.descripcion || def.descripcion}
+                              </small>
+                            </span>
+                            {active ? (
+                              <Check size={16} className="shrink-0 text-violet-600 dark:text-violet-300" />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5 dark:border-slate-700 dark:bg-slate-950/60">
+                  <button
+                    type="button"
+                    className="admin-secondary-button !min-h-[2.45rem] !px-4 text-xs"
+                    onClick={() => setPickerOpen(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-primary-button !min-h-[2.45rem] !px-4 text-xs"
+                    onClick={confirmQuickCreator}
+                  >
+                    Continuar en {selectedPhaseForPicker?.nombre ?? "esta fase"}{" "}
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              </section>
+            </div>,
+            contenedorModal,
+          )
+        : null}
 
       <div className="mt-4 flex flex-col gap-3">
         {phasesWithActivities.phases.map((phase) => {

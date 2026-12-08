@@ -16,6 +16,7 @@ mock.module("../../shared/auth/supabase", () => ({
   iniciarSesionFacebook: iniciarSesionFacebookMock,
   registrarConCorreo: registrarConCorreoMock,
   iniciarSesionConCorreo: iniciarSesionConCorreoMock,
+  renovarSesionAutenticada: mock(async () => null),
 }));
 
 afterAll(() => {

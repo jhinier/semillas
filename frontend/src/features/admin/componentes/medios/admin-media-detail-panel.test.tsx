@@ -100,7 +100,7 @@ describe("AdminMediaDetailPanel", () => {
     expect(html).toContain("Ordena la historia");
     expect(html).toContain("Editar datos");
     expect(html).toContain("Reemplazar");
-    expect(html).toContain("No se puede eliminar · 2 usos");
+    expect(html).toContain("Desvincular y eliminar · 2 usos");
     expect(html).toContain('aria-label="Cerrar inspector"');
   });
 });

@@ -1,5 +1,5 @@
-import { Check, RotateCcw, Sparkles, X } from "lucide-react";
-import { useState } from "react";
+import { Check, RotateCcw, Sparkles, Trophy, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import type { Actividad } from "@/shared/api/api";
 import { QuizActividad } from "@/componentes/actividades/QuizActividad";
@@ -16,16 +16,38 @@ import { CompletarVersiculo } from "@/componentes/actividades/CompletarVersiculo
 import { ActividadVideo } from "@/componentes/actividades/ActividadVideo";
 import { ActividadCancion } from "@/componentes/actividades/ActividadCancion";
 import { useResolvedMediaUrl, tema1Img } from "@/features/media/use-resolved-media-url";
+import { normalizarConfiguracionActividadRaw } from "../utils/actividad-config";
 import { OpcionMultipleServidor } from "./opcion-multiple-servidor";
+
+export type ResultadoCompletarActividad = {
+  xp_otorgada?: number;
+  ya_completada?: boolean;
+  duplicado?: boolean;
+  offline?: boolean;
+};
 
 interface ActividadWrapperProps {
   actividad: Actividad;
-  onComplete: (actividadId: string, xp?: number) => void | Promise<void>;
+  onComplete: (
+    actividadId: string,
+    xp?: number,
+  ) => void | ResultadoCompletarActividad | Promise<void | ResultadoCompletarActividad>;
   mode?: "live" | "preview";
 }
 
 export function ActividadWrapper({ actividad, onComplete, mode = "live" }: ActividadWrapperProps) {
-  const config = (actividad.configuracion ?? {}) as Record<string, unknown>;
+  const [estadoCompletado, setEstadoCompletado] = useState<{
+    xpOtorgada: number;
+    yaCompletada: boolean;
+    offline: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    setEstadoCompletado(null);
+  }, [actividad.id]);
+
+  const config = normalizarConfiguracionActividadRaw(actividad.configuracion);
+  const actividadNormalizada: Actividad = { ...actividad, configuracion: config };
   const imagenRecursoId =
     (typeof config.imagen_recurso_id === "string" && config.imagen_recurso_id) ||
     (typeof config.recurso_id === "string" && config.recurso_id) ||
@@ -35,6 +57,8 @@ export function ActividadWrapper({ actividad, onComplete, mode = "live" }: Activ
     (typeof config.imagen === "string" && config.imagen) ||
     null;
   const codigo = (actividad.tipo_actividad?.codigo ?? "").toLowerCase();
+  const usaCuestionarioServidor =
+    codigo === "cuestionario" && Boolean(actividad.opciones?.length) && mode !== "preview";
 
   const mostrarImagenCabecera =
     codigo !== "rompecabezas" && Boolean(imagenRecursoId || imagenRawUrl);
@@ -46,12 +70,39 @@ export function ActividadWrapper({ actividad, onComplete, mode = "live" }: Activ
     useFallbackOnError: true,
   });
 
+  const handleCompleteWrapper = async (actividadId: string, xp?: number) => {
+    const res = await onComplete(actividadId, xp);
+    if (usaCuestionarioServidor) return res;
+    if (res && typeof res === "object") {
+      setEstadoCompletado({
+        xpOtorgada: res.xp_otorgada ?? 0,
+        yaCompletada: Boolean(res.ya_completada || res.duplicado),
+        offline: Boolean(res.offline),
+      });
+    } else {
+      const xpFallback = xp ?? actividad.xp_recompensa ?? 0;
+      setEstadoCompletado({
+        xpOtorgada: xpFallback,
+        yaCompletada: false,
+        offline: false,
+      });
+    }
+    return res;
+  };
+
   return (
     <article className={`crecer-activity-card ${mode === "preview" ? "crecer-activity-card--preview" : ""}`}>
       <header className="crecer-activity-card__header">
-        <span className="crecer-activity-card__badge">
-          {actividad.tipo_actividad?.nombre ?? "Actividad"}
-        </span>
+        <div className="crecer-activity-card__meta-row">
+          <span className="crecer-activity-card__badge">
+            {actividad.tipo_actividad?.nombre ?? "Actividad"}
+          </span>
+          {actividad.xp_recompensa > 0 ? (
+            <span className="crecer-activity-card__xp-badge">
+              <Trophy size={14} aria-hidden="true" />+{actividad.xp_recompensa} XP
+            </span>
+          ) : null}
+        </div>
         <h2>{actividad.titulo}</h2>
         {actividad.consigna ? <p>{actividad.consigna}</p> : null}
         {mostrarImagenCabecera && mediaCabecera.src ? (
@@ -66,7 +117,34 @@ export function ActividadWrapper({ actividad, onComplete, mode = "live" }: Activ
         ) : null}
       </header>
 
-      <ContenidoActividad key={actividad.id} actividad={actividad} onComplete={onComplete} mode={mode} />
+      <ContenidoActividad
+        key={actividad.id}
+        actividad={actividadNormalizada}
+        onComplete={handleCompleteWrapper}
+        mode={mode}
+      />
+
+      {estadoCompletado && !usaCuestionarioServidor ? (
+        <div
+          role="status"
+          className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm font-bold ${
+            estadoCompletado.offline
+              ? "border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-200"
+              : estadoCompletado.xpOtorgada > 0
+                ? "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+                : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            <Trophy size={16} aria-hidden="true" />
+            {estadoCompletado.offline
+              ? "Actividad completada sin conexión · Los puntos se sumarán al sincronizar."
+              : estadoCompletado.xpOtorgada > 0
+                ? `¡Actividad completada! Ganaste +${estadoCompletado.xpOtorgada} XP`
+                : "Repaso completado · Ya habías recibido los puntos de esta actividad."}
+          </span>
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -78,7 +156,7 @@ function RompecabezasConMedia({
   actividad: Actividad;
   onComplete: (actividadId: string, xp?: number) => void;
 }) {
-  const config = (actividad.configuracion ?? {}) as Record<string, unknown>;
+  const config = normalizarConfiguracionActividadRaw(actividad.configuracion);
   const resourceId =
     (typeof config.imagen_recurso_id === "string" && config.imagen_recurso_id) ||
     (typeof config.recurso_id === "string" && config.recurso_id) ||
@@ -95,11 +173,24 @@ function RompecabezasConMedia({
     useFallbackOnError: true,
   });
 
+  const ladoPorPiezas =
+    typeof config.piezas === "number" && Number.isFinite(config.piezas) && config.piezas >= 4
+      ? Math.max(2, Math.min(6, Math.round(Math.sqrt(config.piezas))))
+      : 3;
+  const filas =
+    typeof config.filas === "number" && Number.isFinite(config.filas) && config.filas >= 2
+      ? config.filas
+      : ladoPorPiezas;
+  const columnas =
+    typeof config.columnas === "number" && Number.isFinite(config.columnas) && config.columnas >= 2
+      ? config.columnas
+      : ladoPorPiezas;
+
   return (
     <Rompecabezas
       imagen={src || tema1Img}
-      filas={(config.filas as number) || 3}
-      columnas={(config.columnas as number) || 3}
+      filas={filas}
+      columnas={columnas}
       retroalimentacion={actividad.retroalimentacion ?? undefined}
       onComplete={() => onComplete(actividad.id, actividad.xp_recompensa || 0)}
     />
@@ -191,7 +282,7 @@ function ActividadGenericaInteractiva({
               setCompletada(true);
               onComplete(actividad.id, actividad.xp_recompensa || 10);
             }}
-            className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-violet-700"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-xl bg-[#6D28D9] px-5 py-3 text-sm sm:text-base font-bold text-white shadow-sm hover:bg-[#5B21B6]"
           >
             <Sparkles size={16} />
             Marcar actividad como completada

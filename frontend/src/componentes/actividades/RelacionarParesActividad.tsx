@@ -72,12 +72,6 @@ export function RelacionarParesActividad({
         izquierda: o.texto || `Concepto ${idx + 1}`,
         derecha: o.retroalimentacion || o.texto || `Definición ${idx + 1}`,
       }));
-    } else {
-      normalizados = [
-        { izquierda: "Dios Padre", derecha: "Creador que nos ama siempre" },
-        { izquierda: "Jesús el Hijo", derecha: "Salvador enviado por amor (Juan 3:16)" },
-        { izquierda: "Espíritu Santo", derecha: "Consolador que habita en nosotros" },
-      ];
     }
 
     const paresConId = normalizados.map((p, index) => ({

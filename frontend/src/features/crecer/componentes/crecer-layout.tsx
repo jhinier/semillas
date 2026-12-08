@@ -7,7 +7,6 @@ import {
   Check,
   CloudOff,
   Lock,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -15,13 +14,9 @@ import {
 import { StateView } from "@/componentes/ui/state-view";
 import { ContenidoMarkdown, limpiarMarkdownATextoPlano } from "@/componentes/ui/contenido-markdown";
 import { FASES_CRECER, type FaseCrecerConfig } from "../crecer-fases";
-import type { DetalleSendaEdad } from "../hooks/use-crecer-fase";
 import { NarradorPaso } from "./narrador-paso";
 import {
   useResolvedMediaUrl,
-  sendaPadreImg,
-  sendaHijoImg,
-  sendaEspirituImg,
   obtenerIlustracionFallback,
 } from "@/features/media/use-resolved-media-url";
 import "./crecer-focus.css";
@@ -33,7 +28,6 @@ interface ContenidoPaso {
   recurso_id?: string | null;
   recurso_audio_id?: string | null;
   datos_extra?: Record<string, unknown> | null;
-  detalle_senda?: DetalleSendaEdad;
   cita_biblica?: string;
   versiculo_clave?: string;
 }
@@ -67,12 +61,6 @@ interface CrecerLayoutProps {
   canContinue?: boolean;
   emptyMessage?: string;
 }
-
-const IMAGEN_PILAR: Record<"padre" | "hijo" | "espiritu", string> = {
-  padre: sendaPadreImg,
-  hijo: sendaHijoImg,
-  espiritu: sendaEspirituImg,
-};
 
 export function CrecerLayout({
   fase,
@@ -126,26 +114,17 @@ export function CrecerLayout({
     [fase.numero],
   );
 
-  const detalleSenda = useMemo<DetalleSendaEdad | null>(() => {
-    if (paso?.detalle_senda) return paso.detalle_senda;
-    const extra = paso?.datos_extra?.detalle_senda;
-    if (extra && typeof extra === "object" && "pilares" in (extra as Record<string, unknown>)) {
-      return extra as DetalleSendaEdad;
-    }
-    return null;
-  }, [paso]);
-
   const citaBiblica =
     paso?.cita_biblica ??
     (typeof paso?.datos_extra?.cita_biblica === "string"
       ? paso.datos_extra.cita_biblica
-      : detalleSenda?.citaBiblica);
+      : undefined);
 
   const versiculoClave =
     paso?.versiculo_clave ??
     (typeof paso?.datos_extra?.versiculo_clave === "string"
       ? paso.datos_extra.versiculo_clave
-      : detalleSenda?.versiculoClave);
+      : undefined);
 
   const textoNarracion = useMemo(() => {
     if (!paso) return null;
@@ -156,17 +135,9 @@ export function CrecerLayout({
       ...(versiculoClave && (fase.codigo === "relatar" || fase.codigo === "ensenar")
         ? [`Versículo clave: ${versiculoClave}`]
         : []),
-      ...(detalleSenda
-        ? [
-            detalleSenda.resumenSenda,
-            ...detalleSenda.pilares.map(
-              (p) => `${p.titulo}. ${p.versiculo}. ${p.descripcion}`,
-            ),
-          ]
-        : []),
     ].filter((item): item is string => Boolean(item && item.trim()));
     return partes.length > 0 ? partes.join(". ") : null;
-  }, [paso, detalleSenda, versiculoClave, fase.codigo]);
+  }, [paso, versiculoClave, fase.codigo]);
 
   const bloqueadoPorActividades = activityCount > 0 && !canContinue;
 
@@ -341,52 +312,9 @@ export function CrecerLayout({
                 </blockquote>
               ) : null}
 
-              {detalleSenda ? (
-                <section
-                  className="crecer-trinidad"
-                  aria-label={`Pilares de ${detalleSenda.nombreSenda} para ${detalleSenda.etiquetaEdad}`}
-                >
-                  <div className="crecer-trinidad__banner">
-                    <div className="crecer-trinidad__badge">
-                      <Sparkles size={16} aria-hidden="true" />
-                      <span>
-                        {detalleSenda.nombreSenda} · Franja <strong>{detalleSenda.etiquetaEdad}</strong> ({detalleSenda.rangoEdad}) · Cita base: <strong>{detalleSenda.citaBiblica}</strong>
-                      </span>
-                    </div>
-                    <p>{detalleSenda.resumenSenda}</p>
-                  </div>
-
-                  <div className="crecer-trinidad__grid">
-                    {detalleSenda.pilares.map((pilar, index) => (
-                      <article
-                        key={`${pilar.clave}-${index}`}
-                        className={`crecer-trinidad__card is-${pilar.clave}`}
-                      >
-                        <div className="crecer-trinidad__card-media">
-                          <img
-                            src={IMAGEN_PILAR[pilar.clave]}
-                            alt={pilar.senda}
-                            loading="lazy"
-                          />
-                          <span className="crecer-trinidad__senda-pill">{pilar.senda}</span>
-                        </div>
-                        <div className="crecer-trinidad__card-body">
-                          <h3>{pilar.titulo}</h3>
-                          <p className="crecer-trinidad__verse">{pilar.versiculo}</p>
-                          <p className="crecer-trinidad__desc">{pilar.descripcion}</p>
-                          <div className="crecer-trinidad__apply">
-                            <strong>En tu vida:</strong> {pilar.aplicacion}
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-
               {children ? (
                 <div className="crecer-focus__activities">{children}</div>
-              ) : !paso ? (
+              ) : !paso || !paso.cuerpo?.trim() ? (
                 <div className="crecer-focus__empty">{emptyMessage}</div>
               ) : (
                 <div className="crecer-focus__reading-tip">
@@ -405,7 +333,7 @@ export function CrecerLayout({
                 onClick={() => navigateTo(botonesAccion.regresar)}
               >
                 <ArrowLeft aria-hidden="true" />
-                <span>Anterior</span>
+                <span>{botonesAccion.regresar.label || "Anterior"}</span>
               </button>
 
               <div className="crecer-focus__next-wrap">

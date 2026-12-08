@@ -551,14 +551,6 @@ function ThemeOverviewPreview({
       </section>
 
       <GeneralVerseFooterCard theme={theme} />
-
-      <div className="theme-detail__actions mt-6 flex justify-end">
-        <button type="button" className="theme-detail__primary" onClick={onStartLesson}>
-          <Play fill="currentColor" />
-          {startLabel}
-          <ArrowRight />
-        </button>
-      </div>
     </div>
   );
 }
@@ -985,6 +977,10 @@ function GeneralVerseFooterCard({ theme }: { theme: PreviewTheme }) {
   const numVersiculo = versiculo?.versiculo ?? referencia?.versiculo_inicio ?? 1;
   const cita = `${libroNombre} ${capitulo}:${numVersiculo}`;
   const parteHistoria = versiculo?.parte_historia ?? referencia?.parte_historia ?? null;
+  const textoVersiculoLimpio = versiculo?.texto
+    ?.trim()
+    .replace(/^[“"«']+|[”"»']+$/g, "")
+    .trim();
 
   return (
     <section
@@ -1001,10 +997,10 @@ function GeneralVerseFooterCard({ theme }: { theme: PreviewTheme }) {
           </span>
         ) : null}
       </div>
-      {versiculo?.texto ? (
+      {textoVersiculoLimpio ? (
         <blockquote className="mt-3 flex items-start gap-2.5 text-base font-bold italic leading-relaxed text-slate-800">
           <Quote size={18} className="mt-0.5 shrink-0 text-violet-500" />
-          <span>“{versiculo.texto}”</span>
+          <span>“{textoVersiculoLimpio}”</span>
         </blockquote>
       ) : null}
       <p className="mt-2 text-right text-xs font-extrabold uppercase tracking-wider text-violet-700">

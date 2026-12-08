@@ -1,8 +1,14 @@
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { obtenerSendasAdmin } from "@/features/admin/admin.api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  actualizarSendaAdmin,
+  obtenerSendasAdmin,
+  type SendaAdmin,
+} from "@/features/admin/admin.api";
 import { Boton } from "@/componentes/ui/boton";
-import { Plus, Edit2, Archive, Loader2, Sparkles, Map } from "lucide-react";
+import { solicitarConfirmacion } from "@/componentes/ui/dialogo-confirmacion-global";
+import { Plus, Edit2, Archive, ArchiveRestore, Loader2, Sparkles, Map } from "lucide-react";
 
 export const Route = createFileRoute("/admin/sendas")({
   component: AdminSendasLayout,
@@ -15,10 +21,43 @@ function AdminSendasLayout() {
 }
 
 function AdminSendasList() {
+  const queryClient = useQueryClient();
   const { data: sendas, isLoading, isError } = useQuery({
     queryKey: ["admin", "sendas"],
     queryFn: obtenerSendasAdmin,
   });
+
+  const toggleActivoMutation = useMutation({
+    mutationFn: ({ id, activo }: { id: string; activo: boolean }) =>
+      actualizarSendaAdmin(id, { activo }),
+    onSuccess: (actualizada) => {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "sendas"] });
+      toast.success(
+        actualizada.activo
+          ? `Senda «${actualizada.nombre}» reactivada`
+          : `Senda «${actualizada.nombre}» archivada`,
+      );
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof Error ? error.message : "No se pudo actualizar el estado de la senda",
+      );
+    },
+  });
+
+  const handleToggleEstado = async (senda: SendaAdmin) => {
+    const siguienteActivo = !senda.activo;
+    const confirmado = await solicitarConfirmacion({
+      titulo: siguienteActivo ? "Reactivar senda" : "Archivar senda",
+      mensaje: siguienteActivo
+        ? `¿Reactivar la senda «${senda.nombre}»? Volverá a estar disponible para los estudiantes.`
+        : `¿Archivar la senda «${senda.nombre}»? Dejará de mostrarse como activa a los estudiantes.`,
+      textoConfirmar: siguienteActivo ? "Reactivar" : "Archivar",
+      variante: siguienteActivo ? "primario" : "peligro",
+    });
+    if (!confirmado) return;
+    toggleActivoMutation.mutate({ id: senda.id, activo: siguienteActivo });
+  };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -101,9 +140,28 @@ function AdminSendasList() {
                       <span className="sr-only">Editar</span>
                     </Link>
                   </Boton>
-                  <Boton variante="texto" tamano="pequeno" className="h-8 px-2 text-slate-400 hover:text-red-600">
-                    <Archive className="h-4 w-4" />
-                    <span className="sr-only">Archivar</span>
+                  <Boton
+                    type="button"
+                    variante="texto"
+                    tamano="pequeno"
+                    disabled={toggleActivoMutation.isPending}
+                    onClick={() => void handleToggleEstado(senda)}
+                    aria-label={senda.activo ? `Archivar ${senda.nombre}` : `Reactivar ${senda.nombre}`}
+                    title={senda.activo ? "Archivar senda" : "Reactivar senda"}
+                    className={
+                      senda.activo
+                        ? "h-8 px-2 text-slate-400 hover:text-red-600"
+                        : "h-8 px-2 text-emerald-600 hover:text-emerald-700"
+                    }
+                  >
+                    {senda.activo ? (
+                      <Archive className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span className="sr-only">
+                      {senda.activo ? "Archivar" : "Reactivar"}
+                    </span>
                   </Boton>
                 </div>
               </div>

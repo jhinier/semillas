@@ -9,58 +9,9 @@ import {
   type GamificacionPropia,
 } from "../../gamification/gamification.api";
 import type { CategoriaLogro } from "../../gamification/componentes/logros-tabs-filter";
+import { claveCacheScope } from "@/lib/offline/scoped-cache";
+import { obtenerScopeOffline } from "@/lib/offline/user-scope";
 import { crearTarjetaInsignia, descargarTarjetaInsignia } from "../utils/crear-tarjeta-insignia";
-
-const LOGROS_FALLBACK: LogroGamificacion[] = [
-  {
-    id: "fallback-primera-leccion",
-    codigo: "primera_leccion",
-    nombre: "Primer paso",
-    descripcion: "Se otorga al completar tu primer tema bíblico completo en Semillas.",
-    url_icono: null,
-    codigo_criterio: "temas_completados",
-    valor_criterio: 1,
-    bono_xp: 20,
-    activo: true,
-    creado_en: "",
-  },
-  {
-    id: "fallback-amor-de-dios",
-    codigo: "tema-amor-de-dios",
-    nombre: "El Amor de Dios",
-    descripcion: "Se otorga al completar los 6 pasos CRECER y las actividades del tema «El Amor de Dios».",
-    url_icono: null,
-    codigo_criterio: "temas_completados",
-    valor_criterio: 1,
-    bono_xp: 25,
-    activo: true,
-    creado_en: "",
-  },
-  {
-    id: "fallback-explorador-palabra",
-    codigo: "explorador_palabra",
-    nombre: "Explorador de la Palabra",
-    descripcion: "Se otorga al resolver correctamente 10 actividades interactivas en tus lecciones.",
-    url_icono: null,
-    codigo_criterio: "actividades_completadas",
-    valor_criterio: 10,
-    bono_xp: 50,
-    activo: true,
-    creado_en: "",
-  },
-  {
-    id: "fallback-racha-siete-dias",
-    codigo: "racha_siete_dias",
-    nombre: "Semilla constante",
-    descripcion: "Se otorga por mantener una racha de aprendizaje durante 7 días seguidos.",
-    url_icono: null,
-    codigo_criterio: "dias_racha",
-    valor_criterio: 7,
-    bono_xp: 50,
-    activo: true,
-    creado_en: "",
-  },
-];
 
 const REGLAS_NIVEL_FALLBACK: ReglaNivelGamificacion[] = [
   { numero_nivel: 1, nombre: "Brote", xp_minima: 0 },
@@ -98,7 +49,7 @@ export function useLogrosPage() {
 
   const reclamarMutation = useMutation({
     mutationFn: (logroId: string) => reclamarLogroApi(logroId),
-    onSuccess: (data, logroId) => {
+    onSuccess: async (data, logroId) => {
       queryClient.setQueryData<GamificacionPropia>(["gamification", "me"], (oldData) => {
         if (!oldData) return oldData;
         return {
@@ -117,6 +68,13 @@ export function useLogrosPage() {
       void queryClient.invalidateQueries({ queryKey: ["me"] });
       localStorage.removeItem("semillas_gamification_cache_v1");
       localStorage.removeItem("semillas_gamification_cache_v2");
+      const claveScoped = claveCacheScope(
+        "semillas_gamification_cache_v2",
+        await obtenerScopeOffline().catch(() => null),
+      );
+      if (claveScoped) {
+        localStorage.removeItem(claveScoped);
+      }
 
       const insignia = insigniasCompletas.find((i) => i.id === logroId);
       const imagen = insignia ? (insignia.url_icono ?? "") : "";
@@ -136,10 +94,7 @@ export function useLogrosPage() {
   const nivel = query.data?.nivel;
   const logrosObtenidos = query.data?.logros ?? [];
   const catalogo = useMemo(
-    () =>
-      (query.data?.catalogo_logros?.length ? query.data.catalogo_logros : LOGROS_FALLBACK).filter(
-        (logro) => logro.activo,
-      ),
+    () => (query.data?.catalogo_logros ?? []).filter((logro) => logro.activo),
     [query.data?.catalogo_logros],
   );
 
@@ -188,14 +143,14 @@ export function useLogrosPage() {
 
       if (registro) obtenidosPorCodigo.delete(logro.codigo);
 
-      const detalles = enriquecerExplicacionInsignia(logro, obtenido);
+      const criterio = formatearCriterioInsignia(logro, obtenido);
 
       return {
         ...logro,
-        bono_xp: detalles.bonoXp,
-        descripcion: detalles.descripcion,
+        bono_xp: logro.bono_xp,
+        descripcion: logro.descripcion ?? "",
         id: registro ? registro.logro_id : logro.id,
-        criterio: detalles.criterio,
+        criterio,
         obtenido,
         pendienteReclamar,
         ganadoEn: registro?.ganado_en ?? null,
@@ -207,13 +162,12 @@ export function useLogrosPage() {
       (registro) => {
         const logro = registro.logro!;
         const reclamadoEn = registro.reclamado_en ?? null;
-        const detalles = enriquecerExplicacionInsignia(logro, true);
         return {
           ...logro,
-          bono_xp: detalles.bonoXp,
-          descripcion: detalles.descripcion,
+          bono_xp: logro.bono_xp,
+          descripcion: logro.descripcion ?? "",
           id: registro.logro_id,
-          criterio: detalles.criterio,
+          criterio: formatearCriterioInsignia(logro, true),
           obtenido: true,
           pendienteReclamar: reclamadoEn === null,
           ganadoEn: registro.ganado_en,
@@ -298,112 +252,30 @@ export function useLogrosPage() {
     modalCelebracion,
     cerrarModalCelebracion,
     insigniasCompletas,
+    historialXp: query.data?.historial_xp ?? [],
   };
 }
 
-function enriquecerExplicacionInsignia(
-  logro: LogroGamificacion,
-  obtenido: boolean,
-): { criterio: string; descripcion: string; bonoXp: number } {
-  const codigo = (logro.codigo ?? "").toLowerCase();
-  const nombre = (logro.nombre ?? "").toLowerCase();
+function formatearCriterioInsignia(logro: LogroGamificacion, obtenido: boolean): string {
   const criterioCodigo = (logro.codigo_criterio ?? "").toLowerCase();
   const cantidad = logro.valor_criterio && logro.valor_criterio > 0 ? logro.valor_criterio : 1;
-  const descOriginal = (logro.descripcion ?? "").trim();
-
-  // Casos específicos de temas o insignias con descripción genérica en la BD
-  if (codigo === "tema-amor-de-dios" || nombre.includes("amor de dios")) {
-    return {
-      criterio: obtenido
-        ? "Motivo: Completaste el tema «El Amor de Dios»"
-        : "Requisito: Completa el tema «El Amor de Dios»",
-      descripcion:
-        descOriginal && !descOriginal.toLowerCase().includes("insignia de logro")
-          ? `${descOriginal} (Otorgada por finalizar los 6 pasos CRECER de este tema).`
-          : "Se gana al completar los 6 pasos CRECER y las actividades del tema «El Amor de Dios».",
-      bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 25,
-    };
-  }
-
-  if (codigo === "primera_leccion" || codigo === "insignia_1" || codigo === "insignia-1" || nombre === "insignia 1") {
-    return {
-      criterio: obtenido
-        ? "Motivo: Completaste tu primer tema bíblico"
-        : "Requisito: Completa tu primer tema bíblico",
-      descripcion:
-        !descOriginal || descOriginal.toLowerCase().includes("primera insignia de logro")
-          ? "Se gana al finalizar con éxito tu primera lección completa dentro de Semillas."
-          : descOriginal,
-      bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 20,
-    };
-  }
-
-  if (codigo === "insignia_2" || codigo === "insignia-2" || nombre === "insignia 2") {
-    return {
-      criterio: obtenido
-        ? "Motivo: Completaste 2 temas bíblicos"
-        : "Requisito: Completa 2 temas bíblicos",
-      descripcion:
-        !descOriginal || descOriginal.toLowerCase().includes("segunda insignia de logro")
-          ? "Se gana por tu constancia al avanzar y completar dos temas de aprendizaje."
-          : descOriginal,
-      bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 30,
-    };
-  }
-
-  if (codigo === "insignia_3" || codigo === "insignia-3" || nombre === "insignia 3") {
-    return {
-      criterio: obtenido
-        ? "Motivo: Completaste las actividades de comprobación"
-        : "Requisito: Completa 3 actividades interactivas",
-      descripcion:
-        !descOriginal || descOriginal.toLowerCase().includes("tercera insignia de logro")
-          ? "Se gana por resolver correctamente las actividades prácticas y juegos de comprobación en tus temas."
-          : descOriginal,
-      bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 30,
-    };
-  }
 
   switch (criterioCodigo) {
     case "temas_completados":
-      return {
-        criterio: obtenido
-          ? `Motivo: Completaste ${cantidad} ${cantidad === 1 ? "tema bíblico" : "temas bíblicos"}`
-          : `Requisito: Completa ${cantidad} ${cantidad === 1 ? "tema bíblico" : "temas bíblicos"}`,
-        descripcion:
-          descOriginal ||
-          `Se desbloquea al completar ${cantidad} ${cantidad === 1 ? "tema" : "temas"} del recorrido CRECER.`,
-        bonoXp: logro.bono_xp > 0 ? logro.bono_xp : cantidad * 20,
-      };
+      return obtenido
+        ? `Cómo la obtuviste: Completaste ${cantidad} ${cantidad === 1 ? "tema bíblico" : "temas bíblicos"}`
+        : `Cómo obtenerla: Completa ${cantidad} ${cantidad === 1 ? "tema bíblico" : "temas bíblicos"}`;
     case "actividades_completadas":
-      return {
-        criterio: obtenido
-          ? `Motivo: Completaste ${cantidad} ${cantidad === 1 ? "actividad" : "actividades"}`
-          : `Requisito: Completa ${cantidad} ${cantidad === 1 ? "actividad" : "actividades"}`,
-        descripcion:
-          descOriginal ||
-          `Se desbloquea al resolver ${cantidad} ${cantidad === 1 ? "actividad interactiva" : "actividades interactivas"}.`,
-        bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 50,
-      };
+      return obtenido
+        ? `Cómo la obtuviste: Completaste ${cantidad} ${cantidad === 1 ? "actividad" : "actividades"}`
+        : `Cómo obtenerla: Completa ${cantidad} ${cantidad === 1 ? "actividad" : "actividades"}`;
     case "dias_racha":
-      return {
-        criterio: obtenido
-          ? `Motivo: Alcanzaste ${cantidad} ${cantidad === 1 ? "día" : "días"} de racha`
-          : `Requisito: Mantén ${cantidad} ${cantidad === 1 ? "día" : "días"} de racha`,
-        descripcion:
-          descOriginal ||
-          `Se desbloquea al aprender en Semillas durante ${cantidad} ${cantidad === 1 ? "día seguido" : "días seguidos"}.`,
-        bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 50,
-      };
+      return obtenido
+        ? `Cómo la obtuviste: Alcanzaste ${cantidad} ${cantidad === 1 ? "día" : "días"} de racha`
+        : `Cómo obtenerla: Mantén ${cantidad} ${cantidad === 1 ? "día" : "días"} de racha`;
     default:
-      return {
-        criterio: obtenido
-          ? `Motivo: ${descOriginal || `Obtuviste el logro «${logro.nombre}» por tu avance`}`
-          : "Requisito: Completa temas y actividades para desbloquearla",
-        descripcion:
-          descOriginal ||
-          "Reconocimiento otorgado por tu dedicación y aprendizaje en los temas bíblicos de Semillas.",
-        bonoXp: logro.bono_xp > 0 ? logro.bono_xp : 25,
-      };
+      return obtenido
+        ? "Cómo la obtuviste: Logro concedido por tu avance"
+        : "Cómo obtenerla: Requisito definido por el administrador";
   }
 }

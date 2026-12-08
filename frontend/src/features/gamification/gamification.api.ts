@@ -2,10 +2,8 @@ import { peticion } from "../../shared/api/api";
 import { claveCacheScope } from "@/lib/offline/scoped-cache";
 import { obtenerScopeOffline } from "@/lib/offline/user-scope";
 import {
-  CATALOGO_LOGROS_DEFAULT,
   REGLAS_NIVEL_DEFAULT,
   crearGamificacionOffline,
-  guardarLogroReclamadoLocal,
 } from "./gamification.utils";
 export { crearGamificacionOffline } from "./gamification.utils";
 
@@ -37,6 +35,9 @@ export type ReglaNivelGamificacion = {
   xp_minima: number;
 };
 
+import type { HistorialXpItem } from "../perfil/profile.api";
+export type { HistorialXpItem } from "../perfil/profile.api";
+
 export type GamificacionPropia = {
   nivel: {
     usuario_id: string | null;
@@ -50,13 +51,14 @@ export type GamificacionPropia = {
   racha?: { actual: number; mejor: number };
   /** Cantidad de logros desbloqueados que el usuario aún no ha reclamado */
   pendientes_reclamar?: number;
+  historial_xp?: HistorialXpItem[];
 };
 
 const CACHE_KEY = "semillas_gamification_cache_v2";
 
 function normalizarGamificacion(data: GamificacionPropia): GamificacionPropia {
   const reglas = data.reglas_nivel?.length ? data.reglas_nivel : REGLAS_NIVEL_DEFAULT;
-  const catalogo = data.catalogo_logros?.length ? data.catalogo_logros : CATALOGO_LOGROS_DEFAULT;
+  const catalogo = Array.isArray(data.catalogo_logros) ? data.catalogo_logros : [];
   const xpTotal = data.nivel?.xp_total ?? 0;
   const reglaActual =
     reglas.filter((r) => r.xp_minima <= xpTotal).at(-1) ??
@@ -74,6 +76,7 @@ function normalizarGamificacion(data: GamificacionPropia): GamificacionPropia {
     catalogo_logros: catalogo,
     reglas_nivel: reglas,
     racha: data.racha ?? { actual: 0, mejor: 0 },
+    historial_xp: Array.isArray(data.historial_xp) ? data.historial_xp : [],
   };
 }
 
@@ -97,41 +100,23 @@ export async function obtenerGamificacionPropia(): Promise<GamificacionPropia> {
       // El contenido descargado sigue funcionando aunque el navegador bloquee localStorage.
     }
     return data;
-  } catch {
+  } catch (err) {
     const cached = await leerCacheGamificacion();
     if (cached) return normalizarGamificacion(cached);
-    return crearGamificacionOffline();
+    throw err;
   }
 }
 
-/** Reclama un logro desbloqueado. Devuelve el bono XP otorgado e incluye soporte offline. */
+/** Reclama un logro desbloqueado. Devuelve el bono XP otorgado. */
 export async function reclamarLogroApi(
   logroId: string,
 ): Promise<{ bono_xp: number; nombre: string }> {
-  const buscarLogroLocal = () => {
-    const encontrado = CATALOGO_LOGROS_DEFAULT.find((l) => l.id === logroId);
-    return {
-      bono_xp: encontrado?.bono_xp ?? 25,
-      nombre: encontrado?.nombre ?? "Insignia desbloqueada",
-    };
-  };
-
-  if ((typeof navigator !== "undefined" && !navigator.onLine) || logroId.startsWith("fallback-")) {
-    guardarLogroReclamadoLocal(logroId);
-    return buscarLogroLocal();
-  }
-
-  try {
-    return await peticion<{ bono_xp: number; nombre: string }>(
-      `/gamificacion/logros/${logroId}/reclamar`,
-      {
-        metodo: "POST",
-      },
-    );
-  } catch {
-    guardarLogroReclamadoLocal(logroId);
-    return buscarLogroLocal();
-  }
+  return peticion<{ bono_xp: number; nombre: string }>(
+    `/gamificacion/logros/${logroId}/reclamar`,
+    {
+      metodo: "POST",
+    },
+  );
 }
 
 async function leerCacheGamificacion(): Promise<GamificacionPropia | null> {

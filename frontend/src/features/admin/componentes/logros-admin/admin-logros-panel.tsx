@@ -221,14 +221,22 @@ export function AdminLogrosPanel({ onNuevoLogro }: AdminLogrosPanelProps = {}) {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] lg:min-w-0 text-left text-sm">
+            <table className="w-full min-w-[780px] table-fixed text-left text-sm xl:min-w-0">
+              <colgroup>
+                <col className="w-[33%]" />
+                <col className="w-[23%]" />
+                <col className="w-[10%]" />
+                <col className="w-[10%]" />
+                <col className="w-[10%]" />
+                <col className="w-[14%]" />
+              </colgroup>
               <thead className="bg-slate-50 text-[11px] font-black uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-3.5 py-3">Insignia</th>
-                  <th className="px-3.5 py-3">Cómo se gana</th>
-                  <th className="px-3.5 py-3 text-center">Premio</th>
-                  <th className="px-3.5 py-3 text-center">Ganado por</th>
-                  <th className="px-3.5 py-3">Estado</th>
+                  <th className="px-3 py-3">Cómo se gana</th>
+                  <th className="px-2.5 py-3 text-center">Premio</th>
+                  <th className="px-2.5 py-3 text-center">Ganado por</th>
+                  <th className="px-2.5 py-3">Estado</th>
                   <th className="px-3.5 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
@@ -313,7 +321,7 @@ export function AdminLogrosPanel({ onNuevoLogro }: AdminLogrosPanelProps = {}) {
         onSubirImagen={async (archivo, metadata) => {
           const recurso = await subirArchivo(
             archivo,
-            "imagen",
+            "icono",
             metadata?.textoAlternativo,
             metadata?.titulo,
           );
@@ -365,9 +373,9 @@ function IconoLogroAdmin({ url, codigo }: { url: string | null; codigo: string }
       rawUrl={url}
       fallbackSrc={fallback}
       alt=""
-      className="size-11 shrink-0 rounded-xl border border-slate-200/70 object-cover"
+      className="size-12 shrink-0 rounded-xl border border-slate-200/80 bg-white object-cover object-center shadow-xs"
       renderFallback={() => (
-        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+        <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
           <Medal className="size-5" aria-hidden="true" />
         </div>
       )}
@@ -393,13 +401,18 @@ function FilaLogro({
 
   return (
     <tr className="group hover:bg-slate-50/80">
-      <td className="px-3.5 py-3">
-        <div className="flex items-center gap-3">
+      <td className="px-3.5 py-3 align-middle">
+        <div className="flex min-w-0 items-center gap-3">
           <IconoLogroAdmin url={logro.url_icono ?? (logro as { icono_url?: string }).icono_url ?? null} codigo={logro.codigo} />
-          <div className="min-w-0">
-            <span className="block truncate font-bold text-slate-900">{nombreVisible}</span>
+          <div className="min-w-0 flex-1">
+            <span className="block truncate font-bold text-slate-900" title={nombreVisible}>
+              {nombreVisible}
+            </span>
             {logro.descripcion ? (
-              <span className="mt-0.5 block truncate text-xs text-slate-500">
+              <span
+                className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500"
+                title={logro.descripcion}
+              >
                 {logro.descripcion}
               </span>
             ) : (
@@ -410,18 +423,18 @@ function FilaLogro({
           </div>
         </div>
       </td>
-      <td className="px-3.5 py-3 text-slate-700">
+      <td className="px-3 py-3 align-middle text-slate-700">
         <span className="admin-logros-rule-pill">{reglaAmigable}</span>
       </td>
-      <td className="whitespace-nowrap px-3.5 py-3 text-center">
+      <td className="whitespace-nowrap px-2.5 py-3 text-center align-middle">
         <span className="admin-logros-xp-pill">
           {bonoXp > 0 ? `+${bonoXp} XP` : "Sin XP"}
         </span>
       </td>
-      <td className="whitespace-nowrap px-3.5 py-3 text-center font-semibold text-slate-700">
+      <td className="whitespace-nowrap px-2.5 py-3 text-center align-middle text-xs font-semibold text-slate-700">
         {otorgados.toLocaleString("es-EC")} {otorgados === 1 ? "niño" : "niños"}
       </td>
-      <td className="whitespace-nowrap px-3.5 py-3">
+      <td className="whitespace-nowrap px-2.5 py-3 align-middle">
         <span
           className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${
             logro.activo ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
@@ -433,36 +446,36 @@ function FilaLogro({
           {formatearFechaCorta(logro.creado_en)}
         </span>
       </td>
-      <td className="px-3.5 py-3">
-        <div className="flex items-center justify-end gap-1">
+      <td className="px-3.5 py-3 align-middle">
+        <div className="flex flex-wrap items-center justify-end gap-1">
           <button
             type="button"
             onClick={onEditar}
             disabled={deshabilitado}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
             aria-label={`Editar ${logro.nombre}`}
           >
-            <Pencil className="size-4" aria-hidden="true" /> Editar
+            <Pencil className="size-3.5 shrink-0" aria-hidden="true" /> Editar
           </button>
           {logro.activo ? (
             <button
               type="button"
               onClick={() => onConfirmarAccion("archivar")}
               disabled={deshabilitado}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
               aria-label={`Archivar ${logro.nombre}`}
             >
-              <Archive className="size-4" aria-hidden="true" /> Archivar
+              <Archive className="size-3.5 shrink-0" aria-hidden="true" /> Archivar
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onConfirmarAccion("reactivar")}
               disabled={deshabilitado}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
               aria-label={`Reactivar ${logro.nombre}`}
             >
-              <ArchiveRestore className="size-4" aria-hidden="true" /> Reactivar
+              <ArchiveRestore className="size-3.5 shrink-0" aria-hidden="true" /> Reactivar
             </button>
           )}
         </div>

@@ -9,6 +9,7 @@ import {
   archivarClub,
   crearClub,
   crearRetoCooperativo,
+  limpiarCacheClubes,
   listarMisClubes,
   listarRetosClub,
   obtenerClub,
@@ -56,6 +57,7 @@ export function useClubesPage() {
   const clubes = clubesQuery.data ?? [];
 
   useEffect(() => {
+    if (clubesQuery.isLoading) return;
     if (clubes.length === 0) {
       setSelectedClubId(null);
       localStorage.removeItem(STORAGE_CLUB);
@@ -65,7 +67,7 @@ export function useClubesPage() {
       setSelectedClubId(clubes[0]!.id);
       localStorage.setItem(STORAGE_CLUB, clubes[0]!.id);
     }
-  }, [clubes, selectedClubId]);
+  }, [clubes, clubesQuery.isLoading, selectedClubId]);
 
   const selectClub = useCallback((id: string) => {
     setSelectedClubId(id);
@@ -92,6 +94,7 @@ export function useClubesPage() {
   const gamificationQuery = useQuery({ queryKey: ["gamification", "me"], queryFn: obtenerGamificacionPropia, staleTime: 1000 * 60 * 3 });
 
   const invalidateClub = useCallback(async () => {
+    await limpiarCacheClubes().catch(() => undefined);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["clubs"] }),
       queryClient.invalidateQueries({ queryKey: ["gamification"] }),
@@ -184,7 +187,7 @@ export function useClubesPage() {
     mutationFn: (datos: CrearRetoInput) => crearRetoCooperativo(selectedClubId!, datos),
     onSuccess: async () => {
       setShowChallenge(false);
-      await queryClient.invalidateQueries({ queryKey: ["clubs", selectedClubId, "challenges"] });
+      await invalidateClub();
       toast.success("Reto creado");
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo crear el reto"),
@@ -193,10 +196,7 @@ export function useClubesPage() {
   const claimChallengeMutation = useMutation({
     mutationFn: (retoId: string) => reclamarRecompensaReto(selectedClubId!, retoId),
     onSuccess: async (resultado) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["clubs", selectedClubId, "challenges"] }),
-        queryClient.invalidateQueries({ queryKey: ["gamification"] }),
-      ]);
+      await invalidateClub();
       toast.success(resultado.ya_reclamada ? "Ya habías reclamado esta recompensa" : `Ganaste ${resultado.xp_otorgada} XP`);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo reclamar la recompensa"),
