@@ -33,12 +33,12 @@ export function RetosClubAdmin({ retos, deshabilitado, onNuevo, onCerrar }: Reto
         </button>
       </header>
 
-      <div className="grid grid-cols-2 gap-4 p-5">
+      <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
         {ordenados.map((reto) => {
           const abierto = retoClubEstaAbierto(reto);
 
           return (
-            <article key={reto.id} className="rounded-xl border border-slate-200 p-4">
+            <article key={reto.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 p-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span

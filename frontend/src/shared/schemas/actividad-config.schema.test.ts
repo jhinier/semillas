@@ -28,4 +28,34 @@ describe("ActividadConfigSchema", () => {
     expect(ActividadConfigSchema.safeParse({ tipo: "quiz", opciones: [] }).success).toBe(false);
     expect(ActividadConfigSchema.safeParse({ tipo: "sopa_letras", palabras: ["fe"], filas: 2, columnas: 2 }).success).toBe(false);
   });
+
+  it("conserva *_recurso_id y acepta rutas /media/:id/url en rompecabezas, audio y video", () => {
+    const recursoId = "31879d47-5aa4-4cf5-8622-6620263b7a13";
+    const rompecabezas = ActividadConfigSchema.parse({
+      tipo: "rompecabezas",
+      imagen: `/media/${recursoId}/url`,
+      imagen_recurso_id: recursoId,
+      mostrar_vista_referencia: true,
+      filas: 3,
+      columnas: 3,
+    });
+    expect(rompecabezas.tipo).toBe("rompecabezas");
+    if (rompecabezas.tipo === "rompecabezas") {
+      expect(rompecabezas.imagen_recurso_id).toBe(recursoId);
+      expect(rompecabezas.mostrar_vista_referencia).toBe(true);
+    }
+
+    const video = ActividadConfigSchema.parse({
+      tipo: "actividad_video",
+      video_url: `/media/${recursoId}/url`,
+      video_url_recurso_id: recursoId,
+      pregunta: "¿Qué viste?",
+      opciones: [{ texto: "A" }, { texto: "B" }],
+      respuesta_correcta: 0,
+    });
+    expect(video.tipo).toBe("actividad_video");
+    if (video.tipo === "actividad_video") {
+      expect(video.video_url_recurso_id).toBe(recursoId);
+    }
+  });
 });

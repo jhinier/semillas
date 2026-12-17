@@ -124,8 +124,8 @@
 .logro-emblema {
   position: relative;
   display: grid;
-  width: 3.9rem;
-  height: 3.9rem;
+  width: 4.25rem;
+  height: 4.25rem;
   place-items: center;
   overflow: hidden;
   border-radius: 1.15rem;

@@ -41,7 +41,11 @@ export function PiezaRompecabezasBtn({
         "focus-visible:z-10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3D8BD4]",
         seleccionada ? "z-10 scale-95 ring-4 ring-[#3D8BD4]" : "hover:scale-[0.98] active:scale-95",
       ].join(" ")}
-      style={{ backgroundImage: `url(${imagen})`, backgroundSize: fondo.backgroundSize, backgroundPosition: fondo.backgroundPosition }}
+      style={{
+        backgroundImage: `url("${imagen.replace(/"/g, "%22")}")`,
+        backgroundSize: fondo.backgroundSize,
+        backgroundPosition: fondo.backgroundPosition,
+      }}
     >
       <span className="sr-only">Toca o arrastra esta pieza para intercambiarla</span>
       {seleccionada && <Grip className="absolute right-2 top-2 size-5 rounded-full bg-white/90 p-1 text-[#3D8BD4]" aria-hidden="true" />}

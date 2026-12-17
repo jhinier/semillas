@@ -56,12 +56,31 @@ interface FormularioCrearRetoProps {
   onCrear?: (clubId: string, datos: CrearRetoClubAdminSolicitud) => void;
 }
 
+const METAS_SUGERIDAS_ADMIN: Record<CrearRetoClubAdminSolicitud["codigo_metrica"], string> = {
+  xp_grupal: "100",
+  actividades_completadas: "10",
+  temas_completados: "5",
+};
+
+const ETIQUETA_META_ADMIN: Record<CrearRetoClubAdminSolicitud["codigo_metrica"], string> = {
+  xp_grupal: "Meta (XP)",
+  actividades_completadas: "Meta (actividades)",
+  temas_completados: "Meta (temas)",
+};
+
+const PLACEHOLDER_NOMBRE_ADMIN: Record<CrearRetoClubAdminSolicitud["codigo_metrica"], string> = {
+  xp_grupal: "Ej. Sumar 100 XP en equipo",
+  actividades_completadas: "Ej. Completar 10 actividades juntos",
+  temas_completados: "Ej. Completar 5 temas en equipo",
+};
+
 export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: FormularioCrearRetoProps) {
   const hoy = new Date().toISOString().slice(0, 10);
   const [nombre, establecerNombre] = useState("");
   const [descripcion, establecerDescripcion] = useState("");
   const [metrica, establecerMetrica] = useState<CrearRetoClubAdminSolicitud["codigo_metrica"]>("xp_grupal");
-  const [objetivo, establecerObjetivo] = useState("10");
+  const [objetivo, establecerObjetivo] = useState("100");
+  const [objetivoEditado, establecerObjetivoEditado] = useState(false);
   const [xp, establecerXp] = useState("100");
   const [fechaInicio, establecerFechaInicio] = useState(hoy);
   const [fechaFin, establecerFechaFin] = useState("");
@@ -94,7 +113,7 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
           required
           value={nombre}
           onChange={(evento) => establecerNombre(evento.target.value)}
-          placeholder="Ej. Completar 10 temas"
+          placeholder={PLACEHOLDER_NOMBRE_ADMIN[metrica]}
           disabled={deshabilitado}
           maxLength={120}
           className={claseCampo}
@@ -114,8 +133,8 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
         />
       </label>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5 text-sm font-bold text-slate-700">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-1.5 text-sm font-bold text-slate-700">
           <span>Métrica</span>
           <AdminSelect
             id={`reto-metrica-${clubId}`}
@@ -123,9 +142,13 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
             ariaLabel="Métrica"
             disabled={deshabilitado}
             value={metrica}
-            onChange={(val) =>
-              establecerMetrica(val as CrearRetoClubAdminSolicitud["codigo_metrica"])
-            }
+            onChange={(val) => {
+              const siguiente = val as CrearRetoClubAdminSolicitud["codigo_metrica"];
+              establecerMetrica(siguiente);
+              if (!objetivoEditado) {
+                establecerObjetivo(METAS_SUGERIDAS_ADMIN[siguiente]);
+              }
+            }}
             options={[
               { value: "xp_grupal", label: "XP grupal" },
               { value: "actividades_completadas", label: "Actividades completadas" },
@@ -134,23 +157,26 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
           />
         </div>
 
-        <label className="grid gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-objetivo-${clubId}`}>
-          Meta
+        <label className="grid min-w-0 gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-objetivo-${clubId}`}>
+          {ETIQUETA_META_ADMIN[metrica]}
           <input
             id={`reto-objetivo-${clubId}`}
             required
             min="1"
             type="number"
             value={objetivo}
-            onChange={(evento) => establecerObjetivo(evento.target.value)}
+            onChange={(evento) => {
+              establecerObjetivoEditado(true);
+              establecerObjetivo(evento.target.value);
+            }}
             disabled={deshabilitado}
             className={claseCampo}
           />
         </label>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <label className="grid gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-xp-${clubId}`}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <label className="grid min-w-0 gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-xp-${clubId}`}>
           Recompensa XP
           <input
             id={`reto-xp-${clubId}`}
@@ -163,7 +189,7 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
           />
         </label>
 
-        <label className="grid gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-inicio-${clubId}`}>
+        <label className="grid min-w-0 gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-inicio-${clubId}`}>
           Inicio
           <input
             id={`reto-inicio-${clubId}`}
@@ -176,7 +202,7 @@ export function FormularioCrearReto({ clubId, deshabilitado, onCrear }: Formular
           />
         </label>
 
-        <label className="grid gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-fin-${clubId}`}>
+        <label className="grid min-w-0 gap-1.5 text-sm font-bold text-slate-700" htmlFor={`reto-fin-${clubId}`}>
           Finalización
           <input
             id={`reto-fin-${clubId}`}

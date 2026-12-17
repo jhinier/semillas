@@ -62,9 +62,38 @@ export function crearActividadDesdeBorrador(
   };
 }
 
+function tieneConfiguracionInteractivaBorrador(
+  typeCode: string,
+  configuracion: Record<string, unknown>,
+): boolean {
+  if (typeCode === "rompecabezas") {
+    return Boolean(
+      (typeof configuracion.imagen === "string" && configuracion.imagen.trim()) ||
+        (typeof configuracion.imagen_recurso_id === "string" && configuracion.imagen_recurso_id.trim()),
+    );
+  }
+  if (typeCode === "actividad_audio" || typeCode === "cancion") {
+    return Boolean(
+      (typeof configuracion.audio_url === "string" && configuracion.audio_url.trim()) ||
+        (typeof configuracion.audio_url_recurso_id === "string" && configuracion.audio_url_recurso_id.trim()),
+    );
+  }
+  if (typeCode === "actividad_video" || typeCode === "video") {
+    return Boolean(
+      (typeof configuracion.video_url === "string" && configuracion.video_url.trim()) ||
+        (typeof configuracion.video_url_recurso_id === "string" && configuracion.video_url_recurso_id.trim()),
+    );
+  }
+  return false;
+}
+
 export function ActivityDraftPreview({ draft, typeCode, typeName, ageGroupName, stepName }: ActivityDraftPreviewProps) {
   const activity = crearActividadDesdeBorrador(draft, typeCode, typeName);
-  const hasMinimumContent = Boolean(draft.titulo.trim() && draft.consigna.trim() && typeCode);
+  const hasMinimumContent = Boolean(
+    typeCode &&
+      ((draft.titulo.trim() && draft.consigna.trim()) ||
+        tieneConfiguracionInteractivaBorrador(typeCode, draft.configuracion)),
+  );
 
   return (
     <section className="activity-preview-stage" aria-label="Vista previa de la actividad">

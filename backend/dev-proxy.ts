@@ -1265,11 +1265,7 @@ Bun.serve({
 
     // Resolución directa de URLs firmadas de recursos multimedia desde Supabase Storage para evitar límites 429
     const mediaUrlMatch = req.method === "GET" ? url.pathname.match(/^\/media\/([0-9a-f-]{36})\/url$/i) : null;
-    if (
-      mediaUrlMatch &&
-      supabaseLocal &&
-      (tieneBearer || Boolean(req.headers.get("x-guest-token")))
-    ) {
+    if (mediaUrlMatch && supabaseLocal) {
       const recursoId = mediaUrlMatch[1]!;
       const cacheHit = signedMediaUrlCache.get(recursoId);
       if (cacheHit && cacheHit.expiraEn > Date.now()) {
@@ -1283,11 +1279,24 @@ Bun.serve({
           .from("recurso_multimedia")
           .select("id, bucket_almacenamiento, clave_almacenamiento, url_publica, activo")
           .eq("id", recursoId)
+          .eq("activo", true)
           .maybeSingle();
-        if (recurso?.bucket_almacenamiento && recurso?.clave_almacenamiento) {
-          const { data: signed, error: signErr } = await supabaseLocal.storage
-            .from(recurso.bucket_almacenamiento)
-            .createSignedUrl(recurso.clave_almacenamiento, 3600);
+        if (recurso?.clave_almacenamiento) {
+          const bucket = recurso.bucket_almacenamiento || "media";
+          let claveNorm = recurso.clave_almacenamiento.trim().replace(/^\/+/, "");
+          if (claveNorm.startsWith(`${bucket}/`)) {
+            claveNorm = claveNorm.slice(bucket.length + 1);
+          }
+          let { data: signed, error: signErr } = await supabaseLocal.storage
+            .from(bucket)
+            .createSignedUrl(claveNorm, 3600);
+          if ((signErr || !signed?.signedUrl) && claveNorm !== recurso.clave_almacenamiento) {
+            const fallback = await supabaseLocal.storage
+              .from(bucket)
+              .createSignedUrl(recurso.clave_almacenamiento, 3600);
+            signed = fallback.data;
+            signErr = fallback.error;
+          }
           if (!signErr && signed?.signedUrl) {
             signedMediaUrlCache.set(recursoId, {
               expiraEn: Date.now() + 240_000,

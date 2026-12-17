@@ -10,7 +10,11 @@ import { requireRole } from "../shared/middleware/role.middleware";
 import { zValidator } from "../shared/middleware/validate.middleware";
 import { serializarPerfil } from "../shared/serializers/perfil.serializer";
 import { serializarUsuario } from "../shared/serializers/usuario.serializer";
-import { normalizarConfiguracionActividad } from "../shared/utils/normalizar-configuracion";
+import {
+  normalizarConfiguracionActividad,
+  rehidratarReferenciasMultimediaActividades,
+  rehidratarUrlIconoLogros,
+} from "../shared/utils/normalizar-configuracion";
 import { updateProfileSchema } from "../modules/users/users.schemas";
 import { progressEventSchema } from "../modules/progress/progress.schemas";
 import { responderActividadSchema } from "../modules/activities/activities.schemas";
@@ -490,6 +494,7 @@ async function calcularProgresoRetoDb(
     codigo_metrica: string;
     fecha_inicio: string;
     fecha_fin: string;
+    creado_en?: string | null;
   },
 ) {
   const { data: miembros } = await db
@@ -500,12 +505,21 @@ async function calcularProgresoRetoDb(
   if (memberIds.length === 0) return { total: 0, miAporte: 0 };
   const joinedAtByMember = new Map((miembros ?? []).map((m) => [m.usuario_id, m.unido_en]));
 
+  const fechaInicioMs = Date.parse(reto.fecha_inicio);
+  const creadoEnMs = reto.creado_en ? Date.parse(reto.creado_en) : Number.NaN;
+  const inicioEfectivoMs = Number.isFinite(creadoEnMs)
+    ? Math.max(Number.isFinite(fechaInicioMs) ? fechaInicioMs : 0, creadoEnMs)
+    : Number.isFinite(fechaInicioMs)
+      ? fechaInicioMs
+      : 0;
+  const inicioEfectivoIso = inicioEfectivoMs > 0 ? new Date(inicioEfectivoMs).toISOString() : reto.fecha_inicio;
+
   const fechaFinMax = endOfDayIso(reto.fecha_fin);
   let evQuery = db
     .from("evento_progreso")
-    .select("usuario_id, tipo_evento, correcta, xp_otorgada, ocurrido_en_cliente")
+    .select("id, usuario_id, tema_id, actividad_id, tipo_evento, correcta, xp_otorgada, ocurrido_en_cliente, recibido_en_servidor")
     .in("usuario_id", memberIds)
-    .gte("ocurrido_en_cliente", reto.fecha_inicio)
+    .gte("ocurrido_en_cliente", inicioEfectivoIso)
     .lte("ocurrido_en_cliente", fechaFinMax);
 
   if (reto.codigo_metrica === "xp_grupal") {
@@ -515,10 +529,19 @@ async function calcularProgresoRetoDb(
   const { data: eventos } = await evQuery;
   let total = 0;
   let miAporte = 0;
+  const temasContados = new Set<string>();
+  const actividadesContadas = new Set<string>();
 
   for (const ev of eventos ?? []) {
     const joinedAt = joinedAtByMember.get(ev.usuario_id);
     if (joinedAt && ev.ocurrido_en_cliente < joinedAt) continue;
+    if (
+      reto.creado_en &&
+      ev.recibido_en_servidor &&
+      Date.parse(ev.recibido_en_servidor) < Date.parse(reto.creado_en)
+    ) {
+      continue;
+    }
 
     if (reto.codigo_metrica === "xp_grupal") {
       const xp = Number(ev.xp_otorgada ?? 0);
@@ -526,6 +549,9 @@ async function calcularProgresoRetoDb(
       if (ev.usuario_id === usuarioId) miAporte += xp;
     } else if (reto.codigo_metrica === "temas_completados") {
       if (ev.tipo_evento === "tema_completado") {
+        const claveTema = `${ev.usuario_id}:${ev.tema_id ?? ev.id}`;
+        if (temasContados.has(claveTema)) continue;
+        temasContados.add(claveTema);
         total += 1;
         if (ev.usuario_id === usuarioId) miAporte += 1;
       }
@@ -534,6 +560,9 @@ async function calcularProgresoRetoDb(
         ev.tipo_evento === "actividad_completada" ||
         (ev.tipo_evento === "actividad_respondida" && ev.correcta === true)
       ) {
+        const claveAct = `${ev.usuario_id}:${ev.actividad_id ?? ev.id}`;
+        if (actividadesContadas.has(claveAct)) continue;
+        actividadesContadas.add(claveAct);
         total += 1;
         if (ev.usuario_id === usuarioId) miAporte += 1;
       }
@@ -838,13 +867,14 @@ export function crearLocalSupabaseRoutes(): Hono<AppBindings> {
           .order("orden", { ascending: true })
       : { data: [] };
 
-    return responderExito(
-      (actividades ?? []).map((a) => ({
-        ...a,
-        configuracion: normalizarConfiguracionActividad(a.configuracion),
-        opciones: (opciones ?? []).filter((o) => o.actividad_id === a.id),
-      })),
-    );
+    const actividadesBase = (actividades ?? []).map((a) => ({
+      ...a,
+      configuracion: normalizarConfiguracionActividad(a.configuracion),
+      opciones: (opciones ?? []).filter((o) => o.actividad_id === a.id),
+    }));
+    const actividadesSaneadas = await rehidratarReferenciasMultimediaActividades(db, actividadesBase);
+
+    return responderExito(actividadesSaneadas);
   });
 
   app.get("/temas/:temaId", async (c) => {
@@ -1140,6 +1170,14 @@ export function crearLocalSupabaseRoutes(): Hono<AppBindings> {
       ]);
 
     const nivel = nivelRes.data;
+    const catalogoSaneado = await rehidratarUrlIconoLogros(db, catalogoRes.data ?? []);
+    const logrosUsuarioRaw = logrosRes.data ?? [];
+    const logrosAnidados = logrosUsuarioRaw
+      .map((l) => l.logro)
+      .filter((l): l is NonNullable<typeof l> => Boolean(l));
+    const logrosAnidadosSaneados = await rehidratarUrlIconoLogros(db, logrosAnidados);
+    const iconoPorLogroId = new Map(logrosAnidadosSaneados.map((l) => [l.id, l.url_icono]));
+
     return responderExito({
       nivel: nivel
         ? {
@@ -1149,8 +1187,18 @@ export function crearLocalSupabaseRoutes(): Hono<AppBindings> {
             nombre_nivel: String(nivel.nombre_nivel ?? ""),
           }
         : null,
-      logros: logrosRes.data ?? [],
-      catalogo_logros: catalogoRes.data ?? [],
+      logros: logrosUsuarioRaw.map((l) =>
+        l.logro
+          ? {
+              ...l,
+              logro: {
+                ...l.logro,
+                url_icono: iconoPorLogroId.get(l.logro.id) ?? l.logro.url_icono,
+              },
+            }
+          : l,
+      ),
+      catalogo_logros: catalogoSaneado,
       reglas_nivel: (reglasRes.data ?? []).map((r) => ({
         numero_nivel: r.numero_nivel,
         nombre: r.nombre,
@@ -1245,6 +1293,68 @@ export function crearLocalSupabaseRoutes(): Hono<AppBindings> {
   });
 
   // ── ACTIVIDADES ────────────────────────────────────────────
+  app.get("/actividades", async (c) => {
+    const db = getDb(c);
+    const { data: actividades } = await db
+      .from("actividad")
+      .select("*, tipo_actividad:tipo_actividad_id(*), tema:tema_id(estado)")
+      .order("orden", { ascending: true });
+
+    const publicadas = (actividades ?? []).filter(
+      (a) => (a.tema as { estado?: string } | null)?.estado === "publicado",
+    );
+    const actIds = publicadas.map((a) => a.id);
+    const { data: opciones } = actIds.length
+      ? await db
+          .from("opcion_actividad")
+          .select("*")
+          .in("actividad_id", actIds)
+          .order("orden", { ascending: true })
+      : { data: [] };
+
+    const base = publicadas.map(({ tema: _tema, ...a }) => ({
+      ...a,
+      configuracion: normalizarConfiguracionActividad(a.configuracion),
+      opciones: (opciones ?? []).filter((o) => o.actividad_id === a.id),
+    }));
+    const saneadas = await rehidratarReferenciasMultimediaActividades(db, base);
+    return responderExito(saneadas);
+  });
+
+  app.get("/actividades/:actividadId", async (c) => {
+    const db = getDb(c);
+    const actividadId = c.req.param("actividadId");
+    if (!UUID_REGEX.test(actividadId)) {
+      return responderError("El ID de la actividad debe ser un UUID válido", "VALIDATION_ERROR", 400);
+    }
+    const { data: act } = await db
+      .from("actividad")
+      .select("*, tipo_actividad:tipo_actividad_id(*), tema:tema_id(estado)")
+      .eq("id", actividadId)
+      .maybeSingle();
+
+    const estadoTema = (act?.tema as { estado?: string } | null)?.estado;
+    if (!act || estadoTema !== "publicado") {
+      return responderError("Actividad no encontrada", "NOT_FOUND", 404);
+    }
+
+    const { data: opciones } = await db
+      .from("opcion_actividad")
+      .select("*")
+      .eq("actividad_id", actividadId)
+      .order("orden", { ascending: true });
+
+    const { tema: _tema, ...resto } = act;
+    const [saneada] = await rehidratarReferenciasMultimediaActividades(db, [
+      {
+        ...resto,
+        configuracion: normalizarConfiguracionActividad(resto.configuracion),
+        opciones: opciones ?? [],
+      },
+    ]);
+    return responderExito(saneada!);
+  });
+
   app.post(
     "/actividades/:actividadId/responder",
     authMiddleware,
@@ -2135,8 +2245,10 @@ export function crearLocalSupabaseRoutes(): Hono<AppBindings> {
         conteoMap.set(r.logro_id, (conteoMap.get(r.logro_id) ?? 0) + 1);
       }
 
+      const logrosSaneados = await rehidratarUrlIconoLogros(db, logros ?? []);
+
       return responderExito({
-        logros: (logros ?? []).map((l) => ({ ...l, otorgados: conteoMap.get(l.id) ?? 0 })),
+        logros: logrosSaneados.map((l) => ({ ...l, otorgados: conteoMap.get(l.id) ?? 0 })),
         meta: { total: count ?? 0, limit: q.limit, offset: q.offset },
       });
     },
@@ -2159,7 +2271,8 @@ export function crearLocalSupabaseRoutes(): Hono<AppBindings> {
       db.from("logro_usuario").select("logro_id", { count: "exact", head: true }).eq("logro_id", id),
     ]);
     if (!logro) return responderError("Logro no encontrado", "NOT_FOUND", 404);
-    return responderExito({ ...logro, otorgados: count ?? 0 });
+    const [saneado] = await rehidratarUrlIconoLogros(db, [logro]);
+    return responderExito({ ...saneado!, otorgados: count ?? 0 });
   });
 
   app.post(

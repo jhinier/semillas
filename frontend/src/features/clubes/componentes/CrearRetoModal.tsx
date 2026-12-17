@@ -14,6 +14,18 @@ function toDateInput(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
+const METAS_SUGERIDAS_MODAL: Record<CrearRetoInput["codigo_metrica"], number> = {
+  actividades_completadas: 10,
+  temas_completados: 5,
+  xp_grupal: 100,
+};
+
+const ETIQUETA_META_MODAL: Record<CrearRetoInput["codigo_metrica"], string> = {
+  actividades_completadas: "Meta (actividades)",
+  temas_completados: "Meta (temas)",
+  xp_grupal: "Meta (XP)",
+};
+
 export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalProps) {
   const today = new Date();
   const nextWeek = new Date(today.getTime() + 7 * 86400000);
@@ -21,6 +33,7 @@ export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalPro
   const [descripcion, setDescripcion] = useState("");
   const [metric, setMetric] = useState<CrearRetoInput["codigo_metrica"]>("actividades_completadas");
   const [goal, setGoal] = useState(10);
+  const [goalEditadoManual, setGoalEditadoManual] = useState(false);
   const [xp, setXp] = useState(100);
   const [start, setStart] = useState(toDateInput(today));
   const [end, setEnd] = useState(toDateInput(nextWeek));
@@ -73,7 +86,13 @@ export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalPro
               size="lg"
               ariaLabel="Métrica del reto"
               value={metric}
-              onChange={(val) => setMetric(val as CrearRetoInput["codigo_metrica"])}
+              onChange={(val) => {
+                const siguiente = val as CrearRetoInput["codigo_metrica"];
+                setMetric(siguiente);
+                if (!goalEditadoManual) {
+                  setGoal(METAS_SUGERIDAS_MODAL[siguiente]);
+                }
+              }}
               options={[
                 { value: "actividades_completadas", label: "Actividades completadas" },
                 { value: "temas_completados", label: "Temas completados" },
@@ -82,8 +101,16 @@ export function CrearRetoModal({ pending, onClose, onSubmit }: CrearRetoModalPro
             />
           </div>
           <label>
-            Meta
-            <input type="number" min={1} value={goal} onChange={(e) => setGoal(Number(e.target.value))} />
+            {ETIQUETA_META_MODAL[metric]}
+            <input
+              type="number"
+              min={1}
+              value={goal}
+              onChange={(e) => {
+                setGoalEditadoManual(true);
+                setGoal(Number(e.target.value));
+              }}
+            />
           </label>
         </div>
         <div className="club-form__grid">

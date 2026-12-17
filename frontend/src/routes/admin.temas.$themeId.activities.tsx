@@ -68,6 +68,8 @@ type ActivityRouteSearch = {
   pasoCodigo?: string;
   tipoCodigo?: string;
   grupoEdadId?: string;
+  origen?: "crecer";
+  retornoPaso?: string;
 };
 
 export const Route = createFileRoute("/admin/temas/$themeId/activities")({
@@ -79,6 +81,8 @@ export const Route = createFileRoute("/admin/temas/$themeId/activities")({
     pasoCodigo: typeof search.pasoCodigo === "string" && search.pasoCodigo ? search.pasoCodigo : undefined,
     tipoCodigo: typeof search.tipoCodigo === "string" && search.tipoCodigo ? search.tipoCodigo : undefined,
     grupoEdadId: typeof search.grupoEdadId === "string" && search.grupoEdadId ? search.grupoEdadId : undefined,
+    origen: search.origen === "crecer" ? "crecer" : undefined,
+    retornoPaso: typeof search.retornoPaso === "string" && search.retornoPaso ? search.retornoPaso : undefined,
   }),
 });
 
@@ -380,6 +384,22 @@ function AdminThemeActivitiesPage() {
     ]);
   };
 
+  const navegarRetornoCrecer = () => {
+    const pasoDestino =
+      search.retornoPaso ||
+      combinedSteps.find((s) => s.id === draft.paso_id)?.tipo_paso?.codigo ||
+      search.pasoCodigo ||
+      undefined;
+    navigate({
+      to: "/admin/temas/$themeId/crecer",
+      params: { themeId },
+      search: {
+        grupoEdadId: draft.grupo_edad_id || search.grupoEdadId || selectedAge || undefined,
+        paso: pasoDestino,
+      },
+    });
+  };
+
   const closeForm = async (force = false) => {
     if (
       !force &&
@@ -395,6 +415,10 @@ function AdminThemeActivitiesPage() {
       return;
     }
     setIsDirty(false);
+    if (search.origen === "crecer") {
+      navegarRetornoCrecer();
+      return;
+    }
     navigate({
       to: "/admin/temas/$themeId/activities",
       params: { themeId },
@@ -417,6 +441,10 @@ function AdminThemeActivitiesPage() {
       return;
     }
     setIsDirty(false);
+    if (search.origen === "crecer") {
+      navegarRetornoCrecer();
+      return;
+    }
     navigate({ to: "/admin/temas/$themeId/detalle", params: { themeId } });
   };
 
@@ -638,6 +666,12 @@ function AdminThemeActivitiesPage() {
   const handleSave = async () => {
     await saveMutation.mutateAsync();
     await invalidate();
+    if (search.origen === "crecer") {
+      setIsDirty(false);
+      toast.success("Actividad guardada. Continúa editando tu momento CRECER.");
+      navegarRetornoCrecer();
+      return;
+    }
     await closeForm(true);
   };
 
@@ -668,10 +702,19 @@ function AdminThemeActivitiesPage() {
       resource: await subirArchivo(file, type, `${draft.titulo || "Actividad"} - ${key}`),
     }),
     onSuccess: ({ key, resource }: { key: string; resource: Awaited<ReturnType<typeof subirArchivo>> }) => {
+      queryClient.setQueryData<Awaited<ReturnType<typeof obtenerRecursosMultimedia>>>(
+        ["admin", "media"],
+        (prev) => (prev ? [resource, ...prev.filter((item) => item.id !== resource.id)] : [resource]),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["admin", "media"] });
+      const urlGuardable =
+        resource.id && !resource.id.startsWith("00000000-")
+          ? `/media/${resource.id}/url`
+          : resource.url_publica;
       setDraft((current) => {
         const merged = {
           ...current.configuracion,
-          [key]: resource.url_publica,
+          [key]: urlGuardable,
           [`${key}_recurso_id`]: resource.id,
         };
         const nextConfig = normalizarConfiguracionActividad(
@@ -753,6 +796,7 @@ function AdminThemeActivitiesPage() {
             saving={saveMutation.isPending}
             dirty={isDirty}
             isEditMode={search.form === "editar"}
+            closeLabel={search.origen === "crecer" ? "Volver al momento CRECER" : "Cerrar editor"}
             onSave={handleSave}
             onClose={() => void closeForm()}
           />

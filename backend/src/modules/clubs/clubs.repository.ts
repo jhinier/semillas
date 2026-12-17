@@ -9,6 +9,7 @@ type RetoParaProgreso = {
   codigoMetrica: string;
   fechaInicio: Date;
   fechaFin: Date;
+  creadoEn?: Date | null;
   valorObjetivo: number;
 };
 
@@ -472,9 +473,14 @@ export function crearClubsRepository(db: DbClient) {
     },
 
     async calcularProgresoReto(clubId: string, usuarioId: string, reto: RetoParaProgreso) {
+      const inicioEfectivo =
+        reto.creadoEn && reto.creadoEn > reto.fechaInicio ? reto.creadoEn : reto.fechaInicio;
       const condicionComun = and(
         eq(schema.miembroClub.clubId, clubId),
-        sql`${schema.eventoProgreso.ocurridoEnCliente} >= ${reto.fechaInicio}`,
+        sql`${schema.eventoProgreso.ocurridoEnCliente} >= ${inicioEfectivo}`,
+        ...(reto.creadoEn
+          ? [sql`${schema.eventoProgreso.recibidoEnServidor} >= ${reto.creadoEn}`]
+          : []),
         sql`${schema.eventoProgreso.ocurridoEnCliente} <= greatest(${reto.fechaFin}, date_trunc('day', ${reto.fechaFin}) + interval '1 day' - interval '1 millisecond')`,
       );
 
@@ -499,10 +505,14 @@ export function crearClubsRepository(db: DbClient) {
         ? sql`${schema.eventoProgreso.tipoEvento} = 'tema_completado'`
         : sql`(${schema.eventoProgreso.tipoEvento} = 'actividad_completada' or (${schema.eventoProgreso.tipoEvento} = 'actividad_respondida' and ${schema.eventoProgreso.correcta} = true))`;
 
+      const claveUnica = reto.codigoMetrica === "temas_completados"
+        ? sql`(${schema.eventoProgreso.usuarioId}::text || ':' || coalesce(${schema.eventoProgreso.temaId}::text, ${schema.eventoProgreso.id}::text))`
+        : sql`(${schema.eventoProgreso.usuarioId}::text || ':' || coalesce(${schema.eventoProgreso.actividadId}::text, ${schema.eventoProgreso.id}::text))`;
+
       const [fila] = await db
         .select({
-          total: sql<number>`count(*) filter (where ${condicionEvento})`,
-          aporteUsuario: sql<number>`count(*) filter (where ${condicionEvento} and ${schema.eventoProgreso.usuarioId} = ${usuarioId})`,
+          total: sql<number>`count(distinct ${claveUnica}) filter (where ${condicionEvento})`,
+          aporteUsuario: sql<number>`count(distinct ${claveUnica}) filter (where ${condicionEvento} and ${schema.eventoProgreso.usuarioId} = ${usuarioId})`,
         })
         .from(schema.eventoProgreso)
         .innerJoin(schema.miembroClub, eq(schema.miembroClub.usuarioId, schema.eventoProgreso.usuarioId))

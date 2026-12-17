@@ -26,4 +26,33 @@ describe("contrato canónico de configuración de actividades", () => {
     expect(actividadConfigSchema.safeParse({ tipo: "quiz", opciones: [] }).success).toBe(false);
     expect(actividadConfigSchema.safeParse({ tipo: "rompecabezas", imagen: "x", filas: 1, columnas: 1 }).success).toBe(false);
   });
+
+  it("conserva imagen_recurso_id, mostrar_vista_referencia y acepta rutas internas /media/:id/url", () => {
+    const recursoId = "31879d47-5aa4-4cf5-8622-6620263b7a13";
+    const rompecabezas = actividadConfigSchema.parse({
+      tipo: "rompecabezas",
+      imagen: `/media/${recursoId}/url`,
+      imagen_recurso_id: recursoId,
+      mostrar_vista_referencia: false,
+      filas: 3,
+      columnas: 3,
+    });
+    expect(rompecabezas.tipo).toBe("rompecabezas");
+    if (rompecabezas.tipo === "rompecabezas") {
+      expect(rompecabezas.imagen_recurso_id).toBe(recursoId);
+      expect(rompecabezas.mostrar_vista_referencia).toBe(false);
+    }
+
+    const audio = actividadConfigSchema.parse({
+      tipo: "actividad_audio",
+      audio_url: `/media/${recursoId}/url`,
+      audio_url_recurso_id: recursoId,
+      pregunta: "¿Qué escuchaste?",
+      opciones: [{ texto: "Sí", correcta: true }, { texto: "No" }],
+    });
+    expect(audio.tipo).toBe("actividad_audio");
+    if (audio.tipo === "actividad_audio") {
+      expect(audio.audio_url_recurso_id).toBe(recursoId);
+    }
+  });
 });

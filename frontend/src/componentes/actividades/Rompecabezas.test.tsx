@@ -30,4 +30,22 @@ describe("Rompecabezas", () => {
     expect(html).toContain("grid-template-columns:repeat(1, 1fr)");
     expect(html).toContain("grid-template-rows:repeat(2, 1fr)");
   });
+
+  it("mantiene visible la imagen armada junto con la alerta y acciones al completarse", () => {
+    const html = renderToStaticMarkup(
+      <Rompecabezas
+        imagen="/demo/tema.png"
+        filas={1}
+        columnas={1}
+        retroalimentacion="¡Excelente! Descubriste la ilustración completa."
+      />,
+    );
+
+    expect(html).toContain('data-testid="rompecabezas-imagen-completada"');
+    expect(html).toContain('alt="Imagen armada del rompecabezas"');
+    expect(html).toContain("¡Imagen armada!");
+    expect(html).toContain("Ver en grande");
+    expect(html).toContain("Armar de nuevo");
+    expect(html).toContain("¡Excelente! Descubriste la ilustración completa.");
+  });
 });

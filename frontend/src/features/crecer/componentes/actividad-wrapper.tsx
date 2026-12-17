@@ -166,7 +166,7 @@ function RompecabezasConMedia({
     (typeof config.imagen_url === "string" && config.imagen_url) ||
     null;
 
-  const { src } = useResolvedMediaUrl({
+  const { src, isLoading, handleImageError } = useResolvedMediaUrl({
     resourceId,
     rawUrl,
     fallbackHint: actividad.titulo || "tema1",
@@ -185,15 +185,39 @@ function RompecabezasConMedia({
     typeof config.columnas === "number" && Number.isFinite(config.columnas) && config.columnas >= 2
       ? config.columnas
       : ladoPorPiezas;
+  const mostrarVistaReferencia = config.mostrar_vista_referencia !== false;
+
+  if (isLoading && !src) {
+    return (
+      <div
+        role="status"
+        className="mx-auto flex aspect-square w-full max-w-md items-center justify-center rounded-[1.75rem] border-4 border-slate-200 bg-slate-100 text-sm font-semibold text-slate-500 animate-pulse dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+      >
+        Cargando imagen del rompecabezas…
+      </div>
+    );
+  }
 
   return (
-    <Rompecabezas
-      imagen={src || tema1Img}
-      filas={filas}
-      columnas={columnas}
-      retroalimentacion={actividad.retroalimentacion ?? undefined}
-      onComplete={() => onComplete(actividad.id, actividad.xp_recompensa || 0)}
-    />
+    <>
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className="sr-only"
+          onError={() => void handleImageError()}
+        />
+      ) : null}
+      <Rompecabezas
+        imagen={src || tema1Img}
+        filas={filas}
+        columnas={columnas}
+        mostrarVistaReferencia={mostrarVistaReferencia}
+        retroalimentacion={actividad.retroalimentacion ?? undefined}
+        onComplete={() => onComplete(actividad.id, actividad.xp_recompensa || 0)}
+      />
+    </>
   );
 }
 

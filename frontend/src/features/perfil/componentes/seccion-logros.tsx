@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpenCheck, Trophy } from "lucide-react";
 import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
+import { resolverIconoInsigniaCatalogo } from "@/features/gamification/componentes/emblema-insignia";
 import type { GamificacionMiRespuesta } from "../profile.api";
 
 interface SeccionLogrosProps {
@@ -45,10 +46,11 @@ export function SeccionLogros({
           {logros.slice(0, 3).map((item) => (
             <article key={item.logro_id} className="profile-achievement-item">
               <span className="profile-achievement-item__icon" aria-hidden="true">
-                {item.logro?.url_icono ? (
+                {item.logro ? (
                   <ResolvedMediaImage
-                    rawUrl={item.logro.url_icono}
+                    rawUrl={resolverIconoInsigniaCatalogo(item.logro)}
                     alt=""
+                    className="h-full w-full rounded-xl object-cover object-center"
                     renderFallback={() => <Trophy size={22} />}
                   />
                 ) : (

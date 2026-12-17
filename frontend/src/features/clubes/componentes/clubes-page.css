@@ -334,27 +334,27 @@
 .clubes-page__main { min-width: 0; }
 .clubes-page__aside { display: flex; flex-direction: column; gap: 1rem; }
 
-.club-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.club-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr)); gap: 1rem; }
 .club-panel,
-.club-section-card { border: 1px solid #e7ebf2; border-radius: 1.6rem; background: #fff; padding: 1.25rem; box-shadow: 0 12px 32px rgba(40,52,80,.07); }
-.club-panel--challenge { background: linear-gradient(145deg, #fff 0%, #faf8ff 100%); }
+.club-section-card { min-width: 0; overflow: hidden; border: 1px solid #e7ebf2; border-radius: 1.6rem; background: #fff; padding: 1.25rem; box-shadow: 0 12px 32px rgba(40,52,80,.07); }
+.club-panel--challenge { display: flex; flex-direction: column; background: linear-gradient(145deg, #fff 0%, #faf8ff 100%); }
 .club-panel--invite { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 1rem; background: linear-gradient(135deg, #f0fdf4, #fff); }
 .club-panel--invite .club-panel__header,
 .club-panel--invite > p { grid-column: 1; }
 .club-panel--invite > button { grid-column: 2; grid-row: 1 / span 2; }
 .club-panel__header,
-.club-section-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.club-section-card > header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .club-panel h3,
-.club-section-card h2 { margin: .25rem 0 0; color: #172033; font-size: 1.25rem; font-weight: 950; line-height: 1.15; }
+.club-section-card h2 { margin: .25rem 0 0; color: #172033; font-size: 1.25rem; font-weight: 950; line-height: 1.15; overflow-wrap: anywhere; }
 .club-panel > p,
-.club-section-card > header p { margin: .45rem 0 0; color: #71809a; font-size: .83rem; line-height: 1.55; }
+.club-section-card > header p { margin: .45rem 0 0; color: #71809a; font-size: .83rem; line-height: 1.55; overflow-wrap: anywhere; }
 .club-panel__header > svg,
 .club-section-card > header > svg { flex: 0 0 auto; color: #7c3aed; }
 .club-link-button { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .25rem; margin-top: .85rem; color: #6d28d9; font-size: .78rem; font-weight: 900; }
-.challenge-progress-copy { display: flex; justify-content: space-between; margin: 1rem 0 .4rem; color: #64748b; font-size: .75rem; font-weight: 850; }
+.challenge-progress-copy { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .75rem; margin: 1rem 0 .4rem; color: #64748b; font-size: .75rem; font-weight: 850; }
 .challenge-progress { overflow: hidden; height: .55rem; border-radius: 999px; background: #edf1f6; }
-.challenge-progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7c3aed, #a855f7); transition: width .25s ease; }
-.challenge-meta { display: flex; justify-content: space-between; gap: .8rem; margin-top: .65rem; color: #64748b; font-size: .7rem; font-weight: 800; }
+.challenge-progress > span { display: block; max-width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7c3aed, #a855f7); transition: width .25s ease; }
+.challenge-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem .8rem; margin-top: .65rem; color: #64748b; font-size: .7rem; font-weight: 800; }
 .challenge-meta span { display: inline-flex; align-items: center; gap: .3rem; }
 
 .club-ranking-preview,
@@ -377,15 +377,15 @@
 .club-muted { margin: 1rem 0; color: #8a99af; font-size: .78rem; line-height: 1.5; }
 
 .club-section-card { padding: 1.35rem; }
-.club-challenges-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; }
-.challenge-card { border: 1px solid #e6eaf1; border-radius: 1.35rem; background: linear-gradient(145deg, #fff, #fbfcff); padding: 1rem; }
+.club-challenges-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr)); gap: 1rem; }
+.challenge-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #e6eaf1; border-radius: 1.35rem; background: linear-gradient(145deg, #fff, #fbfcff); padding: 1rem; }
 .challenge-card[data-complete="true"] { border-color: #bbebc2; background: #f4fcf5; }
-.challenge-card__top { display: flex; justify-content: space-between; align-items: center; }
-.challenge-card__icon { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: .85rem; background: #ede9fe; color: #7c3aed; }
-.challenge-card__status { border-radius: 999px; background: #f1f5f9; padding: .35rem .55rem; color: #64748b; font-size: .66rem; font-weight: 900; }
-.challenge-card h3 { margin: .8rem 0 .35rem; color: #1e293b; font-size: 1rem; font-weight: 950; }
-.challenge-card > p { min-height: 2.5rem; margin: 0; color: #73829a; font-size: .75rem; line-height: 1.55; }
-.challenge-card footer { display: flex; justify-content: space-between; gap: .8rem; margin-top: .8rem; color: #64748b; font-size: .68rem; font-weight: 850; }
+.challenge-card__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.challenge-card__icon { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; place-items: center; border-radius: .85rem; background: #ede9fe; color: #7c3aed; }
+.challenge-card__status { max-width: 100%; border-radius: 999px; background: #f1f5f9; padding: .35rem .55rem; color: #64748b; font-size: .66rem; font-weight: 900; }
+.challenge-card h3 { margin: .8rem 0 .35rem; color: #1e293b; font-size: 1rem; font-weight: 950; overflow-wrap: anywhere; }
+.challenge-card > p { min-height: 2.5rem; margin: 0; color: #73829a; font-size: .75rem; line-height: 1.55; overflow-wrap: anywhere; }
+.challenge-card footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .45rem .8rem; margin-top: .8rem; color: #64748b; font-size: .68rem; font-weight: 850; }
 .challenge-card footer span { display: inline-flex; align-items: center; gap: .25rem; }
 
 .club-member-row { display: grid; grid-template-columns: 3rem minmax(0,1fr) minmax(9rem, auto) auto; gap: .8rem; align-items: center; border: 1px solid #e8edf4; border-radius: 1.15rem; background: #fff; padding: .8rem; }

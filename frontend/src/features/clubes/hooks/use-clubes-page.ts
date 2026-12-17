@@ -305,6 +305,9 @@ export function useClubesPage() {
       removeMemberMutation.isPending || transferMutation.isPending,
     challengePending: challengeMutation.isPending,
     claimingChallenge: claimChallengeMutation.isPending,
+    claimingChallengeId: claimChallengeMutation.isPending
+      ? (claimChallengeMutation.variables ?? null)
+      : null,
     reporting: reportMutation.isPending,
     createClub: (datos: CrearClubInput) => crearMutation.mutate(datos),
     updateClub: (datos: CrearClubInput) => actualizarMutation.mutate(datos),

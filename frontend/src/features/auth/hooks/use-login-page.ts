@@ -7,6 +7,7 @@ import { sincronizarSesionAutenticada } from "@/shared/auth/supabase";
 import { obtenerMiPerfil, reclamarCuentaInvitada } from "@/features/perfil/profile.api";
 import { esFacebookPermitidoEnOrigen, estaGoogleHabilitado, obtenerRedirectGoogle, obtenerRedirectFacebook } from "@/features/auth/social-login";
 import { obtenerRutaPostLogin } from "@/shared/auth/post-login";
+import { descartarConflictoVinculacion } from "@/shared/auth/conflicto-vinculacion";
 import { migrarInvitadoSiCorresponde } from "../migracion-invitado";
 
 type UseLoginPageOptions = {
@@ -54,16 +55,23 @@ export function useLoginPage({ redirectTo }: UseLoginPageOptions) {
   const handleEmailSuccess = async () => {
     await sincronizarSesionAutenticada();
     queryClient.removeQueries({ queryKey: ["me"] });
-    try {
-      await migrarInvitadoSiCorresponde({
-        guestUserId: sessionStorageApi.getGuestUserId(),
-        accessToken: sessionStorageApi.getAccessToken(),
-        vincularCuenta: reclamarCuentaInvitada,
-        limpiarSesionInvitado: () => sessionStorageApi.clearGuestSession(),
-      });
-    } catch (e) {
-      console.warn("No se pudo migrar la cuenta de invitado:", e);
+    const guestUserId = sessionStorageApi.getGuestUserId();
+    const guestToken = sessionStorageApi.getGuestToken();
+    if (guestUserId && !guestToken) {
       sessionStorageApi.clearGuestSession();
+    } else if (guestUserId && guestToken) {
+      try {
+        await migrarInvitadoSiCorresponde({
+          guestUserId,
+          accessToken: sessionStorageApi.getAccessToken(),
+          vincularCuenta: reclamarCuentaInvitada,
+          limpiarSesionInvitado: () => sessionStorageApi.clearGuestSession(),
+        });
+      } catch (e) {
+        console.warn("No se pudo migrar la cuenta de invitado:", e);
+        sessionStorageApi.clearGuestSession();
+        descartarConflictoVinculacion();
+      }
     }
     const perfilRespuesta = await queryClient.fetchQuery({
       queryKey: ["me"],
@@ -72,7 +80,7 @@ export function useLoginPage({ redirectTo }: UseLoginPageOptions) {
     const rutaPostLogin = obtenerRutaPostLogin(perfilRespuesta.perfil, perfilRespuesta.usuario);
     const destino =
       perfilRespuesta.usuario?.rol === "administrador"
-        ? (redirectTo.startsWith("/admin") ? redirectTo : "/admin")
+        ? (redirectTo.startsWith("/admin") || redirectTo.startsWith("/app") ? redirectTo : "/admin")
         : (redirectTo === "/onboarding" ? rutaPostLogin : redirectTo);
     navigate({ to: destino });
   };

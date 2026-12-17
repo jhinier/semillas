@@ -816,24 +816,28 @@ function ResourceDetails({
         </div>
       </dl>
 
-      <div className="media-library-details__danger">
-        <button
-          type="button"
-          className="media-library-delete-button"
-          disabled={disabled || isDeleting}
-          onClick={() => onDelete(resource)}
-        >
-          {isDeleting ? (
-            <Loader2 size={15} className="animate-spin" />
-          ) : (
-            <Trash2 size={15} />
-          )}
-          {isDeleting ? "Eliminando..." : "Eliminar de la biblioteca"}
-        </button>
-        <p className="media-library-details__danger-hint">
-          Quitar recurso actual solo lo desasigna; eliminar lo borra de la biblioteca.
-        </p>
-      </div>
+      {!resource.id.startsWith("preset:") &&
+      !resource.id.startsWith("logro-icono:") &&
+      !resource.id.startsWith("00000000-") ? (
+        <div className="media-library-details__danger">
+          <button
+            type="button"
+            className="media-library-delete-button"
+            disabled={disabled || isDeleting}
+            onClick={() => onDelete(resource)}
+          >
+            {isDeleting ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Trash2 size={15} />
+            )}
+            {isDeleting ? "Eliminando..." : "Eliminar de la biblioteca"}
+          </button>
+          <p className="media-library-details__danger-hint">
+            Quitar recurso actual solo lo desasigna; eliminar lo borra de la biblioteca.
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

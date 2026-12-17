@@ -22,7 +22,13 @@ import { useVisualViewport } from "@/shared/hooks/visual-viewport";
 
 async function vincularCuentaPendiente() {
   const guestUserId = sessionStorageApi.getGuestUserId();
+  const guestToken = sessionStorageApi.getGuestToken();
   const accessToken = sessionStorageApi.getAccessToken();
+
+  if (guestUserId && !guestToken) {
+    sessionStorageApi.clearGuestSession();
+    return;
+  }
 
   await migrarInvitadoSiCorresponde({
     guestUserId,
@@ -66,6 +72,7 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     async function intentarVinculacion() {
+      if (typeof window !== "undefined" && window.location.pathname.startsWith("/login")) return;
       if (sessionStorageApi.isExplicitlyLoggedOut()) return;
       try {
         await vincularCuentaPendiente();

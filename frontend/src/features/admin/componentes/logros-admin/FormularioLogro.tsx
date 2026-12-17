@@ -23,11 +23,12 @@ import detalleHijoImg from "@/assets/images/Ilustraciones/detalle_hijo.webp";
 import detalleEspirituImg from "@/assets/images/Ilustraciones/detalle_espiritu.webp";
 import versiculoImg from "@/assets/images/Ilustraciones/Versiculo del dia.webp";
 import {
-  obtenerRecursosMultimediaPorTipo,
+  obtenerRecursosMultimedia,
   subirArchivo,
   validarArchivoMultimediaCliente,
   type RecursoMultimedia,
 } from "@/features/media/media.api";
+import { listarLogrosAdmin } from "../../admin-logros.api";
 import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 import { esUrlDirectaValida } from "@/features/media/use-resolved-media-url";
 import { MediaGalleryDialog } from "../medios/media-gallery-dialog";
@@ -68,6 +69,7 @@ type Props = {
     metadata?: { titulo?: string; textoAlternativo?: string },
   ) => Promise<RecursoMultimedia>;
   recursosBiblioteca?: RecursoMultimedia[];
+  logrosExistentes?: LogroAdminResumen[];
 };
 
 type InsigniaPreset = {
@@ -79,12 +81,12 @@ type InsigniaPreset = {
 };
 
 const INSIGNIAS_PREDEFINIDAS: InsigniaPreset[] = [
-  { id: "default", nombre: "Dorada", valorUrl: "", previewSrc: in1Img },
-  { id: "estrella", nombre: "Estrella", valorUrl: in2Img, previewSrc: in2Img, coincidencia: "in2." },
-  { id: "versiculo", nombre: "Biblia y luz", valorUrl: versiculoImg, previewSrc: versiculoImg, coincidencia: "Versiculo del dia" },
-  { id: "padre", nombre: "Senda Padre", valorUrl: detallePadreImg, previewSrc: detallePadreImg, coincidencia: "detalle_padre" },
-  { id: "hijo", nombre: "Senda Hijo", valorUrl: detalleHijoImg, previewSrc: detalleHijoImg, coincidencia: "detalle_hijo" },
-  { id: "espiritu", nombre: "Senda Espíritu", valorUrl: detalleEspirituImg, previewSrc: detalleEspirituImg, coincidencia: "detalle_espiritu" },
+  { id: "default", nombre: "Dorada", valorUrl: "preset:dorada", previewSrc: in1Img, coincidencia: "in1." },
+  { id: "estrella", nombre: "Estrella", valorUrl: "preset:estrella", previewSrc: in2Img, coincidencia: "in2." },
+  { id: "versiculo", nombre: "Biblia y luz", valorUrl: "preset:versiculo", previewSrc: versiculoImg, coincidencia: "Versiculo del dia" },
+  { id: "padre", nombre: "Senda Padre", valorUrl: "preset:padre", previewSrc: detallePadreImg, coincidencia: "detalle_padre" },
+  { id: "hijo", nombre: "Senda Hijo", valorUrl: "preset:hijo", previewSrc: detalleHijoImg, coincidencia: "detalle_hijo" },
+  { id: "espiritu", nombre: "Senda Espíritu", valorUrl: "preset:espiritu", previewSrc: detalleEspirituImg, coincidencia: "detalle_espiritu" },
 ];
 
 const METAS_RAPIDAS = [1, 3, 5, 10];
@@ -94,7 +96,7 @@ const VALORES_INICIALES: ValoresFormulario = {
   codigo: "",
   nombre: "",
   descripcion: "",
-  url_icono: "",
+  url_icono: "preset:dorada",
   bono_xp: 25,
   codigo_criterio: "temas_completados",
   valor_criterio: 1,
@@ -130,10 +132,14 @@ function valoresDesdeLogro(logro: LogroAdminResumen): ValoresFormulario {
   };
 }
 
+const UUID_RECURSO_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PRESET_TOKEN_REGEX = /^preset:[a-z0-9_-]+$/i;
+
 function esUrlImagenAceptada(rawUrl: string): boolean {
   const limpia = rawUrl.trim();
   if (!limpia) return true;
-  if (limpia.startsWith("/")) return true;
+  if (PRESET_TOKEN_REGEX.test(limpia)) return true;
+  if (limpia.startsWith("/") && !limpia.startsWith("//")) return true;
   try {
     const parsed = new URL(limpia);
     return parsed.protocol === "http:" || parsed.protocol === "https:";
@@ -145,6 +151,11 @@ function esUrlImagenAceptada(rawUrl: string): boolean {
 function normalizarUrlIconoParaEnvio(rawUrl: string): string {
   const limpia = rawUrl.trim();
   if (!limpia) return "";
+  if (PRESET_TOKEN_REGEX.test(limpia)) return limpia.toLowerCase();
+  const presetMatch = INSIGNIAS_PREDEFINIDAS.find(
+    (p) => p.coincidencia && limpia.includes(p.coincidencia) && (limpia.startsWith("/") || limpia.includes("/src/assets/")),
+  );
+  if (presetMatch) return presetMatch.valorUrl;
   if (limpia.startsWith("/")) {
     const matchLocalMedia = limpia.match(/\/media\/([0-9a-f-]{36})\/url/i);
     if (matchLocalMedia?.[1]) return `/media/${matchLocalMedia[1]}/url`;
@@ -159,17 +170,93 @@ function normalizarUrlIconoParaEnvio(rawUrl: string): string {
 }
 
 function resolverUrlGuardableDesdeRecurso(recurso: RecursoMultimedia): string {
-  if (recurso.id) {
+  if (recurso.id.startsWith("preset:")) {
+    return recurso.id.toLowerCase();
+  }
+  if (recurso.id.startsWith("logro-icono:")) {
+    return (recurso.clave_almacenamiento || recurso.url_publica || "").trim();
+  }
+  if (UUID_RECURSO_REGEX.test(recurso.id) && !recurso.id.startsWith("00000000-")) {
     return `/media/${recurso.id}/url`;
   }
-  const publica = recurso.url_publica?.trim() ?? "";
-  return publica;
+  return (recurso.url_publica ?? "").trim();
+}
+
+function construirRecursosInsigniasCompletos(
+  medios: RecursoMultimedia[],
+  logros: LogroAdminResumen[] = [],
+): RecursoMultimedia[] {
+  const visuales = medios
+    .filter((r) => r.tipo === "icono" || r.tipo === "imagen")
+    .sort((a, b) => {
+      if (a.tipo !== b.tipo) return a.tipo === "icono" ? -1 : 1;
+      return new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime();
+    });
+
+  const idsPresentes = new Set(visuales.map((r) => r.id));
+  const urlsPresentes = new Set(
+    visuales.map((r) => (r.url_publica || "").trim()).filter(Boolean),
+  );
+  const ahora = new Date().toISOString();
+
+  const desdeLogros: RecursoMultimedia[] = [];
+  for (const l of logros) {
+    const url = l.url_icono?.trim();
+    if (!url) continue;
+    if (PRESET_TOKEN_REGEX.test(url)) continue;
+    const matchMedia = url.match(/\/media\/([0-9a-f-]{36})\/url/i);
+    if (matchMedia?.[1] && idsPresentes.has(matchMedia[1])) continue;
+    if (urlsPresentes.has(url)) continue;
+    urlsPresentes.add(url);
+    desdeLogros.push({
+      id: matchMedia?.[1] ?? `logro-icono:${l.id}`,
+      tipo: "icono",
+      bucket_almacenamiento: null,
+      clave_almacenamiento: url,
+      url_publica: url,
+      texto_alternativo: `Insignia ${l.nombre}`,
+      titulo: `Insignia · ${l.nombre}`,
+      tipo_mime: "image/webp",
+      tamano_bytes: null,
+      ancho_px: null,
+      alto_px: null,
+      duracion_seg: null,
+      creado_por: "Semillas",
+      activo: true,
+      creado_en: l.creado_en || ahora,
+      actualizado_en: l.creado_en || ahora,
+      uso_total: 1,
+    });
+  }
+
+  const presetsVirtuales: RecursoMultimedia[] = INSIGNIAS_PREDEFINIDAS.map((preset) => ({
+    id: preset.valorUrl,
+    tipo: "icono",
+    bucket_almacenamiento: "semillas-presets",
+    clave_almacenamiento: preset.valorUrl,
+    url_publica: preset.previewSrc,
+    texto_alternativo: `Medalla predeterminada ${preset.nombre}`,
+    titulo: `Medalla · ${preset.nombre}`,
+    tipo_mime: "image/webp",
+    tamano_bytes: null,
+    ancho_px: 512,
+    alto_px: 512,
+    duracion_seg: null,
+    creado_por: "Semillas",
+    activo: true,
+    creado_en: "2026-01-01T00:00:00.000Z",
+    actualizado_en: "2026-01-01T00:00:00.000Z",
+    uso_total: 1,
+  }));
+
+  return [...visuales, ...desdeLogros, ...presetsVirtuales];
 }
 
 function esPresetActivo(preset: InsigniaPreset, urlActual: string): boolean {
   const limpia = urlActual.trim();
   if (!limpia) return preset.id === "default";
-  if (limpia === preset.valorUrl) return true;
+  if (limpia.toLowerCase() === preset.valorUrl.toLowerCase()) return true;
+  if (limpia === preset.previewSrc) return true;
   if (preset.coincidencia && limpia.includes(preset.coincidencia)) return true;
   return false;
 }
@@ -191,6 +278,7 @@ export function FormularioLogro({
   onGuardar,
   onSubirImagen,
   recursosBiblioteca: recursosIniciales,
+  logrosExistentes,
 }: Props) {
   const inputArchivoRef = useRef<HTMLInputElement>(null);
   const inputNombreRef = useRef<HTMLInputElement>(null);
@@ -507,11 +595,18 @@ export function FormularioLogro({
   async function abrirBibliotecaMedallas() {
     setErrorBiblioteca(null);
     setBibliotecaAbierta(true);
-    if (recursosBiblioteca.length > 0 || cargandoBiblioteca) return;
+    if (cargandoBiblioteca) return;
     setCargandoBiblioteca(true);
     try {
-      const lista = await obtenerRecursosMultimediaPorTipo("icono");
-      setRecursosBiblioteca(lista);
+      const [medios, logrosLista] = await Promise.all([
+        obtenerRecursosMultimedia(),
+        logrosExistentes && logrosExistentes.length > 0
+          ? Promise.resolve(logrosExistentes)
+          : listarLogrosAdmin({ estado: "todos", limit: 100, offset: 0 })
+              .then((res) => res.logros)
+              .catch(() => [] as LogroAdminResumen[]),
+      ]);
+      setRecursosBiblioteca(construirRecursosInsigniasCompletos(medios, logrosLista));
     } catch (error) {
       setErrorBiblioteca(
         error instanceof Error
@@ -1134,7 +1229,7 @@ export function FormularioLogro({
     <MediaGalleryDialog
       open={bibliotecaAbierta}
       title="Insignia para medalla de logro"
-      acceptedTypes={["icono"]}
+      acceptedTypes={["icono", "imagen"]}
       resources={recursosBiblioteca}
       selectedResourceId={recursoSeleccionadoId}
       isUploading={subiendoImagen}
@@ -1150,7 +1245,11 @@ export function FormularioLogro({
           const urlGuardable = resolverUrlGuardableDesdeRecurso(encontrado);
           actualizar("url_icono", urlGuardable);
           setPreviewLocalSubida(
-            esUrlDirectaValida(encontrado.url_publica) ? encontrado.url_publica.trim() : null,
+            encontrado.id.startsWith("preset:")
+              ? null
+              : esUrlDirectaValida(encontrado.url_publica)
+                ? encontrado.url_publica.trim()
+                : null,
           );
           setNombreImagenPersonalizada(encontrado.titulo || "Imagen de biblioteca");
           setRecursoSeleccionadoId(encontrado.id);

@@ -2,7 +2,8 @@ import { obtenerApiUrlPublica } from "../config/env";
 import { sessionStorageApi } from "./session";
 import { ErrorApi } from "./error-api";
 import { renovarSesionAutenticada } from "../auth/supabase";
-export { RUTAS_API } from "./rutas-api";
+import { RUTAS_API } from "./rutas-api";
+export { RUTAS_API };
 
 export type { Usuario, Perfil, Senda, GrupoEdad, Tema, Paso, Actividad, EventoProgreso, ContenidoPaso } from "./schemas";
 
@@ -113,18 +114,26 @@ export async function asegurarSesionInvitadoRemota(_forzar = false): Promise<boo
   return promesaRenovacionInvitado;
 }
 
-function construirHeadersAutenticacion(autenticar: boolean): Record<string, string> {
+function construirHeadersAutenticacion(
+  autenticar: boolean,
+  incluirInvitadoConToken = false,
+): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
 
   if (autenticar && !sessionStorageApi.isExplicitlyLoggedOut()) {
     const token = sessionStorageApi.getAccessToken();
+    const idInvitado = sessionStorageApi.getGuestUserId();
+    const tokenInvitado = sessionStorageApi.getGuestToken();
+
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
+      if (incluirInvitadoConToken && idInvitado && tokenInvitado) {
+        headers["X-Guest-User-Id"] = idInvitado;
+        headers["X-Guest-Token"] = tokenInvitado;
+      }
     } else {
-      const idInvitado = sessionStorageApi.getGuestUserId();
-      const tokenInvitado = sessionStorageApi.getGuestToken();
       if (idInvitado) headers["X-Guest-User-Id"] = idInvitado;
       if (tokenInvitado) headers["X-Guest-Token"] = tokenInvitado;
     }
@@ -142,6 +151,7 @@ export async function peticion<T>(
   },
 ): Promise<T> {
   const autenticar = opciones?.autenticar !== false && ruta !== "/autenticacion/invitado";
+  const esVincularCuenta = ruta === RUTAS_API.PERFIL.VINCULAR_CUENTA;
 
   if (
     autenticar &&
@@ -153,7 +163,7 @@ export async function peticion<T>(
     await asegurarSesionInvitadoRemota(false);
   }
 
-  const headers = construirHeadersAutenticacion(autenticar);
+  const headers = construirHeadersAutenticacion(autenticar, esVincularCuenta);
   const cuerpo = opciones?.cuerpo ? JSON.stringify(opciones.cuerpo) : undefined;
   const apiUrl = obtenerApiUrlPublica();
 
@@ -182,7 +192,7 @@ export async function peticion<T>(
       try {
         res = await fetch(`${apiUrl}${ruta}`, {
           method: opciones?.metodo ?? "GET",
-          headers: construirHeadersAutenticacion(true),
+          headers: construirHeadersAutenticacion(true, esVincularCuenta),
           body: cuerpo,
         });
       } catch {
@@ -203,7 +213,7 @@ export async function peticion<T>(
       try {
         res = await fetch(`${apiUrl}${ruta}`, {
           method: opciones?.metodo ?? "GET",
-          headers: construirHeadersAutenticacion(true),
+          headers: construirHeadersAutenticacion(true, esVincularCuenta),
           body: cuerpo,
         });
       } catch {

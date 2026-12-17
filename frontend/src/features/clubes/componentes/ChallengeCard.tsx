@@ -15,6 +15,12 @@ function daysRemaining(value: string) {
   return `${days} días`;
 }
 
+function metricUnit(metric: string) {
+  if (metric === "xp_grupal") return "XP";
+  if (metric === "temas_completados") return "temas";
+  return "actividades";
+}
+
 function metricDescription(metric: string) {
   if (metric === "xp_grupal") return "Sumen XP entre todos los miembros del club.";
   if (metric === "temas_completados") return "Completen temas entre todos para alcanzar la meta.";
@@ -22,6 +28,10 @@ function metricDescription(metric: string) {
 }
 
 export function ChallengeCard({ reto, onClaim = () => undefined, claiming = false }: ChallengeCardProps) {
+  const porcentajeSeguro = Math.min(100, Math.max(0, Math.round(reto.porcentaje)));
+  const progresoMostrado = Math.min(Math.max(0, reto.progreso_actual), Math.max(1, reto.valor_objetivo));
+  const unidad = metricUnit(reto.codigo_metrica);
+
   return (
     <article className="challenge-card" data-complete={reto.completado}>
       <div className="challenge-card__top">
@@ -31,15 +41,23 @@ export function ChallengeCard({ reto, onClaim = () => undefined, claiming = fals
       <h3>{reto.nombre}</h3>
       <p>{reto.descripcion || metricDescription(reto.codigo_metrica)}</p>
       <div className="challenge-progress-copy">
-        <span>{reto.progreso_actual} / {reto.valor_objetivo}</span>
-        <strong>{reto.porcentaje}%</strong>
+        <span>
+          {progresoMostrado} / {reto.valor_objetivo} {unidad}
+        </span>
+        <strong>{porcentajeSeguro}%</strong>
       </div>
-      <div className="challenge-progress">
-        <span style={{ width: `${reto.porcentaje}%` }} />
+      <div
+        className="challenge-progress"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={porcentajeSeguro}
+      >
+        <span style={{ width: `${porcentajeSeguro}%` }} />
       </div>
       <footer>
         <span><Zap size={15} /> {reto.xp_reto} XP</span>
-        <span>Tu aporte: {reto.mi_aporte}</span>
+        <span>Tu aporte: {Math.max(0, reto.mi_aporte)} {unidad}</span>
       </footer>
       {reto.completado ? (
         <Boton

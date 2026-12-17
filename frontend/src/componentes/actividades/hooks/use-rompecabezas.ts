@@ -5,7 +5,6 @@ import {
   mezclarPiezasRompecabezas,
   normalizarDimensionesRompecabezas,
   rompecabezasCompletado,
-  type PiezaRompecabezas,
 } from "../rompecabezas.utils";
 
 interface UseRompecabezasProps {
@@ -35,7 +34,8 @@ export function useRompecabezas({
   const [piezaSeleccionadaId, setPiezaSeleccionadaId] = useState<number | null>(null);
   const [piezaArrastradaId, setPiezaArrastradaId] = useState<number | null>(null);
   const [imagenAmpliada, setImagenAmpliada] = useState(false);
-  const completoNotificado = useRef(false);
+  const sonidoCompletadoRef = useRef(false);
+  const onCompleteNotificadoRef = useRef(false);
 
   const totalPiezas = dimensiones.filas * dimensiones.columnas;
   const estaCompletado = rompecabezasCompletado(piezas);
@@ -43,17 +43,24 @@ export function useRompecabezas({
   useEffect(() => {
     setPiezas(mezclarPiezasRompecabezas(piezasBase));
     setPiezaSeleccionadaId(null);
-    completoNotificado.current = false;
-  }, [piezasBase]);
+    sonidoCompletadoRef.current = false;
+    onCompleteNotificadoRef.current = false;
+  }, [piezasBase, imagen]);
 
   useEffect(() => {
-    if (!estaCompletado || completoNotificado.current) return;
+    if (!estaCompletado) return;
 
-    completoNotificado.current = true;
-    void import("@/lib/audio")
-      .then(({ playSound }) => Promise.resolve(playSound("acertado")))
-      .catch(() => undefined);
-    onComplete?.();
+    if (!sonidoCompletadoRef.current) {
+      sonidoCompletadoRef.current = true;
+      void import("@/lib/audio")
+        .then(({ playSound }) => Promise.resolve(playSound("acertado")))
+        .catch(() => undefined);
+    }
+
+    if (!onCompleteNotificadoRef.current) {
+      onCompleteNotificadoRef.current = true;
+      onComplete?.();
+    }
   }, [estaCompletado, onComplete]);
 
   function intercambiarPorId(primeraId: number, segundaId: number) {
@@ -87,7 +94,7 @@ export function useRompecabezas({
   function mezclarOtraVez() {
     setPiezas((actuales) => mezclarPiezasRompecabezas(actuales));
     setPiezaSeleccionadaId(null);
-    completoNotificado.current = false;
+    sonidoCompletadoRef.current = false;
   }
 
   return {

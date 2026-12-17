@@ -109,6 +109,14 @@ export function esActividadCompletable(actividad: Actividad): boolean {
         tieneOpcionesServidor
       );
 
+    case "rompecabezas":
+      return Boolean(
+        textoNoVacio(config.imagen) ||
+          textoNoVacio(config.imagen_url) ||
+          textoNoVacio(config.imagen_recurso_id) ||
+          textoNoVacio(config.recurso_id),
+      );
+
     default:
       return true;
   }

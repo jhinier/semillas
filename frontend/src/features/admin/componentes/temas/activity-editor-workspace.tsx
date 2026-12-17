@@ -51,6 +51,7 @@ interface ActivityEditorWorkspaceProps {
   saving: boolean;
   dirty: boolean;
   isEditMode: boolean;
+  closeLabel?: string;
   onSave: () => void;
   onClose: () => void;
 }
@@ -104,7 +105,9 @@ export function ActivityEditorWorkspace(props: ActivityEditorWorkspaceProps) {
           <h2>{props.isEditMode ? "Editar actividad" : "Nueva actividad"}</h2>
           <p>Configura la experiencia por etapas y comprueba cómo la verá el estudiante.</p>
         </div>
-        <button type="button" className="admin-secondary-button" onClick={props.onClose}>Cerrar editor</button>
+        <button type="button" className="admin-secondary-button" onClick={props.onClose}>
+          {props.closeLabel ?? "Cerrar editor"}
+        </button>
       </header>
 
       <nav className="activity-editor-tabs" aria-label="Pasos de la actividad">
@@ -306,20 +309,28 @@ export function ActivityEditorWorkspace(props: ActivityEditorWorkspaceProps) {
             <div className="activity-editor-footer__actions">
               <button type="button" className="admin-secondary-button" disabled={!canGoBack} onClick={() => canGoBack && props.onTabChange(TABS[currentIndex - 1]!.id)}><ArrowLeft size={16} /> Paso anterior</button>
               {canGoForward ? (
-                <button
-                  type="button"
-                  className={currentIndex < 3 ? "admin-primary-button" : "admin-secondary-button"}
-                  onClick={() => {
-                    const issues = validation.byTab[props.tab];
-                    if (issues.length > 0) {
-                      toast.error(issues[0]);
-                      return;
-                    }
-                    props.onTabChange(TABS[currentIndex + 1]!.id);
-                  }}
-                >
-                  Siguiente paso <ArrowRight size={16} />
-                </button>
+                <>
+                  {validation.all.length === 0 ? (
+                    <button type="button" className="admin-secondary-button" disabled={props.saving || props.uploading} onClick={props.onSave}>
+                      {props.saving ? <Loader2 className="animate-spin" size={16} /> : <Save size={16} />}
+                      {props.saving ? "Guardando..." : props.isEditMode ? "Guardar cambios" : "Guardar actividad"}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={currentIndex < 3 ? "admin-primary-button" : "admin-secondary-button"}
+                    onClick={() => {
+                      const issues = validation.byTab[props.tab];
+                      if (issues.length > 0) {
+                        toast.error(issues[0]);
+                        return;
+                      }
+                      props.onTabChange(TABS[currentIndex + 1]!.id);
+                    }}
+                  >
+                    Siguiente paso <ArrowRight size={16} />
+                  </button>
+                </>
               ) : (
                 <button type="button" className="admin-primary-button" disabled={props.saving || props.uploading || validation.all.length > 0} onClick={props.onSave}>
                   {props.saving ? <Loader2 className="animate-spin" size={17} /> : <Save size={17} />}

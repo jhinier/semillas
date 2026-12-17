@@ -19,7 +19,7 @@ export function resolverRedireccionBootstrap(
   if (rutaPostLogin === "/app" && rutaActual.startsWith("/app")) {
     return null;
   }
-  if (rutaPostLogin === "/admin" && rutaActual.startsWith("/admin")) {
+  if (rutaPostLogin === "/admin" && (rutaActual.startsWith("/admin") || rutaActual.startsWith("/app"))) {
     return null;
   }
   if (rutaPostLogin.startsWith("/onboarding") && rutaActual.startsWith("/onboarding")) {

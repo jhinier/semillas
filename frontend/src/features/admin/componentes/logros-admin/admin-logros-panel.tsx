@@ -305,6 +305,7 @@ export function AdminLogrosPanel({ onNuevoLogro }: AdminLogrosPanelProps = {}) {
         abierto={logroEnEdicion !== null}
         modo="editar"
         logro={logroEnEdicion}
+        logrosExistentes={data?.logros ?? []}
         presentacion="modal"
         guardando={actualizar.isPending}
         errorEnvio={

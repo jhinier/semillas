@@ -185,6 +185,7 @@ export function ClubesPage() {
               onCreate={() => page.setShowChallenge(true)}
               onClaim={page.claimChallenge}
               claiming={page.claimingChallenge}
+              claimingChallengeId={page.claimingChallengeId}
             />
           ) : null}
 

@@ -11,6 +11,12 @@ interface ResumenClubProps {
   onShare: () => void;
 }
 
+function metricUnit(metric: string) {
+  if (metric === "xp_grupal") return "XP";
+  if (metric === "temas_completados") return "temas";
+  return "actividades";
+}
+
 function metricDescription(metric: string) {
   if (metric === "xp_grupal") return "Sumen XP entre todos los miembros del club.";
   if (metric === "temas_completados") return "Completen temas entre todos para alcanzar la meta.";
@@ -19,6 +25,10 @@ function metricDescription(metric: string) {
 
 export function ResumenClub({ retos, ranking, onViewChallenges, onViewRanking, onShare }: ResumenClubProps) {
   const reto = retos.find((item) => !item.completado && new Date(item.fecha_fin) >= new Date()) ?? retos[0];
+  const porcentajeSeguro = reto ? Math.min(100, Math.max(0, Math.round(reto.porcentaje))) : 0;
+  const progresoMostrado = reto ? Math.min(Math.max(0, reto.progreso_actual), Math.max(1, reto.valor_objetivo)) : 0;
+  const unidad = reto ? metricUnit(reto.codigo_metrica) : "";
+
   return (
     <div className="club-summary-grid">
       <section className="club-panel club-panel--challenge">
@@ -33,15 +43,15 @@ export function ResumenClub({ retos, ranking, onViewChallenges, onViewRanking, o
           <>
             <p>{reto.descripcion || metricDescription(reto.codigo_metrica)}</p>
             <div className="challenge-progress-copy">
-              <span>{reto.progreso_actual} de {reto.valor_objetivo}</span>
-              <strong>{reto.porcentaje}%</strong>
+              <span>{progresoMostrado} / {reto.valor_objetivo} {unidad}</span>
+              <strong>{porcentajeSeguro}%</strong>
             </div>
-            <div className="challenge-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reto.porcentaje}>
-              <span style={{ width: `${reto.porcentaje}%` }} />
+            <div className="challenge-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcentajeSeguro}>
+              <span style={{ width: `${porcentajeSeguro}%` }} />
             </div>
             <div className="challenge-meta">
               <span><Zap size={15} /> {reto.xp_reto} XP de premio</span>
-              <span>Tu aporte: {reto.mi_aporte}</span>
+              <span>Tu aporte: {Math.max(0, reto.mi_aporte)} {unidad}</span>
             </div>
           </>
         ) : (

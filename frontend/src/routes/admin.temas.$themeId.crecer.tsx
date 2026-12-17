@@ -195,6 +195,30 @@ function AdminThemeCrecerPage() {
           pasoCodigo: params.pasoCodigo,
           tipoCodigo: params.tipoCodigo,
           grupoEdadId: editor.selectedAgeGroupId || undefined,
+          origen: "crecer",
+          retornoPaso: editor.activeStepCode || params.pasoCodigo,
+        },
+      });
+    } catch {
+      // El hook saveMutation ya informa errores de guardado si el borrador es inválido
+    }
+  };
+
+  const handleEditActivityFromCrecer = async (actividadId: string) => {
+    try {
+      if (editor.isCurrentDirty) {
+        await editor.saveCurrentDraftAsync();
+      }
+      navigate({
+        to: "/admin/temas/$themeId/activities",
+        params: { themeId },
+        search: {
+          form: "editar",
+          actividadId,
+          tab: "mecanica",
+          grupoEdadId: editor.selectedAgeGroupId || undefined,
+          origen: "crecer",
+          retornoPaso: editor.activeStepCode || undefined,
         },
       });
     } catch {
@@ -364,6 +388,13 @@ function AdminThemeCrecerPage() {
               setQuickActivityModalOpen(true);
             }}
             activeStepActivityCount={activeStepActivities.length}
+            activeStepActivities={activeStepActivities.map((act) => ({
+              id: act.id,
+              titulo: act.titulo,
+              tipoNombre: act.tipo_actividad?.nombre ?? "Actividad",
+              xp: act.xp_recompensa,
+            }))}
+            onEditActivity={(actividadId) => void handleEditActivityFromCrecer(actividadId)}
             nextStepLabel={nextMoment?.nombre ?? null}
             onNextStep={() => void (nextMoment ? handleSaveAndNextMoment() : handleContinueToActivities())}
             isPending={editor.saveMutation.isPending}

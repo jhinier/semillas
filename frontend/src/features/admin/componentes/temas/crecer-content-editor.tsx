@@ -44,6 +44,8 @@ interface CrecerContentEditorProps {
   onOpenReuse?: () => void;
   onAddActivity?: () => void;
   activeStepActivityCount?: number;
+  activeStepActivities?: Array<{ id: string; titulo: string; tipoNombre: string; xp?: number }>;
+  onEditActivity?: (actividadId: string) => void;
   nextStepLabel?: string | null;
   onNextStep?: () => void;
   stepNumber?: number;
@@ -143,6 +145,38 @@ export function CrecerContentEditor(props: CrecerContentEditorProps) {
           </Field>
         ) : null}
       </div>
+
+      {props.activeStepActivities && props.activeStepActivities.length > 0 ? (
+        <div
+          className="mt-4 rounded-2xl border border-violet-200/80 bg-violet-50/55 p-3.5 dark:border-violet-800/50 dark:bg-violet-950/30"
+          aria-label="Actividades asignadas a este momento"
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+              Actividades en {props.activeStep?.nombre ?? "este momento"} ({props.activeStepActivities.length})
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Al editar o agregar volverás automáticamente a este momento.
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {props.activeStepActivities.map((act) => (
+              <button
+                key={act.id}
+                type="button"
+                disabled={props.isPending || props.isUploading}
+                onClick={() => props.onEditActivity?.(act.id)}
+                className="inline-flex max-w-full items-center gap-2 rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-left text-xs font-bold text-slate-800 shadow-2xs transition hover:border-violet-400 hover:bg-violet-50 dark:border-violet-700/60 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-violet-500"
+              >
+                <span className="truncate max-w-[14rem]">{act.titulo}</span>
+                <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-700 dark:bg-violet-900/60 dark:text-violet-200">
+                  {act.tipoNombre}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {props.onNextStep || props.onAddActivity ? (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">

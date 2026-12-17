@@ -1,5 +1,7 @@
+import { Maximize2, RotateCcw, Sparkles } from "lucide-react";
 import type { JSX } from "react";
 import { AlertaCompletado } from "@/componentes/ui/alerta-completado";
+import { ResolvedMediaImage } from "@/features/media/resolved-media-image";
 import {
   calcularFondoPieza,
   type PiezaRompecabezas,
@@ -41,6 +43,7 @@ export function Rompecabezas({
     seleccionarPieza,
     iniciarArrastre,
     soltarSobrePieza,
+    mezclarOtraVez,
   } = useRompecabezas({ imagen, filas, columnas, onComplete });
 
   return (
@@ -99,10 +102,58 @@ export function Rompecabezas({
           </div>
         </div>
       ) : (
-        <AlertaCompletado
-          clase="mt-4"
-          mensaje={retroalimentacion || "Armaste la imagen correctamente."}
-        />
+        <div className="mx-auto flex w-full max-w-2xl flex-col items-center">
+          <div
+            data-testid="rompecabezas-imagen-completada"
+            className="w-full rounded-3xl border-2 border-emerald-200 bg-white p-4 shadow-sm sm:p-5 dark:border-emerald-700/80 dark:bg-slate-900/80"
+          >
+            <div className="mb-3 flex items-center justify-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wide text-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-200">
+                <Sparkles size={14} aria-hidden="true" />
+                ¡Imagen armada!
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setImagenAmpliada(true)}
+              aria-label="Ver imagen armada en grande"
+              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-emerald-100 bg-emerald-50/40 p-2 transition hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400/50 dark:border-emerald-800/70 dark:bg-slate-950/60"
+            >
+              <ResolvedMediaImage
+                rawUrl={imagen}
+                fallbackHint="rompecabezas"
+                useIlustracionFallback
+                alt="Imagen armada del rompecabezas"
+                className="mx-auto max-h-[22rem] w-full rounded-xl object-contain transition-transform duration-300 group-hover:scale-[1.01]"
+              />
+            </button>
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setImagenAmpliada(true)}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+              >
+                <Maximize2 size={16} aria-hidden="true" />
+                Ver en grande
+              </button>
+              <button
+                type="button"
+                onClick={mezclarOtraVez}
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                Armar de nuevo
+              </button>
+            </div>
+          </div>
+
+          <AlertaCompletado
+            clase="mt-4"
+            mensaje={retroalimentacion || "Armaste la imagen correctamente."}
+          />
+        </div>
       )}
     </div>
   );

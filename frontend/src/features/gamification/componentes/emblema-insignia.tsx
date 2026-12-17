@@ -121,6 +121,28 @@ function resolverEstiloEmblema(
   };
 }
 
+export function resolverIconoInsigniaCatalogo(logro: {
+  codigo: string;
+  codigo_criterio?: string | null;
+  valor_criterio?: number | null;
+  url_icono?: string | null;
+}): string {
+  const urlExistente = logro.url_icono?.trim();
+  if (urlExistente) return urlExistente;
+
+  const codigo = (logro.codigo ?? "").toLowerCase();
+  const criterio = (logro.codigo_criterio ?? "").toLowerCase();
+
+  if (codigo.includes("padre") || codigo.includes("amor")) return "preset:padre";
+  if (codigo.includes("hijo") || codigo.includes("discipulo")) return "preset:hijo";
+  if (codigo.includes("espiritu")) return "preset:espiritu";
+  if (codigo.includes("palabra") || codigo.includes("versiculo")) return "preset:versiculo";
+  if (criterio === "actividades_completadas" || codigo.includes("2") || codigo.includes("curiosa")) {
+    return "preset:estrella";
+  }
+  return "preset:dorada";
+}
+
 export function EmblemaInsignia({
   codigo,
   codigoCriterio,

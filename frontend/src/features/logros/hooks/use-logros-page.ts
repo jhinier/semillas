@@ -9,6 +9,7 @@ import {
   type GamificacionPropia,
 } from "../../gamification/gamification.api";
 import type { CategoriaLogro } from "../../gamification/componentes/logros-tabs-filter";
+import { resolverIconoInsigniaCatalogo } from "../../gamification/componentes/emblema-insignia";
 import { claveCacheScope } from "@/lib/offline/scoped-cache";
 import { obtenerScopeOffline } from "@/lib/offline/user-scope";
 import { crearTarjetaInsignia, descargarTarjetaInsignia } from "../utils/crear-tarjeta-insignia";
@@ -144,9 +145,11 @@ export function useLogrosPage() {
       if (registro) obtenidosPorCodigo.delete(logro.codigo);
 
       const criterio = formatearCriterioInsignia(logro, obtenido);
+      const urlIconoEfectiva = resolverIconoInsigniaCatalogo(logro);
 
       return {
         ...logro,
+        url_icono: urlIconoEfectiva,
         bono_xp: logro.bono_xp,
         descripcion: logro.descripcion ?? "",
         id: registro ? registro.logro_id : logro.id,
@@ -164,6 +167,7 @@ export function useLogrosPage() {
         const reclamadoEn = registro.reclamado_en ?? null;
         return {
           ...logro,
+          url_icono: resolverIconoInsigniaCatalogo(logro),
           bono_xp: logro.bono_xp,
           descripcion: logro.descripcion ?? "",
           id: registro.logro_id,

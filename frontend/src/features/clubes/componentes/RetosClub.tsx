@@ -12,9 +12,18 @@ interface RetosClubProps {
   onCreate: () => void;
   onClaim?: (retoId: string) => void;
   claiming?: boolean;
+  claimingChallengeId?: string | null;
 }
 
-export function RetosClub({ retos, loading, isLeader, onCreate, onClaim = () => undefined, claiming = false }: RetosClubProps) {
+export function RetosClub({
+  retos,
+  loading,
+  isLeader,
+  onCreate,
+  onClaim = () => undefined,
+  claiming = false,
+  claimingChallengeId = null,
+}: RetosClubProps) {
   return (
     <section className="club-section-card">
       <header>
@@ -36,7 +45,12 @@ export function RetosClub({ retos, loading, isLeader, onCreate, onClaim = () => 
       ) : (
         <div className="club-challenges-grid">
           {retos.map((reto) => (
-            <ChallengeCard key={reto.id} reto={reto} onClaim={onClaim} claiming={claiming} />
+            <ChallengeCard
+              key={reto.id}
+              reto={reto}
+              onClaim={onClaim}
+              claiming={claimingChallengeId ? claimingChallengeId === reto.id : claiming}
+            />
           ))}
           {retos.length === 0 ? (
             <EmptyInline

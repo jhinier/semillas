@@ -77,6 +77,13 @@ export function useActivityPage(activityId: string) {
   };
 
   const handleGoBack = () => {
+    if (typeof window !== "undefined") {
+      const retorno = new URLSearchParams(window.location.search).get("retorno");
+      if (retorno && retorno.startsWith("/app/") && !retorno.startsWith("//")) {
+        navigate({ to: retorno as never });
+        return;
+      }
+    }
     if (activity?.tema_id) {
       navigate({ to: "/app/temas/$themeId", params: { themeId: activity.tema_id } });
       return;

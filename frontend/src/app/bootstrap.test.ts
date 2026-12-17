@@ -56,6 +56,12 @@ describe("resolverRedireccionBootstrap", () => {
     ).toBeNull();
   });
 
+  it("permite al perfil admin visitar vistas de estudiante como /app/clubes sin expulsarlo", () => {
+    expect(
+      resolverRedireccionBootstrap("/app/clubes", "/admin"),
+    ).toBeNull();
+  });
+
   it("conserva la ruta de onboarding si ya esta en onboarding", () => {
     expect(
       resolverRedireccionBootstrap("/onboarding/customize", "/onboarding"),

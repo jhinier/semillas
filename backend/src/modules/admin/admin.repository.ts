@@ -10,6 +10,7 @@ import { evaluarMatrizCrecer, MOMENTOS, type MomentoCrecer } from "./publicacion
 import { validarPublicacion } from "./publicacion/validar-publicacion";
 import { validarTransicionEditorial, puedePublicar } from "./publicacion/editorial-policy";
 import { CODIGOS_ACTIVIDAD_CANONICOS, validarConfiguracionActividad } from "../activities/activity-config.schemas";
+import { rehidratarReferenciasMultimediaActividades } from "../../shared/utils/normalizar-configuracion";
 
 export type AdminUser = {
   id: string;
@@ -810,8 +811,11 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
       const { data, error, count } = await query;
       if (error) throw error;
 
+      const mapeadas = (data ?? []).map((a: Record<string, unknown>) => mapActivity(a));
+      const actividades = await rehidratarReferenciasMultimediaActividades(supabase, mapeadas);
+
       return {
-        actividades: (data ?? []).map((a: Record<string, unknown>) => mapActivity(a)),
+        actividades,
         total: count ?? 0
       };
     },
@@ -830,7 +834,10 @@ export function crearAdminRepository({ supabase, drizzle }: AdminDb) {
         .single();
 
       if (error || !data) throw new NotFoundError("Actividad no encontrada");
-      return mapActivity(data as Record<string, unknown>);
+      const [actividad] = await rehidratarReferenciasMultimediaActividades(supabase, [
+        mapActivity(data as Record<string, unknown>),
+      ]);
+      return actividad!;
     },
 
     async listarTemas(status?: string) {

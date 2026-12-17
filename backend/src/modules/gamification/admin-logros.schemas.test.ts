@@ -74,6 +74,56 @@ describe("schemas administrativos de logros", () => {
     expect(parsed.criterio).toBe("actividades_completadas");
   });
 
+  it("acepta rutas internas /media/:id/url, presets canónicos y normaliza cadenas vacías", () => {
+    const conMedia = crearLogroAdminSchema.parse({
+      codigo: "medalla-media",
+      nombre: "Medalla personalizada",
+      url_icono: "/media/7c6af2d3-b97f-4449-907b-4920366c9632/url",
+      codigo_criterio: "actividades_completadas",
+      valor_criterio: 5,
+    });
+    expect(conMedia.url_icono).toBe("/media/7c6af2d3-b97f-4449-907b-4920366c9632/url");
+
+    const conPreset = crearLogroAdminSchema.parse({
+      codigo: "medalla-preset",
+      nombre: "Estrella brillante",
+      url_icono: "preset:estrella",
+      codigo_criterio: "temas_completados",
+      valor_criterio: 2,
+    });
+    expect(conPreset.url_icono).toBe("preset:estrella");
+
+    const conVacioCrear = crearLogroAdminSchema.parse({
+      codigo: "medalla-vacia",
+      nombre: "Sin icono",
+      url_icono: "   ",
+      codigo_criterio: "dias_racha",
+      valor_criterio: 3,
+    });
+    expect(conVacioCrear.url_icono).toBeUndefined();
+
+    const conVacioActualizar = actualizarLogroAdminSchema.parse({ url_icono: "   " });
+    expect(conVacioActualizar.url_icono).toBeNull();
+  });
+
+  it("rechaza referencias de icono inseguras o sin esquema válido", () => {
+    expect(
+      crearLogroAdminSchema.safeParse({
+        codigo: "medalla-xss",
+        nombre: "Inválida",
+        url_icono: "javascript:alert(1)",
+        codigo_criterio: "temas_completados",
+        valor_criterio: 1,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      actualizarLogroAdminSchema.safeParse({
+        url_icono: "sin-esquema-valido",
+      }).success,
+    ).toBe(false);
+  });
+
   it("expone los criterios soportados", () => {
     expect(criteriosLogro).toContain("temas_completados");
     expect(criteriosLogro).toContain("actividades_completadas");

@@ -58,9 +58,12 @@ export function ResolvedMediaImage({
       {...imgProps}
       src={srcActual}
       alt={alt}
-      onError={(evento) => {
+      onError={async (evento) => {
         onError?.(evento);
-        void resolved.handleImageError();
+        const recuperada = await resolved.handleImageError();
+        if (recuperada) {
+          return;
+        }
         const respaldo = fallbackSrc || (useIlustracionFallback ? resolved.fallbackSrc : null);
         if (!fallbackActivo && respaldo && respaldo !== srcActual) {
           setFallbackActivo(true);
