@@ -329,4 +329,78 @@ describe("procesar-sync-push", () => {
     expect(usuarioB.procesados).toBe(1);
     expect(proyecciones).toEqual(["usuario-a", "usuario-b"]);
   });
+
+  it("Escenario B (SG-29): no duplica XP al sincronizar tema o actividad ya completados en la cuenta existente", async () => {
+    const eventosGuardados: Array<Record<string, unknown>> = [];
+    const temaId = "550e8400-e29b-41d4-a716-446655440301";
+    const actividadId = "550e8400-e29b-41d4-a716-446655440302";
+
+    const repositorio = {
+      registrarEvento: async (_usuarioId: string, evento: Record<string, unknown>) => {
+        eventosGuardados.push(evento);
+        return true;
+      },
+      validarRespuestaActividad: async () => ({
+        temaId,
+        correcta: true,
+        xpOtorgada: 15,
+        opcionCorrectaId: "550e8400-e29b-41d4-a716-446655440309",
+      }),
+      aplicarRespuestaActividad: async () => undefined,
+      validarActividadCompletada: async () => ({ temaId, xpOtorgada: 20 }),
+      aplicarActividadCompletada: async () => undefined,
+      validarTemaCompletable: async () => ({ xpOtorgada: 50 }),
+      marcarTemaCompletado: async () => undefined,
+      registrarPasoActual: async () => undefined,
+      evaluarLogrosUsuario: async () => [],
+      obtenerProgresoTema: async () => ({
+        usuarioId: "google-user",
+        temaId,
+        estado: "completado",
+        porcentaje: 100,
+        iniciadoEn: new Date("2026-01-01T00:00:00.000Z"),
+        completadoEn: new Date("2026-01-01T01:00:00.000Z"),
+        ultimoPasoId: null,
+        actualizadoEn: new Date("2026-01-01T01:00:00.000Z"),
+      }),
+      obtenerProgresoActividad: async () => ({
+        usuarioId: "google-user",
+        actividadId,
+        intentos: 1,
+        mejorPuntaje: 100,
+        completado: true,
+        completadoEn: new Date("2026-01-01T00:30:00.000Z"),
+        actualizadoEn: new Date("2026-01-01T00:30:00.000Z"),
+      }),
+      crearProgresoTema: async () => undefined,
+      actualizarProgresoTema: async () => undefined,
+      crearProgresoActividad: async () => undefined,
+      actualizarProgresoActividad: async () => undefined,
+      listarEventosUsuario: async () => [],
+      listarProgresoTemas: async () => [],
+      listarProgresoActividades: async () => [],
+    } as never;
+
+    const procesar = crearCasoProcesarSyncPush({ repositorio });
+    const res = await procesar("google-user", [
+      {
+        evento_id_cliente: "550e8400-e29b-41d4-a716-446655440310",
+        tipo_evento: "actividad_respondida",
+        actividad_id: actividadId,
+        xp_otorgada: 15,
+        datos: { opcion_id_seleccionada: "550e8400-e29b-41d4-a716-446655440309" },
+      },
+      {
+        evento_id_cliente: "550e8400-e29b-41d4-a716-446655440311",
+        tipo_evento: "tema_completado",
+        tema_id: temaId,
+        xp_otorgada: 50,
+        datos: {},
+      },
+    ]);
+
+    expect(res.procesados).toBe(2);
+    expect(eventosGuardados[0]?.xp_otorgada).toBe(0);
+    expect(eventosGuardados[1]?.xp_otorgada).toBe(0);
+  });
 });

@@ -26,7 +26,19 @@ const ES_URL_VALIDA = /^(https?:\/\/|data:|blob:|\/)/i;
 
 export const resolverAvatar = (valor?: string | null): string => {
   if (!valor) return MAPA_AVATARES["1"] as string;
-  if (MAPA_AVATARES[valor]) return MAPA_AVATARES[valor] as string;
-  if (ES_URL_VALIDA.test(valor)) return valor;
+  const limpio = valor.trim();
+  if (!limpio) return MAPA_AVATARES["1"] as string;
+  if (MAPA_AVATARES[limpio]) return MAPA_AVATARES[limpio] as string;
+  if (ES_URL_VALIDA.test(limpio)) return limpio;
   return MAPA_AVATARES["1"] as string;
 };
+
+export function obtenerClaveAvatarPerfil(
+  perfil?: { clave_avatar?: string | null; url_avatar?: string | null } | null,
+): string {
+  const clave = perfil?.clave_avatar?.trim();
+  if (clave) return clave;
+  const url = perfil?.url_avatar?.trim();
+  if (url) return url;
+  return "1";
+}

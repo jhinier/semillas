@@ -348,7 +348,9 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
             intentos: sql`${schema.progresoActividadUsuario.intentos} + 1`,
             mejorPuntaje: sql`greatest(${schema.progresoActividadUsuario.mejorPuntaje}, ${correcta ? 100 : 0})`,
             completado: sql`${schema.progresoActividadUsuario.completado} or ${correcta}`,
-            completadoEn: correcta ? ahora : sql`${schema.progresoActividadUsuario.completadoEn}`,
+            completadoEn: correcta
+              ? sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahora})`
+              : sql`${schema.progresoActividadUsuario.completadoEn}`,
             actualizadoEn: ahora,
           },
         });
@@ -408,7 +410,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
             intentos: sql`${schema.progresoActividadUsuario.intentos} + 1`,
             mejorPuntaje: sql`greatest(${schema.progresoActividadUsuario.mejorPuntaje}, 100)`,
             completado: true,
-            completadoEn: ahora,
+            completadoEn: sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahora})`,
             actualizadoEn: ahora,
           },
         });
@@ -461,8 +463,8 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         .onConflictDoUpdate({
           target: [schema.progresoTemaUsuario.usuarioId, schema.progresoTemaUsuario.temaId],
           set: {
-            estado: "en_progreso",
-            porcentaje,
+            estado: sql`case when ${schema.progresoTemaUsuario.estado} = 'completado' then ${schema.progresoTemaUsuario.estado} else 'en_progreso' end`,
+            porcentaje: sql`case when ${schema.progresoTemaUsuario.estado} = 'completado' then ${schema.progresoTemaUsuario.porcentaje} else greatest(${schema.progresoTemaUsuario.porcentaje}, ${porcentaje}) end`,
             ultimoPasoId: pasoId,
             actualizadoEn: ahora,
           },
@@ -517,7 +519,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
           set: {
             estado: "completado",
             porcentaje: 100,
-            completadoEn: ahora,
+            completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`,
             actualizadoEn: ahora,
           },
         });

@@ -16,11 +16,13 @@ export type PerfilDashboardProps = {
   gamificacion: GamificacionMiRespuesta | undefined;
   progreso: ProgresoMiRespuesta | undefined;
   gruposEdad: GrupoEdad[];
+  googleVinculado?: boolean;
   activeSection: ProfileSection;
   isSaving: boolean;
   onSectionChange: (section: ProfileSection) => void;
   onSaveProfile: (data: ActualizarPerfilDatos) => void;
   onVincularGoogle: () => void;
+  onVincularFacebook?: () => void;
   onVincularCorreo: () => void;
   onVerLogros: () => void;
   onEmpezarTema: () => void;
@@ -33,11 +35,13 @@ export function ProfileDashboard({
   gamificacion,
   progreso,
   gruposEdad,
+  googleVinculado,
   activeSection,
   isSaving,
   onSectionChange,
   onSaveProfile,
   onVincularGoogle,
+  onVincularFacebook,
   onVincularCorreo,
   onVerLogros,
   onEmpezarTema,
@@ -112,8 +116,10 @@ export function ProfileDashboard({
             <SeccionCuenta
               esInvitado={esInvitado}
               proveedor={usuario?.proveedor ?? "invitado"}
+              googleVinculado={googleVinculado}
               correo={usuario?.correo}
               onVincularGoogle={onVincularGoogle}
+              onVincularFacebook={onVincularFacebook}
               onVincularCorreo={onVincularCorreo}
               onCerrarSesion={onCerrarSesion}
             />

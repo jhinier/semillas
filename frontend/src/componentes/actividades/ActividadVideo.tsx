@@ -11,7 +11,7 @@ interface ActividadVideoProps {
 
 interface ConfiguracionVideo {
   pregunta?: string;
-  opciones?: string[];
+  opciones?: Array<string | { texto?: string; correcta?: boolean; esCorrecta?: boolean }>;
   respuesta_correcta?: number;
   video_url?: string;
 }
@@ -23,8 +23,22 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
 
   const configuracion = actividad.configuracion as Partial<ConfiguracionVideo>;
   const pregunta = configuracion.pregunta ?? "¿Qué aprendiste del video?";
-  const opciones = configuracion.opciones ?? [];
   const respuestaCorrecta = configuracion.respuesta_correcta ?? 0;
+  const opciones = (configuracion.opciones ?? []).map((item, index) => {
+    if (typeof item === "string") {
+      return { texto: item, correcta: index === respuestaCorrecta };
+    }
+    const banderaExplicita =
+      typeof item?.correcta === "boolean"
+        ? item.correcta
+        : typeof item?.esCorrecta === "boolean"
+          ? item.esCorrecta
+          : null;
+    return {
+      texto: typeof item?.texto === "string" ? item.texto : "",
+      correcta: banderaExplicita ?? index === respuestaCorrecta,
+    };
+  });
 
   // Lógica de video y fallback
   let rawUrl = configuracion.video_url || "";
@@ -45,7 +59,7 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
     if (completed) return;
     
     setSeleccion(index);
-    if (index === respuestaCorrecta) {
+    if (opciones[index]?.correcta) {
       playSound("acertado");
       setErrorIndex(null);
       setCompleted(true);
@@ -116,7 +130,7 @@ export function ActividadVideo({ actividad, onComplete }: ActividadVideoProps) {
                     disabled={completed}
                     className={baseClasses}
                   >
-                    <span>{opcion}</span>
+                    <span>{opcion.texto}</span>
                     {isError && <X className="w-6 h-6 text-rose-500" />}
                     {isSelected && completed && <Check className="w-6 h-6 text-white" />}
                   </button>

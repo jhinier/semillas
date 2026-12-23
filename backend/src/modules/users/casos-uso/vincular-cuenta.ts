@@ -34,7 +34,7 @@ export function crearCasoVincularCuenta({ usuarios }: Dependencias) {
       nombreVisible: usuario.displayName
     });
 
-    const perfil = await usuarios.obtenerPerfilPorUsuarioId(usuario.id);
+    const perfil = await usuarios.obtenerPerfilPorUsuarioId(usuarioActualizado.id);
 
     return {
       usuario: usuarioActualizado,

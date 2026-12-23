@@ -5,8 +5,6 @@ import { Toaster } from "sonner";
 import { queryClient } from "./query-client";
 import { router } from "../router";
 import { escucharCambiosAutenticacion, sincronizarSesionAutenticada } from "../shared/auth/supabase";
-import { reclamarCuentaInvitada } from "../features/perfil/profile.api";
-import { sessionStorageApi } from "../shared/api/session";
 import { guardarNombreSugeridoDeGoogle } from "../shared/auth/google-profile";
 import { obtenerRutaPostLogin } from "../shared/auth/post-login";
 import { obtenerMiPerfil } from "../features/perfil/profile.api";
@@ -16,24 +14,27 @@ import { SugerenciaInstalacionPWA } from "@/componentes/ui/sugerencia-instalacio
 import { PwaLifecycle } from "@/componentes/ui/pwa-lifecycle";
 import { clasificarErrorVinculacion, resolverRedireccionBootstrap } from "./bootstrap";
 import { publicarConflictoVinculacion } from "@/shared/auth/conflicto-vinculacion";
-import { migrarInvitadoSiCorresponde } from "../features/auth/migracion-invitado";
+import { ejecutarMigracionCompletaInvitado } from "../features/auth/migracion-invitado";
 import { aplicarTamanoTexto } from "../shared/accessibility/preferences";
 import { useVisualViewport } from "@/shared/hooks/visual-viewport";
 
-async function vincularCuentaPendiente() {
-  const guestUserId = sessionStorageApi.getGuestUserId();
-  const accessToken = sessionStorageApi.getAccessToken();
+const RUTAS_AUTH_CON_FLUJO_PROPIO = new Set([
+  "/auth/callback",
+  "/restablecer-contrasena",
+  "/login",
+]);
 
-  await migrarInvitadoSiCorresponde({
-    guestUserId,
-    accessToken,
-    vincularCuenta: reclamarCuentaInvitada,
-    limpiarSesionInvitado: () => sessionStorageApi.clearGuestSession(),
+async function vincularCuentaPendiente() {
+  await ejecutarMigracionCompletaInvitado({
+    permitirFusionEnConflicto: true,
   });
-  await queryClient.invalidateQueries({ queryKey: ["me"] });
 }
 
 async function redirigirSegunOnboarding() {
+  if (RUTAS_AUTH_CON_FLUJO_PROPIO.has(window.location.pathname)) {
+    return;
+  }
+
   const perfilRespuesta = await queryClient.ensureQueryData({
     queryKey: ["me"],
     queryFn: obtenerMiPerfil,
@@ -86,6 +87,8 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
 
     const detenerEscucha = escucharCambiosAutenticacion((session) => {
       guardarNombreSugeridoDeGoogle(session);
+      if (!session) return;
+      if (RUTAS_AUTH_CON_FLUJO_PROPIO.has(window.location.pathname)) return;
       void intentarVinculacion();
     });
 
@@ -93,7 +96,7 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
       .then((session) => {
         guardarNombreSugeridoDeGoogle(session);
 
-        if (!session) {
+        if (!session || RUTAS_AUTH_CON_FLUJO_PROPIO.has(window.location.pathname)) {
           return undefined;
         }
 

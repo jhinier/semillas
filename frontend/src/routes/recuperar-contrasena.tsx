@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Globe, Mail, ArrowLeft, LoaderCircle } from "lucide-react";
 import { supabase } from "@/shared/auth/supabase";
+import { obtenerRedirectRecuperacion } from "@/features/auth/social-login";
+import { obtenerMensajeError } from "@/features/auth/utils/auth-errors.utils";
 import { toast } from "sonner";
 import logoImg from "@/assets/images/logos/Logotipo.webp";
 import "../estilos.css";
@@ -26,17 +28,17 @@ function RecuperarContrasenaPage() {
     setIsPending(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/restablecer-contrasena`,
+        redirectTo: obtenerRedirectRecuperacion(),
       });
 
       if (error) {
-        toast.error(error.message || "No se pudo enviar el correo de recuperación.");
+        toast.error(obtenerMensajeError(error, "reset"));
       } else {
         toast.success("Correo de recuperación enviado. Revisa tu bandeja de entrada.");
-        void navigate({ to: "/login", search: { redirect: "/onboarding" } });
+        void navigate({ to: "/login", search: { redirect: "/onboarding", tab: "email" } });
       }
-    } catch (err) {
-      toast.error("Ocurrió un error inesperado.");
+    } catch (caught) {
+      toast.error(obtenerMensajeError(caught, "reset"));
     } finally {
       setIsPending(false);
     }
@@ -75,22 +77,21 @@ function RecuperarContrasenaPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
+              <div className="login-field-group">
                 <label htmlFor="email" className="text-xs font-bold text-slate-500">
                   Correo Electrónico
                 </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-3 text-slate-400">
-                    <Mail size={16} />
-                  </span>
+                <div className="login-field">
+                  <Mail size={18} className="login-field__icon" aria-hidden="true" />
                   <input
                     id="email"
                     type="email"
                     required
+                    autoComplete="email"
                     placeholder="ejemplo@correo.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-verde-brote bg-slate-50"
+                    className="login-field__input"
                   />
                 </div>
               </div>

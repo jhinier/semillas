@@ -328,9 +328,11 @@
 
 .profile-metric-card__value-row {
   display: flex;
+  flex-wrap: wrap;
   min-width: 0;
   align-items: baseline;
-  gap: .4rem;
+  column-gap: .35rem;
+  row-gap: .15rem;
   margin-top: .12rem;
 }
 
@@ -341,12 +343,12 @@
 }
 
 .profile-metric-card__value-row small {
-  overflow: hidden;
   color: #64748b;
-  font-size: .68rem;
+  font-size: .7rem;
   font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .profile-achievements-card,
@@ -694,26 +696,46 @@
   border: 1.5px solid #dbe2ea;
   border-radius: 1rem;
   background: #fff;
+  overflow: hidden;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .profile-input-shell:focus-within {
-  border-color: #6c3aed;
-  box-shadow: 0 0 0 4px rgba(108, 58, 237, .1);
+  border-color: var(--color-primario);
+  box-shadow: 0 0 0 3px rgba(46, 158, 91, .14);
 }
 
 .profile-input-shell.is-error {
   border-color: #e7606d;
 }
 
-.profile-input-shell input {
+.profile-input-shell.is-error:focus-within {
+  border-color: #e7606d;
+  box-shadow: 0 0 0 3px rgba(231, 96, 109, .14);
+}
+
+.profile-input-shell input,
+.profile-input-shell input:focus,
+.profile-input-shell input:focus-visible {
   min-width: 0;
   flex: 1;
   border: 0;
-  outline: 0;
+  outline: none;
+  box-shadow: none;
   background: transparent;
   color: #172033;
   font-size: .92rem;
   font-weight: 750;
+}
+
+.profile-input-shell input:-webkit-autofill,
+.profile-input-shell input:-webkit-autofill:hover,
+.profile-input-shell input:-webkit-autofill:focus,
+.profile-input-shell input:-webkit-autofill:active {
+  -webkit-text-fill-color: #172033;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset;
+  box-shadow: 0 0 0 1000px transparent inset;
+  transition: background-color 9999s ease-out 0s;
 }
 
 .profile-input-shell span {

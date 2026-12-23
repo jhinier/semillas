@@ -1,39 +1,100 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
-import { actualizarPerfil } from "@/features/perfil/profile.api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { obtenerGruposEdad } from "@/features/catalog/catalog.api";
+import {
+  actualizarPerfil,
+  obtenerMiPerfil,
+  type ActualizarPerfilDatos,
+} from "@/features/perfil/profile.api";
+import { hasSession } from "@/shared/api/auth-guard";
+import type { GrupoEdad, Perfil } from "@/shared/api/api";
 import { limpiarNombreSugeridoDeGoogle, leerNombreSugeridoDeGoogle } from "@/shared/auth/google-profile";
+import { esUuidValido, resolverIdGrupoEdad } from "./use-onboarding-page";
+
+export function construirPayloadOnboarding(params: {
+  nickname: string;
+  selectedAvatar: number;
+  grupoEdadGuardado: string | null | undefined;
+  grupoEdadCodigoGuardado?: string | null | undefined;
+  gruposEdad: GrupoEdad[];
+  perfilActual?: Perfil | null;
+}): ActualizarPerfilDatos {
+  const grupoEdadResuelto =
+    resolverIdGrupoEdad(params.grupoEdadGuardado, params.gruposEdad) ??
+    resolverIdGrupoEdad(params.grupoEdadCodigoGuardado, params.gruposEdad) ??
+    (esUuidValido(params.perfilActual?.grupo_edad_id)
+      ? params.perfilActual!.grupo_edad_id
+      : null);
+
+  return {
+    apodo: params.nickname.trim(),
+    clave_avatar: String(params.selectedAvatar),
+    url_avatar: null,
+    ...(grupoEdadResuelto ? { grupo_edad_id: grupoEdadResuelto } : {}),
+  };
+}
 
 export function useCustomizePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [grupoEdadId, setGrupoEdadId] = useState<string>("");
+  const [grupoEdadCodigo, setGrupoEdadCodigo] = useState<string>("");
   const [nickname, setNickname] = useState<string>(() => leerNombreSugeridoDeGoogle());
   const [selectedAvatar, setSelectedAvatar] = useState<number>(1);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
+  const ageGroupsQuery = useQuery({
+    queryKey: ["catalog", "age-groups"],
+    queryFn: obtenerGruposEdad,
+    staleTime: 1000 * 60 * 60,
+  });
+
+  const meQuery = useQuery({
+    queryKey: ["me"],
+    queryFn: obtenerMiPerfil,
+    enabled: hasSession(),
+    staleTime: 1000 * 60 * 5,
+  });
+
   useEffect(() => {
     const savedId = localStorage.getItem("onboarding_grupo_edad_id");
+    const savedCode = localStorage.getItem("onboarding_grupo_edad_codigo");
     if (savedId) setGrupoEdadId(savedId);
+    if (savedCode) setGrupoEdadCodigo(savedCode);
   }, []);
 
   const actualizarPerfilMutation = useMutation({
     mutationFn: actualizarPerfil,
-    onSuccess() {
+    async onSuccess(perfilActualizado) {
+      queryClient.setQueryData<Awaited<ReturnType<typeof obtenerMiPerfil>>>(
+        ["me"],
+        (actual) =>
+          actual
+            ? {
+                ...actual,
+                perfil: { ...actual.perfil, ...perfilActualizado },
+              }
+            : actual,
+      );
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
       limpiarNombreSugeridoDeGoogle();
       localStorage.removeItem("onboarding_grupo_edad_id");
-      navigate({ to: "/app" });
+      localStorage.removeItem("onboarding_grupo_edad_codigo");
+      navigate({ to: "/app", replace: true });
     },
   });
 
-  const isUuid = (str: string) =>
-    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(str);
-
   const handleFinish = () => {
-    actualizarPerfilMutation.mutate({
-      grupo_edad_id: isUuid(grupoEdadId) ? grupoEdadId : null,
-      apodo: nickname.trim(),
-      clave_avatar: String(selectedAvatar),
+    const payload = construirPayloadOnboarding({
+      nickname,
+      selectedAvatar,
+      grupoEdadGuardado: grupoEdadId,
+      grupoEdadCodigoGuardado: grupoEdadCodigo,
+      gruposEdad: ageGroupsQuery.data ?? [],
+      perfilActual: meQuery.data?.perfil,
     });
+    actualizarPerfilMutation.mutate(payload);
   };
 
   const isButtonEnabled = nickname.trim().length > 0 && !actualizarPerfilMutation.isPending;

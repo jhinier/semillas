@@ -3,7 +3,11 @@ import type { Session } from "@supabase/supabase-js";
 const GOOGLE_NOMBRE_SUGERIDO_KEY = "semillas_google_nombre_sugerido";
 
 function extraerNombreSugerido(session: Session | null) {
-  if (session?.user?.app_metadata?.provider !== "google") {
+  if (!session?.user) {
+    return "";
+  }
+  const provider = session.user.app_metadata?.provider;
+  if (provider !== "google" && provider !== "facebook") {
     return "";
   }
 
@@ -17,6 +21,7 @@ function extraerNombreSugerido(session: Session | null) {
 }
 
 export function guardarNombreSugeridoDeGoogle(session: Session | null) {
+  if (typeof localStorage === "undefined") return;
   const nombre = extraerNombreSugerido(session);
 
   if (!nombre) {
@@ -28,9 +33,11 @@ export function guardarNombreSugeridoDeGoogle(session: Session | null) {
 }
 
 export function leerNombreSugeridoDeGoogle() {
+  if (typeof localStorage === "undefined") return "";
   return localStorage.getItem(GOOGLE_NOMBRE_SUGERIDO_KEY) ?? "";
 }
 
 export function limpiarNombreSugeridoDeGoogle() {
+  if (typeof localStorage === "undefined") return;
   localStorage.removeItem(GOOGLE_NOMBRE_SUGERIDO_KEY);
 }

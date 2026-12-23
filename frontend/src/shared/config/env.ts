@@ -27,3 +27,25 @@ export const env = {
 export function obtenerApiUrlPublica(): string {
   return obtenerApiUrl();
 }
+
+export function obtenerSiteUrlPublicaOpcional(): string | null {
+  const raw = (import.meta.env.VITE_PUBLIC_SITE_URL ?? entornoProceso?.VITE_PUBLIC_SITE_URL)?.trim();
+  if (!raw) return null;
+  return raw.replace(/\/$/, "");
+}
+
+export function obtenerOrigenSitio(originActual?: string): string {
+  const actual = (
+    originActual ??
+    (typeof window !== "undefined" && window.location?.origin ? window.location.origin : "")
+  ).replace(/\/$/, "");
+
+  if (actual && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(actual)) {
+    return actual;
+  }
+
+  const configurado = obtenerSiteUrlPublicaOpcional();
+  if (configurado) return configurado;
+
+  return actual;
+}

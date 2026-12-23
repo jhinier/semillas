@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { queryClient } from "@/app/query-client";
+import { guardarDestinoPostAuth } from "@/features/auth/social-login";
 import { sessionStorageApi } from "@/shared/api/session";
 import { cerrarSesionAutenticada } from "@/shared/auth/supabase";
 import { obtenerNavMovilActivo, obtenerNavegacionMovil } from "@/shared/layout/app-mobile-nav";
@@ -38,10 +40,33 @@ const DEFAULT_HEADER: PageHeaderInfo = {
   subtitulo: "Sigue creciendo hoy con una lección corta y una meta clara.",
 };
 
+export type EjecutarCierreSesionDependencias = {
+  cancelarQueries: () => Promise<unknown>;
+  limpiarSesionLocal: () => void;
+  limpiarDestinoPostAuth: () => void;
+  cerrarSesionRemota: () => Promise<unknown>;
+  navegarLogin: () => Promise<unknown> | unknown;
+};
+
+export async function ejecutarCierreSesionSeguro({
+  cancelarQueries,
+  limpiarSesionLocal,
+  limpiarDestinoPostAuth,
+  cerrarSesionRemota,
+  navegarLogin,
+}: EjecutarCierreSesionDependencias): Promise<void> {
+  await cancelarQueries();
+  limpiarDestinoPostAuth();
+  limpiarSesionLocal();
+  await navegarLogin();
+  await cerrarSesionRemota();
+}
+
 export function useAppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [isOffline, setIsOffline] = useState(false);
+  const cerrandoSesionRef = useRef(false);
 
   useEffect(() => {
     setIsOffline(!navigator.onLine);
@@ -56,9 +81,28 @@ export function useAppLayout() {
   }, []);
 
   const handleLogout = async () => {
-    await cerrarSesionAutenticada();
-    sessionStorageApi.clearGuestSession();
-    navigate({ to: "/login", search: { redirect: "/onboarding" } });
+    if (cerrandoSesionRef.current) return;
+    cerrandoSesionRef.current = true;
+    try {
+      await ejecutarCierreSesionSeguro({
+        cancelarQueries: () => queryClient.cancelQueries(),
+        limpiarDestinoPostAuth: () => guardarDestinoPostAuth(null),
+        limpiarSesionLocal: () => {
+          sessionStorageApi.clearAccessToken();
+          sessionStorageApi.clearAuthUserId();
+          sessionStorageApi.clearGuestSession();
+        },
+        navegarLogin: () =>
+          navigate({
+            to: "/login",
+            search: { redirect: "/onboarding" },
+            replace: true,
+          }),
+        cerrarSesionRemota: () => cerrarSesionAutenticada(),
+      });
+    } finally {
+      cerrandoSesionRef.current = false;
+    }
   };
 
   const navegacionMovil = useMemo(() => obtenerNavegacionMovil(), []);

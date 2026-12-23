@@ -49,7 +49,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, PropiedadesTextare
       "text-gray-900 placeholder:text-gray-400 placeholder:font-normal",
       "p-4 resize-none min-h-[96px]",
       "transition-all duration-150 ease-out",
-      "focus:outline-none",
+      "focus:outline-none focus-visible:outline-none",
       "disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200",
     ].join(" ");
 

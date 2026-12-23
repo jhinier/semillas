@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
-import { esFacebookPermitidoEnOrigen, estaGoogleHabilitado } from "./social-login";
+import {
+  esFacebookPermitidoEnOrigen,
+  estaGoogleHabilitado,
+  obtenerRedirectCorreo,
+  obtenerRedirectFacebook,
+  obtenerRedirectGoogle,
+  obtenerRedirectRecuperacion,
+} from "./social-login";
 
 describe("esFacebookPermitidoEnOrigen", () => {
   it("permite localhost", () => {
@@ -11,8 +18,9 @@ describe("esFacebookPermitidoEnOrigen", () => {
     expect(esFacebookPermitidoEnOrigen("http://127.0.0.1:5173")).toBe(true);
   });
 
-  it("permite produccion", () => {
+  it("permite produccion y previews de Cloudflare Pages", () => {
     expect(esFacebookPermitidoEnOrigen("https://semillas.pages.dev")).toBe(true);
+    expect(esFacebookPermitidoEnOrigen("https://rama-anthony.semillas.pages.dev")).toBe(true);
   });
 
   it("rechaza orígenes no autorizados", () => {
@@ -21,5 +29,12 @@ describe("esFacebookPermitidoEnOrigen", () => {
 
   it("expone una bandera explícita para Google", () => {
     expect(estaGoogleHabilitado()).toBe(true);
+  });
+
+  it("genera URLs de redirección dinámicas para desarrollo local y producción", () => {
+    expect(obtenerRedirectGoogle("http://localhost:5173/")).toBe("http://localhost:5173/auth/callback");
+    expect(obtenerRedirectFacebook("https://semillas.pages.dev")).toBe("https://semillas.pages.dev/auth/callback");
+    expect(obtenerRedirectCorreo("http://localhost:5173")).toBe("http://localhost:5173/auth/callback");
+    expect(obtenerRedirectRecuperacion("http://localhost:5173")).toBe("http://localhost:5173/restablecer-contrasena");
   });
 });

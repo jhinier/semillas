@@ -4,6 +4,7 @@ import {
   iniciarSesionFacebook as iniciarSesionFacebookSupabase,
   iniciarSesionConCorreo as iniciarSesionConCorreoSupabase,
   iniciarSesionGoogle as iniciarSesionGoogleSupabase,
+  reenviarCorreoConfirmacion as reenviarCorreoConfirmacionSupabase,
   registrarConCorreo as registrarConCorreoSupabase,
 } from "../../shared/auth/supabase";
 
@@ -33,10 +34,16 @@ export function iniciarSesionFacebook(redirectTo: string) {
   return iniciarSesionFacebookSupabase(redirectTo);
 }
 
-export function registrarConCorreo(email: string, password: string) {
-  return registrarConCorreoSupabase(email, password);
+export function registrarConCorreo(email: string, password: string, emailRedirectTo?: string) {
+  return emailRedirectTo
+    ? registrarConCorreoSupabase(email, password, emailRedirectTo)
+    : registrarConCorreoSupabase(email, password);
 }
 
 export function iniciarSesionConCorreo(email: string, password: string) {
   return iniciarSesionConCorreoSupabase(email, password);
+}
+
+export function reenviarCorreoConfirmacion(email: string, emailRedirectTo?: string) {
+  return reenviarCorreoConfirmacionSupabase(email, emailRedirectTo);
 }

@@ -1,4 +1,5 @@
 import { obtenerApiUrlPublica } from "../../shared/config/env";
+import { hasSession } from "../../shared/api/auth-guard";
 import { sessionStorageApi } from "../../shared/api/session";
 import { db } from "./db";
 import {
@@ -81,9 +82,12 @@ const SYNC_INTERVAL_MS = 30_000;
 const PUSH_BATCH_SIZE = 50;
 
 let syncIntervalId: ReturnType<typeof setInterval> | null = null;
+let initialSyncTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let retryTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let retryAttempt = 0;
 let isSyncing = false;
+let pullInFlight: Promise<void> | null = null;
+let syncFullInFlight: Promise<SyncResult> | null = null;
 
 export function getSyncStatus(): SyncStatus {
   if (!navigator.onLine) return "offline";
@@ -95,7 +99,7 @@ export async function pushPendingEvents(): Promise<{
   errores: number;
   logrosDesbloqueados: LogroSincronizado[];
 }> {
-  if (isSyncing) return { procesados: 0, errores: 0, logrosDesbloqueados: [] };
+  if (isSyncing || !hasSession()) return { procesados: 0, errores: 0, logrosDesbloqueados: [] };
   isSyncing = true;
 
   let procesados = 0;
@@ -178,8 +182,19 @@ export async function pushPendingEvents(): Promise<{
 }
 
 export async function pullCambios(): Promise<void> {
+  if (!hasSession()) return;
+  if (pullInFlight) return pullInFlight;
+
+  pullInFlight = ejecutarPullCambios().finally(() => {
+    pullInFlight = null;
+  });
+
+  return pullInFlight;
+}
+
+async function ejecutarPullCambios(): Promise<void> {
   const scopeId = await obtenerScopeOffline();
-  if (!scopeId) throw new Error("No hay una sesión offline activa");
+  if (!scopeId) return;
   const syncState = await db.syncState.get(claveSyncState(scopeId));
   const params = new URLSearchParams();
   if (syncState?.lastSyncTimestamp) params.set("since", syncState.lastSyncTimestamp);
@@ -314,10 +329,22 @@ async function resolverServerId(
 }
 
 export async function syncFull(): Promise<SyncResult> {
-  if (!navigator.onLine) {
+  if (!navigator.onLine || !hasSession()) {
     return { exito: false, procesados: 0, errores: 0, logrosDesbloqueados: [], timestamp: new Date().toISOString() };
   }
 
+  if (syncFullInFlight) {
+    return syncFullInFlight;
+  }
+
+  syncFullInFlight = ejecutarSyncFull().finally(() => {
+    syncFullInFlight = null;
+  });
+
+  return syncFullInFlight;
+}
+
+async function ejecutarSyncFull(): Promise<SyncResult> {
   try {
     const pushResult = await pushPendingEvents();
     await pullCambios();
@@ -329,7 +356,7 @@ export async function syncFull(): Promise<SyncResult> {
       logrosDesbloqueados: pushResult.logrosDesbloqueados,
       timestamp: new Date().toISOString(),
     };
-  } catch (error) {
+  } catch {
     await actualizarEstadoSync(false);
     programarReintento();
     notificarFalloSincronizacion("No pudimos sincronizar tu progreso en segundo plano.");
@@ -347,15 +374,20 @@ export function startAutoSync(): void {
   if (syncIntervalId) return;
 
   syncIntervalId = setInterval(async () => {
-    if (navigator.onLine && (await getPendingCount()) > 0) {
+    if (navigator.onLine && hasSession() && (await getPendingCount()) > 0) {
       await pushPendingEvents();
     }
   }, SYNC_INTERVAL_MS);
 
   window.addEventListener("online", onOnline);
   document.addEventListener("visibilitychange", onVisibilityChange);
-  if (navigator.onLine) {
-    window.setTimeout(() => void syncFull(), 1_000);
+  if (navigator.onLine && hasSession()) {
+    initialSyncTimeoutId = setTimeout(() => {
+      initialSyncTimeoutId = null;
+      if (hasSession()) {
+        void syncFull();
+      }
+    }, 1_000);
   }
 }
 
@@ -363,6 +395,10 @@ export function stopAutoSync(): void {
   if (syncIntervalId) {
     clearInterval(syncIntervalId);
     syncIntervalId = null;
+  }
+  if (initialSyncTimeoutId) {
+    clearTimeout(initialSyncTimeoutId);
+    initialSyncTimeoutId = null;
   }
   window.removeEventListener("online", onOnline);
   document.removeEventListener("visibilitychange", onVisibilityChange);

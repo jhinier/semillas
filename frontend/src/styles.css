@@ -1,18 +1,46 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Mantener un indicador visible para teclado y navegación asistida. */
-:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-verde-brote) 72%, white);
-  outline-offset: 3px;
-}
+@layer base {
+  /* Mantener un indicador visible para teclado y navegación asistida sin pisar estilos de inputs. */
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-verde-brote) 72%, white);
+    outline-offset: 3px;
+  }
 
-/* Los controles con foco propio pueden definir un anillo más específico. */
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--color-verde-brote);
-  outline-offset: 1px;
+  /* Controles de formulario independientes: borde primario + anillo suave que respeta border-radius. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--color-primario);
+    box-shadow: 0 0 0 3px rgba(46, 158, 91, 0.14);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  /* Inputs internos dentro de contenedores redondeados (el foco vive en el wrapper con :focus-within). */
+  :is(.login-field, .customize-input, .profile-input-shell, .admin-activity-option, .media-library-search)
+    :is(input, textarea, select),
+  :is(.login-field, .customize-input, .profile-input-shell, .admin-activity-option, .media-library-search)
+    :is(input, textarea, select):focus,
+  :is(.login-field, .customize-input, .profile-input-shell, .admin-activity-option, .media-library-search)
+    :is(input, textarea, select):focus-visible {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  /* Evitar fondos rectangulares amarillos/azules de autofill dentro de wrappers redondeados. */
+  :is(.login-field, .customize-input, .profile-input-shell) input:-webkit-autofill,
+  :is(.login-field, .customize-input, .profile-input-shell) input:-webkit-autofill:hover,
+  :is(.login-field, .customize-input, .profile-input-shell) input:-webkit-autofill:focus,
+  :is(.login-field, .customize-input, .profile-input-shell) input:-webkit-autofill:active {
+    -webkit-text-fill-color: inherit;
+    -webkit-box-shadow: 0 0 0 1000px transparent inset;
+    box-shadow: 0 0 0 1000px transparent inset;
+    transition: background-color 9999s ease-out 0s;
+  }
 }
 
 @theme {

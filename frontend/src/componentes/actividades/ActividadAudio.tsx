@@ -18,6 +18,48 @@ const LETRA_DEFAULT = `[00:00.00]🎶 (Intro musical)
 [00:35.00]Él siempre te guía
 [00:40.00]Con su inmenso amor.`;
 
+export type OpcionAudioNormalizada = {
+  id: string;
+  texto: string;
+  correcta: boolean;
+};
+
+export function normalizarOpcionesAudio(
+  opcionesRaw: unknown,
+  respuestaCorrecta: number,
+): OpcionAudioNormalizada[] {
+  if (!Array.isArray(opcionesRaw)) return [];
+
+  return opcionesRaw.map((item, index) => {
+    if (typeof item === "string") {
+      return {
+        id: String(index),
+        texto: item,
+        correcta: index === respuestaCorrecta,
+      };
+    }
+
+    const obj = (item ?? {}) as {
+      id?: string;
+      texto?: string;
+      correcta?: boolean;
+      esCorrecta?: boolean;
+    };
+    const banderaExplicita =
+      typeof obj.correcta === "boolean"
+        ? obj.correcta
+        : typeof obj.esCorrecta === "boolean"
+          ? obj.esCorrecta
+          : null;
+
+    return {
+      id: obj.id ?? String(index),
+      texto: typeof obj.texto === "string" ? obj.texto : "",
+      correcta: banderaExplicita ?? index === respuestaCorrecta,
+    };
+  });
+}
+
 interface ActividadAudioProps {
   actividad: Actividad;
   onComplete: (actividadId: string, xp?: number) => void;
@@ -29,17 +71,13 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
   const [currentTime, setCurrentTime] = useState(0);
 
   const configuracion = (actividad.configuracion ?? {}) as Record<string, unknown>;
-  const opcionesRaw = configuracion.opciones;
-  const opciones =
-    Array.isArray(opcionesRaw)
-      ? (opcionesRaw as Array<{ id?: string; texto: string; correcta?: boolean; esCorrecta?: boolean }>)
-      : [];
   const pregunta = typeof configuracion.pregunta === "string"
     ? configuracion.pregunta
     : "Selecciona la respuesta correcta";
   const respuestaCorrecta = typeof configuracion.respuesta_correcta === "number"
     ? configuracion.respuesta_correcta
     : 0;
+  const opciones = normalizarOpcionesAudio(configuracion.opciones, respuestaCorrecta);
   const letraCancion =
     typeof configuracion.letra === "string" && configuracion.letra.trim()
       ? configuracion.letra
@@ -55,7 +93,7 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
     (index: number) => {
       if (completed || selectedOption !== null) return;
       setSelectedOption(index);
-      const correct = index === respuestaCorrecta;
+      const correct = Boolean(opciones[index]?.correcta);
       if (correct) {
         playSound("acertado");
         setTimeout(async () => {
@@ -67,7 +105,7 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
         playSound("error");
       }
     },
-    [completed, selectedOption, respuestaCorrecta, onComplete, actividad]
+    [completed, selectedOption, opciones, onComplete, actividad]
   );
 
   const reintentar = useCallback(() => {
@@ -98,7 +136,7 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
           <div className="flex flex-col w-full gap-4">
             {opciones.map((opcion, index) => {
               const esSeleccionada = selectedOption === index;
-              const esCorrecta = opcion.correcta ?? opcion.esCorrecta ?? false;
+              const esCorrecta = opcion.correcta;
               const respondida = selectedOption !== null;
 
               let clases =
@@ -155,7 +193,7 @@ export function ActividadAudio({ actividad, onComplete }: ActividadAudioProps) {
             })}
           </div>
 
-          {selectedOption !== null && selectedOption !== respuestaCorrecta && (
+          {selectedOption !== null && !opciones[selectedOption]?.correcta && (
             <div className="w-full mt-8 flex justify-center animate-in slide-in-from-bottom-4">
               <button
                 onClick={reintentar}

@@ -50,7 +50,8 @@ export function ProfileEditForm({
 
     onSave({
       apodo: apodoLimpio,
-      url_avatar: avatar,
+      clave_avatar: avatar,
+      url_avatar: null,
       grupo_edad_id: grupoEdadId,
     });
   }

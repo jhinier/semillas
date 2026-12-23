@@ -616,10 +616,10 @@ h6, .titulo-6 {
 
 
 /* ── Accesibilidad: foco visible ─────────────────────────────
-   Anillo de foco para navegacion con teclado.
+   Anillo de foco para navegacion con teclado (sin recuadro rígido en inputs).
    ─────────────────────────────────────────────────────────── */
 
-:focus-visible { outline: 2px solid var(--color-primario); outline-offset: 3px; }
+:where(:focus-visible):not(input):not(select):not(textarea) { outline: 2px solid var(--color-primario); outline-offset: 3px; }
 /* ============================================================
    SEMILLAS - Home (Dashboard)
    ============================================================ */

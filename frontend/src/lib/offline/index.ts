@@ -70,3 +70,10 @@ export {
   crearRegistrosMedia,
   OFFLINE_MEDIA_STAGING_CACHE,
 } from "./download-transaction";
+export {
+  migrarDatosLocalesInvitado,
+  tieneDatosLocalesInvitado,
+  obtenerResumenProgresoLocalInvitado,
+  type SnapshotPerfilInvitado,
+  type ResultadoMigracionDexieInvitado,
+} from "./guest-migration";

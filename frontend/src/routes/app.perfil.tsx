@@ -12,7 +12,16 @@ import {
 } from "@/features/perfil/profile.api";
 import { ProfileDashboard } from "@/features/perfil/profile-dashboard";
 import type { ProfileSection } from "@/features/perfil/componentes/profile-section-nav";
-import { iniciarSesionGoogle, vincularGoogle } from "@/shared/auth/supabase";
+import { iniciarSesionFacebook, iniciarSesionGoogle, supabase, vincularGoogle } from "@/shared/auth/supabase";
+import {
+  esFacebookPermitidoEnOrigen,
+  guardarDestinoPostAuth,
+  obtenerRedirectFacebook,
+  obtenerRedirectGoogle,
+} from "@/features/auth/social-login";
+import { obtenerMensajeError } from "@/features/auth/utils/auth-errors.utils";
+import { obtenerOrigenSitio } from "@/shared/config/env";
+import { hasSession } from "@/shared/api/auth-guard";
 import { useAppLayout } from "@/shared/layout/hooks/use-app-layout";
 import "./app-perfil.css";
 
@@ -38,25 +47,39 @@ function ProfilePage() {
   const queryClient = useQueryClient();
   const { handleLogout } = useAppLayout();
 
+  const sesionActiva = hasSession();
+
   const meQuery = useQuery({
     queryKey: ["me"],
     queryFn: obtenerMiPerfil,
+    enabled: sesionActiva,
     staleTime: 1000 * 60 * 5,
   });
   const gamificacionQuery = useQuery({
     queryKey: ["gamification", "me"],
     queryFn: obtenerMiGamificacion,
+    enabled: sesionActiva,
     staleTime: 1000 * 60 * 3,
   });
   const progresoQuery = useQuery({
     queryKey: ["progress"],
     queryFn: obtenerMiProgreso,
+    enabled: sesionActiva,
     staleTime: 1000 * 60 * 3,
   });
   const gruposEdadQuery = useQuery({
     queryKey: ["catalog", "age-groups"],
     queryFn: obtenerGruposEdad,
     staleTime: 1000 * 60 * 60,
+  });
+  const identidadesQuery = useQuery({
+    queryKey: ["auth", "identities"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user?.identities ?? [];
+    },
+    enabled: sesionActiva,
+    staleTime: 1000 * 60 * 2,
   });
 
   const actualizarMutation = useMutation({
@@ -102,21 +125,43 @@ function ProfilePage() {
     });
   }
 
+  const origenSitio = obtenerOrigenSitio();
+  const facebookDisponible = esFacebookPermitidoEnOrigen(origenSitio);
+
   async function linkGoogle() {
     try {
+      const redirectCallback = obtenerRedirectGoogle(origenSitio);
+      guardarDestinoPostAuth("/app/perfil");
       if (esInvitado) {
-        await iniciarSesionGoogle(`${window.location.origin}/app/perfil?seccion=resumen`);
+        await iniciarSesionGoogle(redirectCallback);
         return;
       }
-      await vincularGoogle();
-      toast.success("Google se vinculó correctamente");
+      await vincularGoogle(redirectCallback);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo vincular Google");
+      guardarDestinoPostAuth(null);
+      toast.error(obtenerMensajeError(error, "oauth"));
+    }
+  }
+
+  async function linkFacebook() {
+    try {
+      const redirectCallback = obtenerRedirectFacebook(origenSitio);
+      guardarDestinoPostAuth("/app/perfil");
+      await iniciarSesionFacebook(redirectCallback);
+    } catch (error) {
+      toast.error(obtenerMensajeError(error, "oauth"));
     }
   }
 
   function linkCorreo() {
-    window.location.href = `/login?redirect=${encodeURIComponent("/app/perfil")}`;
+    void navigate({
+      to: "/login",
+      search: {
+        redirect: "/app/perfil",
+        tab: "email",
+        modo: "registrarse",
+      },
+    });
   }
 
   function recargar() {
@@ -151,6 +196,10 @@ function ProfilePage() {
     );
   }
 
+  const googleVinculado =
+    usuario?.proveedor === "google" ||
+    Boolean(identidadesQuery.data?.some((identidad) => identidad.provider === "google"));
+
   return (
     <ProfileDashboard
       usuario={usuario}
@@ -158,11 +207,13 @@ function ProfilePage() {
       gamificacion={gamificacionQuery.data}
       progreso={progresoQuery.data}
       gruposEdad={gruposEdadQuery.data ?? []}
+      googleVinculado={googleVinculado}
       activeSection={normalizarSeccion(search.seccion)}
       isSaving={actualizarMutation.isPending}
       onSectionChange={cambiarSeccion}
       onSaveProfile={(data) => actualizarMutation.mutate(data)}
       onVincularGoogle={() => void linkGoogle()}
+      onVincularFacebook={facebookDisponible ? () => void linkFacebook() : undefined}
       onVincularCorreo={linkCorreo}
       onVerLogros={() => void navigate({ to: "/app/logros" })}
       onEmpezarTema={() => void navigate({ to: "/app/temas" })}

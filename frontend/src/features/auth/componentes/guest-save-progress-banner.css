@@ -1,0 +1,133 @@
+.guest-save-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fff9ea 0%, #f1fbf4 100%);
+  border: 1.5px solid #f4d27a;
+  box-shadow: 0 6px 18px rgba(18, 59, 44, 0.06);
+  color: #123b2c;
+}
+
+.guest-save-banner__content {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.guest-save-banner__icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4b740;
+  color: #123b2c;
+}
+
+.guest-save-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.guest-save-banner__title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #123b2c;
+}
+
+.guest-save-banner__description {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: #35584a;
+}
+
+.guest-save-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.guest-save-banner__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 150ms ease, opacity 150ms ease, background-color 150ms ease;
+}
+
+.guest-save-banner__cta:hover {
+  transform: translateY(-1px);
+}
+
+.guest-save-banner__cta--primary {
+  background: #2e9e5b;
+  color: #ffffff;
+}
+
+.guest-save-banner__cta--primary:hover {
+  background: #25834b;
+}
+
+.guest-save-banner__cta--secondary {
+  background: #ffffff;
+  color: #123b2c;
+  border: 1.5px solid #cbd5d1;
+}
+
+.guest-save-banner__cta--secondary:hover {
+  background: #f7f4ec;
+}
+
+.guest-save-banner__dismiss {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #5b7268;
+  cursor: pointer;
+}
+
+.guest-save-banner__dismiss:hover {
+  background: rgba(18, 59, 44, 0.08);
+  color: #123b2c;
+}
+
+@media (max-width: 639px) {
+  .guest-save-banner {
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+
+  .guest-save-banner__actions {
+    width: 100%;
+  }
+
+  .guest-save-banner__cta {
+    flex: 1 1 auto;
+  }
+}

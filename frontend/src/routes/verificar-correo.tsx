@@ -49,7 +49,7 @@ function VerificarCorreoPage() {
 
             <Link
               to="/login"
-              search={{ redirect: "/onboarding" }}
+              search={{ redirect: "/onboarding", tab: "email" }}
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-verde-brote hover:bg-verde-brote/90 text-white font-bold py-3.5 text-sm shadow-sm transition"
             >
               <span>Ir al inicio de sesión</span>

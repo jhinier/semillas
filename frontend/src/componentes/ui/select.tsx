@@ -37,7 +37,7 @@ export const Select = React.forwardRef<HTMLSelectElement, PropiedadesSelect>(
       "text-gray-900 placeholder:text-gray-400",
       "pl-4 pr-10 appearance-none cursor-pointer",
       "transition-all duration-150 ease-out",
-      "focus:outline-none",
+      "focus:outline-none focus-visible:outline-none",
     ].join(" ");
 
     const clasesEstado =

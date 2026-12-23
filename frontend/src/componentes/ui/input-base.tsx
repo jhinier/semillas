@@ -8,15 +8,15 @@ const variantesInput = cva(
     "w-full rounded-xl border bg-white text-sm font-medium",
     "text-gray-900 placeholder:text-gray-400 placeholder:font-normal",
     "transition-all duration-150 ease-out",
-    "focus:outline-none",
+    "focus:outline-none focus-visible:outline-none",
     "disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200",
   ],
   {
     variants: {
       estado: {
-        default: ["border-gray-200", "focus:border-[#6C3AED]"],
-        error: ["border-red-400 bg-red-50/30", "focus:border-red-500"],
-        exito: ["border-[#16A34A]", "focus:border-[#16A34A]"],
+        default: ["border-gray-200", "focus:border-[#2e7d32] focus:ring-3 focus:ring-[#2e9e5b]/15"],
+        error: ["border-red-400 bg-red-50/30", "focus:border-red-500 focus:ring-3 focus:ring-red-500/15"],
+        exito: ["border-[#16A34A]", "focus:border-[#16A34A] focus:ring-3 focus:ring-[#16A34A]/15"],
       },
       tamano: { mediano: "h-11 px-4 text-sm" },
       conIconoIzquierdo: { true: "pl-11", false: "" },

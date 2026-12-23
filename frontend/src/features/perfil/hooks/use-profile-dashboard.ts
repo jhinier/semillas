@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { GrupoEdad, Perfil, Usuario } from "../../../shared/api/api";
-import { resolverAvatar } from "../../../shared/constants/avatares";
+import { obtenerClaveAvatarPerfil, resolverAvatar } from "../../../shared/constants/avatares";
 import type { GamificacionMiRespuesta, ProgresoMiRespuesta } from "../profile.api";
 
 export type { PerfilDashboardProps } from "../profile-dashboard";
@@ -16,6 +16,7 @@ export type UseProfileDashboardOptions = {
 function formatearProveedor(proveedor: string) {
   if (proveedor === "invitado") return "Invitado";
   if (proveedor === "google") return "Google";
+  if (proveedor === "facebook") return "Facebook";
   if (proveedor === "email" || proveedor === "correo") return "Correo";
   return "Cuenta vinculada";
 }
@@ -56,11 +57,16 @@ export function useProfileDashboard({
     () => formatearProveedor(usuario?.proveedor ?? "invitado"),
     [usuario?.proveedor],
   );
-  const avatarGuardado = perfil?.clave_avatar ?? perfil?.url_avatar ?? "1";
+  const avatarGuardado = obtenerClaveAvatarPerfil(perfil);
   const avatarUrl = resolverAvatar(avatarGuardado);
   const avatarClave = /^\d+$/.test(avatarGuardado) ? avatarGuardado : "1";
   const nombreVisible = perfil?.apodo ?? usuario?.nombre_visible ?? "Semillero";
-  const grupoEdad = gruposEdad.find((grupo) => grupo.id === perfil?.grupo_edad_id) ?? null;
+  const grupoEdad =
+    gruposEdad.find(
+      (grupo) =>
+        grupo.id === perfil?.grupo_edad_id ||
+        grupo.codigo === perfil?.grupo_edad_id,
+    ) ?? null;
   const grupoEdadLabel = grupoEdad
     ? `${grupoEdad.nombre} · ${grupoEdad.edad_minima}–${grupoEdad.edad_maxima} años`
     : "Franja de edad sin definir";

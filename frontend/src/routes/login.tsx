@@ -14,7 +14,16 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>) => ({
     redirect: typeof search.redirect === "string" ? search.redirect : "/onboarding",
     ...(typeof search.reason === "string" ? { reason: search.reason } : {}),
-  }) as { redirect: string; reason?: string },
+    ...(search.tab === "social" || search.tab === "email" ? { tab: search.tab } : {}),
+    ...(search.modo === "iniciar-sesion" || search.modo === "registrarse"
+      ? { modo: search.modo }
+      : {}),
+  }) as {
+    redirect: string;
+    reason?: string;
+    tab?: "social" | "email";
+    modo?: "iniciar-sesion" | "registrarse";
+  },
   component: LoginPage,
 });
 
@@ -34,6 +43,9 @@ function LoginPage() {
   const {
     tabActivo,
     setTabActivo,
+    modoInicial,
+    socialError,
+    tieneSesionInvitadoActiva,
     guestMutation,
     googleMutation,
     facebookMutation,
@@ -42,6 +54,8 @@ function LoginPage() {
     handleEmailSuccess,
   } = useLoginPage({
     redirectTo: search.redirect,
+    tabInicial: search.tab,
+    modoInicial: search.modo,
   });
 
   useEffect(() => {
@@ -83,6 +97,9 @@ function LoginPage() {
             guestPending={guestMutation.isPending}
             guestError={guestMutation.isError}
             guestErrorMessage={guestMutation.error instanceof Error ? guestMutation.error.message : undefined}
+            socialErrorMessage={socialError}
+            tieneSesionInvitadoActiva={tieneSesionInvitadoActiva}
+            modoEmailInicial={modoInicial}
             onEmailSuccess={handleEmailSuccess}
             tabActivo={tabActivo}
             onCambiarTab={setTabActivo}

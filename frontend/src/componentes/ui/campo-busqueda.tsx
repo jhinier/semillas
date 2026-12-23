@@ -35,7 +35,7 @@ export const CampoBusqueda = React.forwardRef<HTMLInputElement, PropiedadesCampo
           onChange={(event) => onChange(event.target.value)}
           aria-label={ariaLabel ?? props.placeholder ?? "Campo de busqueda"}
           className={unirClases(
-            "w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-neutro-oscuro-max outline-none transition-colors focus:border-primario",
+            "w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-neutro-oscuro-max outline-none focus:outline-none focus-visible:outline-none transition-all duration-150 focus:border-primario focus:ring-3 focus:ring-[#2e9e5b]/15",
             inputClassName,
             className,
           )}

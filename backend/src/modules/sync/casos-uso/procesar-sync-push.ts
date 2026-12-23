@@ -49,13 +49,17 @@ export function crearCasoProcesarSyncPush({ repositorio }: Dependencias) {
           if (!validacion) {
             throw new Error("La actividad u opción ya no está disponible");
           }
+          const actividadPrevia = validacion.correcta
+            ? await repositorio.obtenerProgresoActividad(usuarioId, actividadId)
+            : undefined;
+          const xpRespuesta = actividadPrevia?.completado ? 0 : validacion.xpOtorgada;
 
           evento = {
             ...evento,
             tema_id: validacion.temaId,
             correcta: validacion.correcta,
             puntaje: validacion.correcta ? 100 : 0,
-            xp_otorgada: validacion.xpOtorgada,
+            xp_otorgada: xpRespuesta,
             datos: {
               ...evento.datos,
               opcion_correcta_id: validacion.opcionCorrectaId,
@@ -79,13 +83,15 @@ export function crearCasoProcesarSyncPush({ repositorio }: Dependencias) {
           if (!validacion) {
             throw new Error("La actividad ya no está disponible");
           }
+          const actividadPrevia = await repositorio.obtenerProgresoActividad(usuarioId, actividadId);
+          const xpActividad = actividadPrevia?.completado ? 0 : validacion.xpOtorgada;
 
           evento = {
             ...evento,
             tema_id: validacion.temaId,
             correcta: true,
             puntaje: 100,
-            xp_otorgada: validacion.xpOtorgada,
+            xp_otorgada: xpActividad,
             datos: {
               ...evento.datos,
               validado_en_servidor: true,
@@ -102,7 +108,9 @@ export function crearCasoProcesarSyncPush({ repositorio }: Dependencias) {
           if (!validacion) {
             throw new Error("El tema todavía no cumple las condiciones para completarse");
           }
-          evento = { ...evento, xp_otorgada: validacion.xpOtorgada, puntaje: 100 };
+          const temaPrevio = await repositorio.obtenerProgresoTema(usuarioId, evento.tema_id);
+          const xpTema = temaPrevio?.estado === "completado" ? 0 : validacion.xpOtorgada;
+          evento = { ...evento, xp_otorgada: xpTema, puntaje: 100 };
           completarTema = true;
         }
 

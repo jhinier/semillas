@@ -19,13 +19,18 @@ export function AvatarSelector({ selectedAvatar, onSelect }: AvatarSelectorProps
           const avatarNum = index + 1;
           const isSelected = selectedAvatar === avatarNum;
 
+          const avatarInputId = `onboarding-avatar-${avatarNum}`;
+
           return (
             <label
               key={avatarNum}
+              htmlFor={avatarInputId}
               className={`customize-avatar-option ${isSelected ? "is-selected" : ""}`}
               aria-label={`Seleccionar avatar ${avatarNum}`}
+              onClick={() => onSelect(avatarNum)}
             >
               <input
+                id={avatarInputId}
                 type="radio"
                 name="avatar"
                 value={avatarNum}

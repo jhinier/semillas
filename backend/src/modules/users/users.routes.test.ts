@@ -23,7 +23,7 @@ describe("users.routes", () => {
                   returning: async () => [
                     {
                       id: "usuario-invitado",
-                      rol: "invitado",
+                      rol: "usuario",
                       proveedor: "google",
                       nombre_visible: "Visitante",
                       correo: "semillero@ejemplo.com"
@@ -112,6 +112,7 @@ describe("users.routes", () => {
     expect(actualizacion[0]).toMatchObject({
       idExterno: "auth-1",
       proveedor: "google",
+      rol: "usuario",
       correo: "semillero@ejemplo.com",
       tokenInvitadoHash: null
     });

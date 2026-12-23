@@ -1,7 +1,8 @@
 import * as React from "react";
-import { BookOpen, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
+import { BookOpen, CloudUpload, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
 import { EmailAuthForm } from "./email-auth-form";
 import { SocialLoginButton } from "./social-login-button";
+import type { ModoEmailAuth } from "../hooks/use-email-auth";
 import googleIcon from "@/assets/images/icons/google.webp";
 import facebookIcon from "@/assets/images/icons/facebook.webp";
 import guestIcon from "@/assets/images/icons/invitado.webp";
@@ -15,7 +16,10 @@ export interface LoginFormCardProps {
   guestPending?: boolean;
   guestError?: boolean;
   guestErrorMessage?: string;
-  onEmailSuccess: () => void;
+  socialErrorMessage?: string | null;
+  tieneSesionInvitadoActiva?: boolean;
+  modoEmailInicial?: ModoEmailAuth;
+  onEmailSuccess: () => void | Promise<void>;
   tabActivo: "social" | "email";
   onCambiarTab: (tab: "social" | "email") => void;
   facebookDisponible: boolean;
@@ -31,6 +35,9 @@ export const LoginFormCard: React.FC<LoginFormCardProps> = ({
   guestPending,
   guestError,
   guestErrorMessage,
+  socialErrorMessage,
+  tieneSesionInvitadoActiva = false,
+  modoEmailInicial = "iniciar-sesion",
   onEmailSuccess,
   tabActivo,
   onCambiarTab,
@@ -41,12 +48,28 @@ export const LoginFormCard: React.FC<LoginFormCardProps> = ({
     <section className="login-panel login-panel--form" aria-label="Opciones de inicio de sesión">
       <div className="login-form-wrapper">
         <div className="login-welcome">
-          <span className="login-welcome__eyebrow">Tu aventura comienza aquí</span>
-          <h1 className="login-welcome__title">Bienvenido a Semillas</h1>
+          <span className="login-welcome__eyebrow">
+            {tieneSesionInvitadoActiva ? "Respalda tu aventura" : "Tu aventura comienza aquí"}
+          </span>
+          <h1 className="login-welcome__title">
+            {tieneSesionInvitadoActiva ? "Guarda tu progreso" : "Bienvenido a Semillas"}
+          </h1>
           <p className="login-welcome__subtitle">
-            Inicia sesión para continuar tu aventura de fe y aprendizaje.
+            {tieneSesionInvitadoActiva
+              ? "Crea una cuenta o inicia sesión para conservar tu apodo, franja de edad, XP y temas completados."
+              : "Inicia sesión para continuar tu aventura de fe y aprendizaje."}
           </p>
         </div>
+
+        {tieneSesionInvitadoActiva && (
+          <div className="login-guest-migration-notice" role="status">
+            <CloudUpload size={18} aria-hidden="true" />
+            <span>
+              Detectamos tu sesión de invitado activa. Al autenticarte con Correo, Google o Facebook
+              transferiremos tu avance automáticamente.
+            </span>
+          </div>
+        )}
 
         <div className="login-tabs" role="tablist" aria-label="Métodos de acceso">
           <button
@@ -91,6 +114,12 @@ export const LoginFormCard: React.FC<LoginFormCardProps> = ({
               />
             )}
 
+            {socialErrorMessage && (
+              <p className="login-feedback login-feedback--error login-feedback--center" role="alert">
+                {socialErrorMessage}
+              </p>
+            )}
+
             <div className="login-divider" role="separator" aria-hidden="true">
               <span className="login-divider__line"></span>
               <span className="login-divider__label">o explora sin cuenta</span>
@@ -101,20 +130,22 @@ export const LoginFormCard: React.FC<LoginFormCardProps> = ({
               tipo="guest"
               logo={guestIcon}
               label="Jugar como invitado"
-              guestNote="Explora sin cuenta. Tu progreso no se guardará."
+              guestNote="Explora sin cuenta. Podrás crear una cuenta luego para guardar tu progreso."
               onClick={onGuestClick}
               isPending={guestPending}
             />
 
             {guestError && (
-              <p className="login-feedback login-feedback--error">
+              <p className="login-feedback login-feedback--error" role="alert">
                 {guestErrorMessage ?? "No se pudo crear el invitado. Asegúrate de que el backend esté activo."}
               </p>
             )}
           </div>
         )}
 
-        {tabActivo === "email" && <EmailAuthForm onSuccess={onEmailSuccess} />}
+        {tabActivo === "email" && (
+          <EmailAuthForm onSuccess={onEmailSuccess} modoInicial={modoEmailInicial} />
+        )}
 
         <div className="login-mobile-highlights" aria-label="Características de Semillas">
           <span>

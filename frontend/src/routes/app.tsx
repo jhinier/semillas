@@ -7,7 +7,7 @@ import { BottomNav } from "@/componentes/ui/bottom-nav";
 import { AppSidebar } from "../shared/layout/app-sidebar";
 import { AppUserHeader } from "../shared/layout/app-user-header";
 import { useAppLayout } from "../shared/layout/hooks/use-app-layout";
-import { resolverAvatar } from "@/shared/constants/avatares";
+import { obtenerClaveAvatarPerfil, resolverAvatar } from "@/shared/constants/avatares";
 import { cerrarSesionAutenticada } from "@/shared/auth/supabase";
 import { sessionStorageApi } from "@/shared/api/session";
 import {
@@ -19,6 +19,8 @@ import { router } from "@/router";
 import { DialogoConflictoVinculacion } from "@/componentes/ui/dialogo-conflicto-vinculacion";
 import { obtenerMiPerfil } from "@/features/perfil/profile.api";
 import { obtenerGamificacionPropia } from "@/features/gamification/gamification.api";
+import { GuestSaveProgressBanner } from "@/features/auth/componentes/guest-save-progress-banner";
+import { useEventosPendientes } from "@/lib/offline";
 
 export const Route = createFileRoute("/app")({
   beforeLoad: () => {
@@ -46,20 +48,29 @@ function AppLayout() {
     esDetalleTema,
   } = useAppLayout();
 
+  const sesionActiva = hasSession();
+
   const meQuery = useQuery({
     queryKey: ["me"],
     queryFn: obtenerMiPerfil,
+    enabled: sesionActiva,
     staleTime: 1000 * 60 * 5,
   });
 
   const gamificacionQuery = useQuery({
     queryKey: ["gamification", "me"],
     queryFn: obtenerGamificacionPropia,
+    enabled: sesionActiva,
     refetchInterval: 5 * 60 * 1000,
     staleTime: 1000 * 60 * 3,
   });
 
   const logrosBadge = (gamificacionQuery.data?.pendientes_reclamar ?? 0) > 0;
+  const eventosPendientesQuery = useEventosPendientes();
+  const esInvitado =
+    meQuery.data?.usuario?.proveedor === "invitado" ||
+    Boolean(sessionStorageApi.getGuestUserId() && !sessionStorageApi.getAccessToken());
+  const esPantallaRecompensa = path.startsWith("/app/R_recompensar");
 
   useEffect(() => {
     const rawSize = meQuery.data?.perfil?.tamano_texto_preferido;
@@ -121,6 +132,8 @@ function AppLayout() {
     setMensajeConflicto(null);
     sessionStorageApi.clearGuestSession();
     sessionStorageApi.clearAccessToken();
+    sessionStorageApi.clearAuthUserId();
+    await router.navigate({ to: "/login", search: { redirect: "/app" }, replace: true });
     try {
       await cerrarSesionAutenticada();
     } catch (error) {
@@ -128,10 +141,9 @@ function AppLayout() {
         console.warn("Cerrar sesion OAuth para cambiar cuenta fallo:", error);
       }
     }
-    await router.navigate({ to: "/login", search: { redirect: "/app" } });
   };
 
-  const avatarGuardado = meQuery.data?.perfil?.url_avatar || meQuery.data?.perfil?.clave_avatar || "1";
+  const avatarGuardado = obtenerClaveAvatarPerfil(meQuery.data?.perfil);
   const cuenta = {
     nombre: meQuery.data?.perfil?.apodo || "Semillero",
     nivelTexto:
@@ -173,6 +185,13 @@ function AppLayout() {
 
           <main id="main-content" className="app-shell__main app-shell__main--app">
             <div className="app-shell__content app-shell__content--app" data-path={path}>
+              <GuestSaveProgressBanner
+                esInvitado={esInvitado}
+                rutaActual={path}
+                xpTotal={gamificacionQuery.data?.nivel?.xp_total ?? 0}
+                eventosPendientes={eventosPendientesQuery.data ?? 0}
+                esPantallaRecompensa={esPantallaRecompensa}
+              />
               <Outlet />
             </div>
           </main>

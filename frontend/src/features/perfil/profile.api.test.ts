@@ -1,4 +1,7 @@
-import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { db } from "@/lib/offline/db";
+import * as userScope from "@/lib/offline/user-scope";
+import { obtenerMiPerfil } from "./profile.api";
 
 const perfilLocal = {
   localId: "perfil-local-1",
@@ -22,39 +25,30 @@ const perfilLocal = {
 
 const firstPerfil = mock(async () => perfilLocal);
 const equalsScope = mock(() => ({ first: firstPerfil }));
-const wherePerfil = mock(() => ({ equals: equalsScope }));
-
-mock.module("@/lib/offline/db", () => ({
-  db: {
-    perfil: { where: wherePerfil },
-  },
-}));
-
-mock.module("@/lib/offline/user-scope", () => ({
-  obtenerScopeOffline: async () => "usuario:usuario-1",
-}));
-
-afterAll(() => {
-  mock.restore();
-});
+let whereSpy: ReturnType<typeof spyOn> | null = null;
+let scopeSpy: ReturnType<typeof spyOn> | null = null;
 
 beforeEach(() => {
   firstPerfil.mockClear();
   equalsScope.mockClear();
-  wherePerfil.mockClear();
+  whereSpy = spyOn(db.perfil, "where").mockReturnValue({ equals: equalsScope } as never);
+  scopeSpy = spyOn(userScope, "obtenerScopeOffline").mockResolvedValue("usuario:usuario-1");
   Object.defineProperty(globalThis.navigator, "onLine", {
     configurable: true,
     value: false,
   });
 });
 
+afterEach(() => {
+  whereSpy?.mockRestore();
+  scopeSpy?.mockRestore();
+});
+
 describe("obtenerMiPerfil", () => {
   it("restaura el perfil persistido sin realizar una petición cuando no hay conexión", async () => {
-    const { obtenerMiPerfil } = await import("./profile.api");
-
     const respuesta = await obtenerMiPerfil();
 
-    expect(wherePerfil).toHaveBeenCalledWith("scopeId");
+    expect(whereSpy).toHaveBeenCalledWith("scopeId");
     expect(equalsScope).toHaveBeenCalledWith("usuario:usuario-1");
     expect(respuesta.perfil.apodo).toBe("Semillero");
     expect(respuesta.usuario.id).toBe("usuario-1");

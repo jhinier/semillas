@@ -5,8 +5,10 @@ import { Boton } from "@/componentes/ui/boton";
 interface SeccionCuentaProps {
   esInvitado: boolean;
   proveedor: string;
+  googleVinculado?: boolean;
   correo?: string | null;
   onVincularGoogle: () => void;
+  onVincularFacebook?: () => void;
   onVincularCorreo: () => void;
   onCerrarSesion: () => void;
 }
@@ -14,12 +16,15 @@ interface SeccionCuentaProps {
 export function SeccionCuenta({
   esInvitado,
   proveedor,
+  googleVinculado,
   correo,
   onVincularGoogle,
+  onVincularFacebook,
   onVincularCorreo,
   onCerrarSesion,
 }: SeccionCuentaProps) {
-  const esGoogle = proveedor === "google";
+  const esGoogle = googleVinculado ?? proveedor === "google";
+  const esFacebook = proveedor === "facebook";
 
   return (
     <section className="profile-side-card">
@@ -40,7 +45,9 @@ export function SeccionCuenta({
             ? "Tu avance vive en este dispositivo hasta que vincules una cuenta."
             : esGoogle
               ? "Tu progreso está protegido con Google."
-              : "Tu progreso está protegido con tu correo."}
+              : esFacebook
+                ? "Tu progreso está protegido con Facebook."
+                : "Tu progreso está protegido con tu correo."}
         </p>
         {!esInvitado && correo ? <span>{correo}</span> : null}
       </div>
@@ -52,6 +59,12 @@ export function SeccionCuenta({
               <Link2 size={18} aria-hidden="true" />
               Vincular con Google
             </button>
+            {onVincularFacebook ? (
+              <button type="button" className="profile-account-button" onClick={onVincularFacebook}>
+                <Link2 size={18} aria-hidden="true" />
+                Vincular con Facebook
+              </button>
+            ) : null}
             <button type="button" className="profile-account-button" onClick={onVincularCorreo}>
               <Mail size={18} aria-hidden="true" />
               Vincular con correo

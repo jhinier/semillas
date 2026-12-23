@@ -1,8 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Globe, Lock, ArrowLeft, LoaderCircle, CheckCircle } from "lucide-react";
+import { Globe, Lock, ArrowLeft, LoaderCircle, CheckCircle, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/shared/auth/supabase";
 import { toast } from "sonner";
+import { PasswordStrengthChecklist } from "@/features/auth/componentes/password-strength-checklist";
+import { evaluarRequisitosContrasena } from "@/features/auth/schemas/auth.schemas";
+import { obtenerMensajeError } from "@/features/auth/utils/auth-errors.utils";
 import logoImg from "@/assets/images/logos/Logotipo.webp";
 import "../estilos.css";
 import "./login.css";
@@ -14,16 +17,22 @@ export const Route = createFileRoute("/restablecer-contrasena")({
 function RestablecerContrasenaPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [mostrarPassword, setMostrarPassword] = useState(false);
+  const [mostrarConfirm, setMostrarConfirm] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const navigate = useNavigate();
 
+  const evaluacion = evaluarRequisitosContrasena(password);
+  const coinciden = confirmPassword.length > 0 && password === confirmPassword;
+  const puedeGuardar = !isPending && evaluacion.esValida && coinciden;
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (password.length < 6) {
-      toast.error("La contraseña debe tener al menos 6 caracteres.");
+    if (!evaluacion.esValida) {
+      toast.error("La contraseña debe cumplir todos los requisitos de seguridad.");
       return;
     }
-    if (password !== confirmPassword) {
+    if (!coinciden) {
       toast.error("Las contraseñas no coinciden.");
       return;
     }
@@ -33,13 +42,13 @@ function RestablecerContrasenaPage() {
       const { error } = await supabase.auth.updateUser({ password });
 
       if (error) {
-        toast.error(error.message || "No se pudo actualizar la contraseña.");
+        toast.error(obtenerMensajeError(error, "reset"));
       } else {
         toast.success("¡Contraseña restablecida con éxito! Ya puedes iniciar sesión.");
-        void navigate({ to: "/login", search: { redirect: "/onboarding" } });
+        void navigate({ to: "/login", search: { redirect: "/onboarding", tab: "email" } });
       }
-    } catch (err) {
-      toast.error("Ocurrió un error inesperado.");
+    } catch (caught) {
+      toast.error(obtenerMensajeError(caught, "reset"));
     } finally {
       setIsPending(false);
     }
@@ -77,53 +86,78 @@ function RestablecerContrasenaPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               {/* Contraseña */}
-              <div className="flex flex-col gap-1">
+              <div className="login-field-group">
                 <label htmlFor="pass" className="text-xs font-bold text-slate-500">
                   Nueva contraseña
                 </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-3 text-slate-400">
-                    <Lock size={16} />
-                  </span>
+                <div className="login-field">
+                  <Lock size={18} className="login-field__icon" aria-hidden="true" />
                   <input
                     id="pass"
-                    type="password"
+                    type={mostrarPassword ? "text" : "password"}
                     required
-                    placeholder="Mínimo 6 caracteres"
+                    autoComplete="new-password"
+                    placeholder="Mínimo 8 caracteres seguros"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-verde-brote bg-slate-50"
+                    className="login-field__input"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPassword((actual) => !actual)}
+                    aria-label={mostrarPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    className="login-field__toggle"
+                  >
+                    {mostrarPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
                 </div>
+                <PasswordStrengthChecklist password={password} />
               </div>
 
               {/* Confirmar Contraseña */}
-              <div className="flex flex-col gap-1">
+              <div className="login-field-group">
                 <label htmlFor="confirmPass" className="text-xs font-bold text-slate-500">
                   Confirmar nueva contraseña
                 </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-3 text-slate-400">
-                    <Lock size={16} />
-                  </span>
+                <div
+                  className={`login-field ${
+                    confirmPassword.length > 0 && !coinciden ? "is-error" : ""
+                  }`}
+                >
+                  <Lock size={18} className="login-field__icon" aria-hidden="true" />
                   <input
                     id="confirmPass"
-                    type="password"
+                    type={mostrarConfirm ? "text" : "password"}
                     required
+                    autoComplete="new-password"
                     placeholder="Repite la contraseña"
+                    aria-invalid={confirmPassword.length > 0 && !coinciden}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-verde-brote bg-slate-50"
+                    className="login-field__input"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setMostrarConfirm((actual) => !actual)}
+                    aria-label={mostrarConfirm ? "Ocultar confirmación" : "Mostrar confirmación"}
+                    className="login-field__toggle"
+                  >
+                    {mostrarConfirm ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
                 </div>
+                {confirmPassword.length > 0 && !coinciden ? (
+                  <p className="login-feedback login-feedback--error" role="alert">
+                    Las contraseñas no coinciden
+                  </p>
+                ) : null}
               </div>
 
               <button
                 type="submit"
-                disabled={isPending}
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-verde-brote hover:bg-verde-brote/90 text-white font-bold py-3.5 text-sm shadow-sm transition mt-2"
+                disabled={!puedeGuardar}
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-verde-brote hover:bg-verde-brote/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 text-sm shadow-sm transition mt-2"
               >
                 {isPending ? (
                   <>
@@ -141,7 +175,7 @@ function RestablecerContrasenaPage() {
               <div className="flex justify-center mt-4">
                 <Link
                   to="/login"
-                  search={{ redirect: "/onboarding" }}
+                  search={{ redirect: "/onboarding", tab: "email" }}
                   className="flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-green-950 transition"
                 >
                   <ArrowLeft size={14} />
