@@ -3,30 +3,29 @@ import type { DbClient } from "../../db/client";
 import { schema } from "../../db/client";
 import { calcularRachaDiaria } from "../gamification/racha.service";
 
-/** Actualiza (o inserta) el registro de progreso de un tema al 100% completado */
+/** Actualiza (o inserta) el registro de progreso de un tema al 100% completado de forma atómica */
 async function actualizarProgresoTema100(db: DbClient, usuarioId: string, temaId: string) {
-  const [existing] = await db
-    .select({ id: schema.progresoTemaUsuario.usuarioId })
-    .from(schema.progresoTemaUsuario)
-    .where(
-      sql`${schema.progresoTemaUsuario.usuarioId} = ${usuarioId} AND
-          ${schema.progresoTemaUsuario.temaId} = ${temaId}`
-    )
-    .limit(1);
-
-  if (existing) {
-    await db.update(schema.progresoTemaUsuario)
-      .set({ porcentaje: 100, estado: "completado", actualizadoEn: new Date(), completadoEn: new Date() })
-      .where(
-        sql`${schema.progresoTemaUsuario.usuarioId} = ${usuarioId} AND
-            ${schema.progresoTemaUsuario.temaId} = ${temaId}`
-      );
-  } else {
-    await db.insert(schema.progresoTemaUsuario)
-      .values({ usuarioId, temaId, porcentaje: 100, estado: "completado", completadoEn: new Date() });
-  }
-
-  console.log(`[PROGRESO] Tema ${temaId} forzado a 100% para usuario ${usuarioId}`);
+  const ahora = new Date();
+  await db
+    .insert(schema.progresoTemaUsuario)
+    .values({
+      usuarioId,
+      temaId,
+      porcentaje: 100,
+      estado: "completado",
+      iniciadoEn: ahora,
+      completadoEn: ahora,
+      actualizadoEn: ahora,
+    })
+    .onConflictDoUpdate({
+      target: [schema.progresoTemaUsuario.usuarioId, schema.progresoTemaUsuario.temaId],
+      set: {
+        porcentaje: 100,
+        estado: "completado",
+        completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`,
+        actualizadoEn: ahora,
+      },
+    });
 }
 
 export function crearProgressRepository(db: DbClient) {
@@ -155,49 +154,32 @@ export function crearProgressRepository(db: DbClient) {
           const completados = Number(resultCompletados[0]?.count ?? 0);
           const porcentaje = Math.floor((completados / total) * 100);
 
-          console.log(`\n[PROGRESO] Usuario: ${usuarioId} | Tema: ${data.temaId}`);
-          console.log(`[PROGRESO] Pasos completados: ${completados} / ${total}`);
-          console.log(`[PROGRESO] Nuevo porcentaje: ${porcentaje}%\n`);
-
-          const [existingProgress] = await db
-            .select({ 
-              id: schema.progresoTemaUsuario.usuarioId,
-              porcentajeActual: schema.progresoTemaUsuario.porcentaje 
+          const ahora = new Date();
+          await db
+            .insert(schema.progresoTemaUsuario)
+            .values({
+              usuarioId,
+              temaId: data.temaId,
+              porcentaje,
+              estado: porcentaje >= 100 ? "completado" : "en_progreso",
+              ultimoPasoId: data.pasoId,
+              iniciadoEn: ahora,
+              completadoEn: porcentaje >= 100 ? ahora : null,
+              actualizadoEn: ahora,
             })
-            .from(schema.progresoTemaUsuario)
-            .where(and(
-              eq(schema.progresoTemaUsuario.usuarioId, usuarioId),
-              eq(schema.progresoTemaUsuario.temaId, data.temaId)
-            ))
-            .limit(1);
-
-          if (existingProgress) {
-            // Evitar bajar el porcentaje (ej. de 100% a 83% por un evento retrasado)
-            const nuevoPorcentaje = Math.max(existingProgress.porcentajeActual, porcentaje);
-            
-            await db.update(schema.progresoTemaUsuario)
-              .set({
-                porcentaje: nuevoPorcentaje,
-                estado: nuevoPorcentaje >= 100 ? "completado" : "en_progreso",
+            .onConflictDoUpdate({
+              target: [schema.progresoTemaUsuario.usuarioId, schema.progresoTemaUsuario.temaId],
+              set: {
+                porcentaje: sql`greatest(${schema.progresoTemaUsuario.porcentaje}, ${porcentaje})`,
+                estado: sql`case when ${schema.progresoTemaUsuario.estado} = 'completado' or ${porcentaje} >= 100 then 'completado' else 'en_progreso' end`,
                 ultimoPasoId: data.pasoId,
-                actualizadoEn: new Date(),
-                completadoEn: nuevoPorcentaje >= 100 && existingProgress.porcentajeActual < 100 ? new Date() : undefined
-              })
-              .where(and(
-                eq(schema.progresoTemaUsuario.usuarioId, usuarioId),
-                eq(schema.progresoTemaUsuario.temaId, data.temaId)
-              ));
-          } else {
-            await db.insert(schema.progresoTemaUsuario)
-              .values({
-                usuarioId,
-                temaId: data.temaId,
-                porcentaje,
-                estado: porcentaje >= 100 ? "completado" : "en_progreso",
-                ultimoPasoId: data.pasoId,
-                completadoEn: porcentaje >= 100 ? new Date() : undefined
-              });
-          }
+                actualizadoEn: ahora,
+                completadoEn:
+                  porcentaje >= 100
+                    ? sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`
+                    : sql`${schema.progresoTemaUsuario.completadoEn}`,
+              },
+            });
         }
       } else if (data && data.tipoEvento === "tema_completado" && data.temaId) {
         // Fallback/Fail-safe: forzar el 100% cuando se recibe el evento de tema completado

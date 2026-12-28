@@ -39,7 +39,7 @@ export async function enviarEventosProgreso(eventos: EventoProgreso[]) {
   }> = [];
 
   for (const ev of eventos) {
-    if (ev.tipo_evento === "bloque_completado") {
+    if (import.meta.env.DEV && ev.tipo_evento === "bloque_completado") {
       console.log(`[Frontend] 🎉 Bloque de fase completado (Tema: ${ev.tema_id}, Paso: ${ev.paso_id}). ¡El progreso aumentará!`);
     }
 
