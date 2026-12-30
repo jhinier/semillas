@@ -49,8 +49,8 @@
 .profile-secondary-button:focus-visible,
 .profile-account-button:focus-visible,
 .profile-text-button:focus-visible,
-.profile-avatar-option:focus-within,
-.profile-age-option:focus-within,
+.profile-avatar-option:has(input:focus-visible),
+.profile-age-option:has(input:focus-visible),
 .profile-text-size-option:focus-visible,
 .profile-switch:focus-visible {
   outline: 3px solid rgba(108, 58, 237, .28);
@@ -871,6 +871,7 @@
 
 .profile-form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: .7rem;
   margin-top: 1.35rem;

@@ -21,6 +21,8 @@ import { obtenerMiPerfil } from "@/features/perfil/profile.api";
 import { obtenerGamificacionPropia } from "@/features/gamification/gamification.api";
 import { GuestSaveProgressBanner } from "@/features/auth/componentes/guest-save-progress-banner";
 import { useEventosPendientes } from "@/lib/offline";
+import { obtenerRutaPostLogin } from "@/shared/auth/post-login";
+import { queryClient } from "@/app/query-client";
 
 export const Route = createFileRoute("/app")({
   beforeLoad: () => {
@@ -71,6 +73,14 @@ function AppLayout() {
     meQuery.data?.usuario?.proveedor === "invitado" ||
     Boolean(sessionStorageApi.getGuestUserId() && !sessionStorageApi.getAccessToken());
   const esPantallaRecompensa = path.startsWith("/app/R_recompensar");
+
+  useEffect(() => {
+    if (!meQuery.data || meQuery.isFetching) return;
+    const rutaDestino = obtenerRutaPostLogin(meQuery.data.perfil, meQuery.data.usuario);
+    if (rutaDestino.startsWith("/onboarding")) {
+      void router.navigate({ to: rutaDestino as never, replace: true });
+    }
+  }, [meQuery.data, meQuery.isFetching]);
 
   useEffect(() => {
     const rawSize = meQuery.data?.perfil?.tamano_texto_preferido;
@@ -133,6 +143,8 @@ function AppLayout() {
     sessionStorageApi.clearGuestSession();
     sessionStorageApi.clearAccessToken();
     sessionStorageApi.clearAuthUserId();
+    sessionStorageApi.clearOnboardingDraft();
+    queryClient.removeQueries({ queryKey: ["me"] });
     await router.navigate({ to: "/login", search: { redirect: "/app" }, replace: true });
     try {
       await cerrarSesionAutenticada();

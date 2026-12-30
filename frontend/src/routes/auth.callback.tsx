@@ -15,6 +15,7 @@ import { ejecutarMigracionCompletaInvitado } from "../features/auth/migracion-in
 import { consumirDestinoPostAuth } from "../features/auth/social-login";
 import { obtenerMensajeError } from "../features/auth/utils/auth-errors.utils";
 import { hasSession } from "../shared/api/auth-guard";
+import { sessionStorageApi } from "../shared/api/session";
 
 export const Route = createFileRoute("/auth/callback")({
   component: AuthCallbackPage,
@@ -63,6 +64,9 @@ export async function resolverRedireccionAuthCallback({
       throw new Error("No se encontró una sesión válida al regresar del proveedor de autenticación.");
     }
 
+    // Evitar que borradores de onboarding de una sesión anterior en el mismo
+    // navegador contaminen una cuenta nueva o distinta.
+    sessionStorageApi.clearOnboardingDraft();
     guardarNombreSugeridoDeGoogle(session);
 
     let mostroToastExito = false;
@@ -93,6 +97,7 @@ export async function resolverRedireccionAuthCallback({
     const respuestaPerfil = await queryClient.fetchQuery({
       queryKey: ["me"],
       queryFn: obtenerMiPerfil,
+      staleTime: 0,
     });
     await queryClient.invalidateQueries({ queryKey: ["auth", "identities"] });
     const destinoBase = obtenerRutaPostLogin(respuestaPerfil.perfil, respuestaPerfil.usuario);

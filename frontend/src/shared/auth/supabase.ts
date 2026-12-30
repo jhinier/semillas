@@ -62,6 +62,7 @@ export async function cerrarSesionAutenticada() {
   guardarDestinoPostAuth(null);
   sessionStorageApi.clearAccessToken();
   sessionStorageApi.clearAuthUserId();
+  sessionStorageApi.clearOnboardingDraft();
   try {
     await cerrarSesionAutenticadaConCliente(supabase);
   } catch (error) {

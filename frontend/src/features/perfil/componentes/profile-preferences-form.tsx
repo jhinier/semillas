@@ -262,6 +262,9 @@ export function ProfilePreferencesForm({
             onClick={() => setNotificaciones((current) => !current)}
           >
             <span aria-hidden="true" />
+            <span className="sr-only">
+              {notificaciones ? "Desactivar notificaciones" : "Activar notificaciones"}
+            </span>
           </button>
         </div>
 
@@ -282,6 +285,9 @@ export function ProfilePreferencesForm({
             onClick={() => setWifiOnly((current) => !current)}
           >
             <span aria-hidden="true" />
+            <span className="sr-only">
+              {wifiOnly ? "Desactivar descargas solo con Wi-Fi" : "Activar descargas solo con Wi-Fi"}
+            </span>
           </button>
         </div>
 
@@ -302,6 +308,9 @@ export function ProfilePreferencesForm({
             onClick={() => setContraste((current) => !current)}
           >
             <span aria-hidden="true" />
+            <span className="sr-only">
+              {contraste ? "Desactivar alto contraste" : "Activar alto contraste"}
+            </span>
           </button>
         </div>
 
@@ -322,6 +331,9 @@ export function ProfilePreferencesForm({
             onClick={() => setParental((current) => !current)}
           >
             <span aria-hidden="true" />
+            <span className="sr-only">
+              {parental ? "Desactivar controles parentales" : "Activar controles parentales"}
+            </span>
           </button>
         </div>
 

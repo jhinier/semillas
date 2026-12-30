@@ -120,4 +120,22 @@ describe("Onboarding: avatar y franja de edad", () => {
 
     expect("grupo_edad_id" in payloadSinCatalogo).toBe(false);
   });
+
+  it("cumple RS-03: el payload de onboarding nunca incluye edad numérica ni fecha de nacimiento", () => {
+    const payload = construirPayloadOnboarding({
+      nickname: "Juancito",
+      selectedAvatar: 8,
+      grupoEdadGuardado: "22222222-2222-4222-8222-222222222222",
+      gruposEdad: GRUPOS_MOCK,
+    });
+
+    expect(Object.keys(payload).sort()).toEqual([
+      "apodo",
+      "clave_avatar",
+      "grupo_edad_id",
+      "url_avatar",
+    ]);
+    expect("edad" in payload).toBe(false);
+    expect("fecha_nacimiento" in payload).toBe(false);
+  });
 });

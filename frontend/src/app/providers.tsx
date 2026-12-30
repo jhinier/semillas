@@ -35,9 +35,10 @@ async function redirigirSegunOnboarding() {
     return;
   }
 
-  const perfilRespuesta = await queryClient.ensureQueryData({
+  const perfilRespuesta = await queryClient.fetchQuery({
     queryKey: ["me"],
     queryFn: obtenerMiPerfil,
+    staleTime: 0,
   });
   const ruta = obtenerRutaPostLogin(perfilRespuesta.perfil, perfilRespuesta.usuario);
 

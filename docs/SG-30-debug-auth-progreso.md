@@ -137,3 +137,73 @@ Para que las redirecciones funcionen sin bloqueos en local y producción, asegú
 - [x] `bun run --cwd backend typecheck`, `bun run --cwd frontend typecheck`, `bun run test` (backend + frontend + contrato), `bun run build` y `bun run pwa:check` ejecutados y verificados sin errores.
 
 > **Nota sobre `bun run check` / `backend/test/app.e2e-spec.ts`:** `bun run check` ejecuta además `bun run --cwd backend test:e2e`, donde el archivo preexistente `backend/test/app.e2e-spec.ts` (fuera del alcance de módulos autorizados en esta rama) aún define `CORS_ORIGIN` en lugar de `CORS_BASE_DOMAIN` y falla por un cambio previo en `backend/src/app.ts`. No se modificó dicho archivo para respetar estrictamente el aislamiento de módulos.
+
+---
+
+## 5. Auditoría integral de Onboarding, Display name y Cumplimiento PDF v1.1 (30 dic 2026)
+
+### 5.1 Diagnóstico de solo lectura en `Semilla` (`SELECT` sin escrituras)
+
+| Cuenta | Proveedor / Creación (`auth.users`) | `rol` en `usuario_app` | `apodo` | Franja (`grupo_edad`) | `clave_avatar` | `user_metadata` (`full_name` / `name`) | Diagnóstico exacto |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `evelinlisbet4@gmail.com` | `google` (`2026-10-14`) | `usuario` | `Lisbet` | `exploradores` (`4afa01e2-...`) | `"3"` | `Evelin Lisbet` | **Perfil ya completo desde octubre 2026.** Por eso el 28 dic entró directo a `/app`; puede editar los 3 campos en `/app/perfil?seccion=editar`. |
+| `evelinparra663@gmail.com` | `google` (`2026-10-01`) | `invitado` *(histórico)* | `Ivi` | `semillas` (`b7bb9917-...`) | `"1"` | `Evelin Parra` | **Perfil ya completo desde octubre 2026** (creada como invitada a las 20:44 y vinculada a las 22:00 antes del fix SG-29). Nota para el equipo: conserva `rol = 'invitado'` histórico pese a `proveedor = 'google'`. |
+| `vargassebas214@gmail.com` | `correo` (`2026-12-28`) | `usuario` | `Huguin` | `embajadores` (`4a69e67c-...`) | `"4"` | `null` / `null` | **Causa confirmada de `Display name: -`:** el registro por correo y el guardado de perfil nunca actualizaban `auth.users.raw_user_meta_data`. |
+| `thedynxmusic0808@gmail.com` | `google` (fila activa `74e9beb9-...`, `2026-12-30`) | `usuario` | `Juancito` | `exploradores` (`4afa01e2-...`) | `"8"` | `Xyro Omen` / `Xyro Omen` | Perfil completo en BD; `Display name` en Supabase Auth seguía con el nombre de Google porque no había sincronización al actualizar `apodo`. |
+
+### 5.2 Causas raíz reales encontradas en código y correcciones aplicadas
+
+1. **Regla incompleta de onboarding (`frontend/src/shared/auth/post-login.ts`):**
+   - *Bug:* `obtenerRutaPostLogin()` solo comprobaba `!grupo_edad_id` y `!apodo`, ignorando `clave_avatar` / `url_avatar` faltantes y apodos por defecto (`"Semillero"`, `"invitado"`) o el correo crudo auto-asignado por `resolver-sesion.ts`.
+   - *Solución:* Se añadieron `esApodoIncompleto(apodo, correo)` y `tieneAvatarSeleccionado(perfil)`. Ahora cualquier cuenta no administradora sin `grupo_edad_id` va a `/onboarding`, y cualquiera sin `apodo` válido o sin avatar seleccionado va a `/onboarding/customize`. En `frontend/src/routes/app.tsx` se reforzó un guard reactivo para que ninguna cuenta incompleta quede atrapada en `/app`, y en `use-customize-page.ts` se precarga el apodo/avatar válido existente cuando aplica.
+2. **Condición de carrera por caché `["me"]` obsoleta (`staleTime: 2 min`):**
+   - *Bug:* `auth.callback.tsx`, `use-login-page.ts` y `providers.tsx` consultaban `["me"]` sin `staleTime: 0` (o con `ensureQueryData`), pudiendo reutilizar el perfil en caché de una sesión anterior del mismo navegador y saltarse `/onboarding` para una cuenta nueva.
+   - *Solución:* Se forzó `staleTime: 0` en los 3 flujos de evaluación post-login/bootstrap y se limpia `queryClient.removeQueries({ queryKey: ["me"] })` al cerrar sesión, cambiar de cuenta o entrar como invitado.
+3. **Contaminación entre sesiones en `localStorage`:**
+   - *Bug:* `onboarding_grupo_edad_id`, `onboarding_grupo_edad_codigo` y `semillas_google_nombre_sugerido` no se limpiaban al cerrar sesión ni al cambiar de cuenta en el mismo navegador.
+   - *Solución:* Se centralizó `sessionStorageApi.clearOnboardingDraft()` (`frontend/src/shared/api/session.ts`) y se invocó en logout (`use-app-layout.ts`, `supabase.ts`), cambio de cuenta (`app.tsx`), inicio de invitado (`use-login-page.ts`), login por correo (`use-login-page.ts`) y callback OAuth (`auth.callback.tsx`).
+4. **Sincronización no bloqueante de `Display name` en Supabase Auth (`backend/src/modules/users/sync-display-name.ts`, `users.routes.ts`):**
+   - *Bug:* Al completar onboarding o editar el apodo en `/app/perfil`, `auth.users.raw_user_meta_data` no se actualizaba (`Display name: -` en cuentas por correo).
+   - *Solución:* En `PATCH /perfil/actualizar` y `POST /perfil/vincular-cuenta`, el backend sincroniza `user_metadata` vía Supabase Auth Admin API haciendo merge con toda la metadata existente (`avatar_url`, `email_verified`, `iss`, `provider_id`, etc.), respaldando `provider_full_name` la primera vez en OAuth, escribiendo `{ full_name, name, display_name, apodo }`, eliminando explícitamente `edad` / `fecha_nacimiento` (`RS-03`) y capturando errores sin bloquear ni devolver `500`.
+5. **Orígenes múltiples y previews (`backend/src/app.ts`, `frontend/src/features/auth/social-login.ts`):**
+   - `CORS_BASE_DOMAIN` ahora acepta dominios base separados por coma (ej. `semillas.pages.dev,semillas-demo.pages.dev`) manteniendo compatibilidad total con un solo dominio.
+   - `esFacebookPermitidoEnOrigen()` permite también subdominios preview `*.<VITE_PUBLIC_SITE_URL>`.
+6. **Pulido visual y accesibilidad (`frontend/src/styles.css`, `app-perfil.css`, `profile-preferences-form.tsx`):**
+   - Se eliminó el doble borde/anillo separado en las tarjetas seleccionadas de Onboarding Paso 1 (`.onboarding-age-card`) y en las opciones de avatar/franja de `/app/perfil?seccion=editar`, sustituyendo `:focus-within` con `outline-offset` por `:has(...:focus-visible)` para conservar accesibilidad con teclado `Tab` sin doble recuadro al hacer clic.
+   - Se añadió `flex-wrap: wrap` a `.profile-form-actions` y textos accesibles `.sr-only` a los 4 interruptores faltantes en *Preferencias* (`RNF-07`).
+
+### 5.3 Matriz de cumplimiento contra `documento_guia_RF_RNF_proyecto_semillas.pdf` (v1.1)
+
+| Código | Requisito (PDF v1.1) | Estado | Archivo / Evidencia |
+| --- | --- | --- | --- |
+| `RF-01` | Acceso como invitado con progreso local | **Cumple** | `use-login-page.ts`, `auth.routes.ts` (`POST /autenticacion/invitado`), Dexie `db.ts` (`invitado:<id>`), `GuestSaveProgressBanner`. |
+| `RF-02` | Inicio de sesión con Google (incl. cancelación, error y vinculación) | **Cumple** | `supabase.helpers.ts` (`iniciarSesionGoogleConCliente`, `vincularGoogleConCliente`), `auth.callback.tsx`, `app.perfil.tsx`, `auth-errors.utils.ts`. |
+| `RF-03` | Inicio de sesión con Facebook (incl. cancelación y error) | **Pendiente externo** | Código listo y verificado (`iniciarSesionFacebookConCliente`, `social-login.ts`, `auth.callback.tsx`); en Meta for Developers la app sigue en modo Desarrollo (solo cuentas agregadas como Desarrollador/Evaluador pueden entrar hasta verificación comercial). |
+| `RF-04` + `RS-03` | Onboarding asigna franja (`5–8`, `9–12`, `13–17`) y **NO almacena edad numérica ni fecha de nacimiento** | **Cumple** | `use-onboarding-page.ts`, `use-customize-page.ts` (solo envía `apodo`, `clave_avatar`, `url_avatar`, `grupo_edad_id`), `users.schemas.ts` (`.strict()`), `sync-display-name.ts` (elimina `edad`/`fecha_nacimiento`), cubierto por tests unitarios. |
+| `RF-05` | Crear y editar perfil (`apodo`, `avatar`, `franja`) desde onboarding y `/app/perfil` | **Cumple** | `onboarding.index.tsx`, `onboarding.customize.tsx`, `app.perfil.tsx`, `profile-edit-form.tsx`, `PATCH /perfil/actualizar`. |
+| `RF-06` | Migración idempotente del progreso invitado al registrarse o entrar en cuenta existente | **Cumple** | `migracion-invitado.ts`, `guest-migration.ts`, `usuario.repository.ts` (`vincularCuenta` transaccional + `fusionarDatosPerfilExistente`), `procesar-sync-push.ts` (idempotencia por `id_evento_cliente`). |
+| `RF-07` | Tres roles (`administrador`, `usuario`, `invitado`) con control de acceso | **Cumple** *(con nota de dato histórico)* | `auth.middleware.ts`, `role.middleware.ts`, `admin-access.ts`, `post-login.ts`. Nota: el registro histórico de `evelinparra663@gmail.com` (oct 2026) conservó `rol = 'invitado'` previo al fix SG-29. |
+| `RS-01` / `RS-02` | Verificación JWT en cada petición protegida + autorización por rol | **Cumple** | `backend/src/shared/middleware/auth.middleware.ts` (`getUser()` por petición), `role.middleware.ts`. |
+| `RS-06` | Validación y saneamiento de entradas (`apodo`, correo, contraseña) | **Cumple** | `auth.schemas.ts` (Zod + checklist fuerte), `users.schemas.ts` (Zod `.strict()`), `profile-edit-form.tsx` (2–20 caracteres), React escapando texto por defecto sin `dangerouslySetInnerHTML` en auth/perfil. |
+| `RS-07` | Propiedad e idempotencia en `sync` | **Cumple** | `sync.repository.ts`, `procesar-sync-push.ts`, `usuario.repository.ts` (`onConflictDoNothing` + `calcularXpEventoFusionado`). |
+| `RS-10` | Secretos fuera del repositorio (`.env.example` limpio) | **Cumple** | `frontend/.env.example` y `backend/.env.example` contienen solo placeholders; `.env`, `.dev.vars` y respaldos están ignorados por Git. |
+| `RNF-06` | Interfaz en español en `auth`, `onboarding` y `perfil` | **Cumple** | Auditoría completa sin textos visibles residuales en inglés en componentes de `auth`, `onboarding` y `perfil`; errores de Supabase traducidos en `auth-errors.utils.ts`. *(La plantilla del correo de confirmación depende de Supabase Dashboard)*. |
+| `RNF-07` | Accesibilidad (labels, `aria-*`, contraste, foco por teclado) | **Cumple** | Labels asociados, `role="alert"`, `aria-invalid`, `aria-live`, `:focus-visible` limpio en tarjetas/inputs, opción de alto contraste y tamaño de texto, y `.sr-only` añadido en los 4 switches faltantes de `profile-preferences-form.tsx`. |
+| `Sec. 5` | Convenciones de nombres (`camelCase`, `PascalCase`, `kebab-case`, `snake_case`, dominio en español) | **Parcial** | El código nuevo/corregido respeta dominio en español y convenciones (`sync-display-name.ts`, `post-login.ts`, SQL `snake_case`); persisten nombres heredados en inglés en algunos componentes antiguos (`AvatarSelector.tsx`, `NicknameField.tsx`, `ProfileEditForm`) fuera del alcance de renombre masivo. |
+| `Sec. 9` | Paleta de marca (`#2E9E5B`, `#F4B740`, `#EE6C4D`, `#123B2C`, `#F7F4EC`) | **Parcial** *(solo diagnóstico)* | `/login` usa Verde Brote `#2E9E5B` y Crema `#F7F4EC`; sin embargo, botones primarios, tabs activos y acentos en `onboarding` y `/app/perfil` usan morado (`#6c3aed` / `#7e57c2` / `#744ac4`). No se rediseñó sin aprobación de producto; queda registrado para decisión del equipo. |
+
+### 5.4 Pasos pendientes fuera del código (configuración externa)
+
+1. **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs:** confirmar que estén registradas exactamente:
+   - `http://localhost:5173/auth/callback`
+   - `http://localhost:5173/restablecer-contrasena`
+   - `https://semillas-demo.pages.dev/auth/callback`
+   - `https://semillas-demo.pages.dev/restablecer-contrasena`
+   - `https://*.semillas-demo.pages.dev/auth/callback`
+   - `https://semillas.pages.dev/auth/callback`
+   - `https://semillas.pages.dev/restablecer-contrasena`
+   - `https://*.semillas.pages.dev/auth/callback`
+2. **Supabase Dashboard → Authentication → Email Templates:** traducir al español los asuntos y cuerpos de *Confirm signup* y *Reset password* (para completar `RNF-06` en el correo saliente).
+3. **Meta for Developers (`app_semillas`):** agregar en *Roles de la app → Evaluadores* a los testers que probarán Facebook Login mientras la app siga en modo Desarrollo (o completar verificación comercial si el responsable del proyecto desea pasarla a modo Público/Live).
+4. **Decisión de diseño (`Sec. 9`):** definir con el equipo si se unifican los acentos morados (`#6c3aed` / `#7e57c2`) de `onboarding` y `/app/perfil` hacia la paleta oficial del PDF (Verde Brote `#2E9E5B`, Dorado Semilla `#F4B740`, Verde Profundo `#123B2C`, Crema `#F7F4EC`).
+5. **Dato histórico opcional (coordinar con DBA / responsable de `Semilla`):** si se desea normalizar la cuenta legacy `evelinparra663@gmail.com` creada en oct 2026 (`proveedor = 'google'`, `rol = 'invitado'`), el responsable puede actualizar su `rol` a `'usuario'` cuando considere oportuno (no modificado por esta auditoría).

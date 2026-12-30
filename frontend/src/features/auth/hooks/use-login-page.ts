@@ -49,6 +49,9 @@ export function useLoginPage({
   const guestMutation = useMutation({
     mutationFn: crearSesionInvitado,
     onSuccess(data) {
+      sessionStorageApi.clearOnboardingDraft();
+      guardarDestinoPostAuth(null);
+      queryClient.removeQueries({ queryKey: ["me"] });
       sessionStorageApi.setGuestUserId(data.autenticacion.valor);
       sessionStorageApi.setGuestToken(data.autenticacion.token);
       navigate({ to: "/onboarding" });
@@ -78,6 +81,7 @@ export function useLoginPage({
   });
 
   const handleEmailSuccess = async () => {
+    sessionStorageApi.clearOnboardingDraft();
     await sincronizarSesionAutenticada();
     try {
       const resultadoMigracion = await ejecutarMigracionCompletaInvitado({
@@ -100,6 +104,7 @@ export function useLoginPage({
     const perfilRespuesta = await queryClient.fetchQuery({
       queryKey: ["me"],
       queryFn: obtenerMiPerfil,
+      staleTime: 0,
     });
     const rutaPostLogin = obtenerRutaPostLogin(perfilRespuesta.perfil, perfilRespuesta.usuario);
     const destino =

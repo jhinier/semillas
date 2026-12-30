@@ -3,6 +3,9 @@ const ACCESS_TOKEN_KEY = "semillas_access_token";
 const GUEST_TOKEN_KEY = "semillas_guest_token";
 const AUTH_USER_ID_KEY = "semillas_auth_user_id";
 const CONFLICTO_MENSAJE_KEY = "semillas_conflicto_vinculacion";
+const ONBOARDING_GRUPO_EDAD_ID_KEY = "onboarding_grupo_edad_id";
+const ONBOARDING_GRUPO_EDAD_CODIGO_KEY = "onboarding_grupo_edad_codigo";
+const GOOGLE_NOMBRE_SUGERIDO_KEY = "semillas_google_nombre_sugerido";
 
 function obtenerAlmacenLocal() {
   if (typeof localStorage === "undefined") return null;
@@ -75,5 +78,12 @@ export const sessionStorageApi = {
 
   clearConflictoMensaje() {
     obtenerAlmacenLocal()?.removeItem(CONFLICTO_MENSAJE_KEY);
+  },
+
+  clearOnboardingDraft() {
+    const almacenamiento = obtenerAlmacenLocal();
+    almacenamiento?.removeItem(ONBOARDING_GRUPO_EDAD_ID_KEY);
+    almacenamiento?.removeItem(ONBOARDING_GRUPO_EDAD_CODIGO_KEY);
+    almacenamiento?.removeItem(GOOGLE_NOMBRE_SUGERIDO_KEY);
   },
 };

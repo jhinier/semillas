@@ -8,8 +8,10 @@ import {
   type ActualizarPerfilDatos,
 } from "@/features/perfil/profile.api";
 import { hasSession } from "@/shared/api/auth-guard";
+import { sessionStorageApi } from "@/shared/api/session";
 import type { GrupoEdad, Perfil } from "@/shared/api/api";
-import { limpiarNombreSugeridoDeGoogle, leerNombreSugeridoDeGoogle } from "@/shared/auth/google-profile";
+import { leerNombreSugeridoDeGoogle } from "@/shared/auth/google-profile";
+import { esApodoIncompleto } from "@/shared/auth/post-login";
 import { esUuidValido, resolverIdGrupoEdad } from "./use-onboarding-page";
 
 export function construirPayloadOnboarding(params: {
@@ -64,6 +66,22 @@ export function useCustomizePage() {
     if (savedCode) setGrupoEdadCodigo(savedCode);
   }, []);
 
+  useEffect(() => {
+    const perfil = meQuery.data?.perfil;
+    const usuario = meQuery.data?.usuario;
+    if (!perfil) return;
+
+    setNickname((actual) => {
+      if (actual.trim().length > 0) return actual;
+      return esApodoIncompleto(perfil.apodo, usuario?.correo) ? actual : perfil.apodo.trim();
+    });
+
+    const avatarNumero = Number(perfil.clave_avatar);
+    if (Number.isInteger(avatarNumero) && avatarNumero >= 1 && avatarNumero <= 10) {
+      setSelectedAvatar(avatarNumero);
+    }
+  }, [meQuery.data?.perfil, meQuery.data?.usuario]);
+
   const actualizarPerfilMutation = useMutation({
     mutationFn: actualizarPerfil,
     async onSuccess(perfilActualizado) {
@@ -78,9 +96,7 @@ export function useCustomizePage() {
             : actual,
       );
       await queryClient.invalidateQueries({ queryKey: ["me"] });
-      limpiarNombreSugeridoDeGoogle();
-      localStorage.removeItem("onboarding_grupo_edad_id");
-      localStorage.removeItem("onboarding_grupo_edad_codigo");
+      sessionStorageApi.clearOnboardingDraft();
       navigate({ to: "/app", replace: true });
     },
   });

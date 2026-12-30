@@ -74,9 +74,13 @@ app.use(
   "*",
   cors({
     origin: (origin, c) => {
-      const baseDomain = c.env.CORS_BASE_DOMAIN.trim().toLowerCase();
+      const baseDomains = String(c.env.CORS_BASE_DOMAIN ?? "")
+        .split(",")
+        .map((domain: string) => domain.trim().toLowerCase())
+        .filter(Boolean);
+      const primaryDomain = baseDomains[0] ?? "semillas.pages.dev";
 
-      if (!origin) return `https://${baseDomain}`;
+      if (!origin) return `https://${primaryDomain}`;
 
       const esDesarrollo = c.env.APP_ENV !== "production";
       const esLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
@@ -87,7 +91,9 @@ app.use(
         const hostname = url.hostname.toLowerCase();
         const allowed =
           url.protocol === "https:" &&
-          (hostname === baseDomain || hostname.endsWith(`.${baseDomain}`));
+          baseDomains.some(
+            (baseDomain: string) => hostname === baseDomain || hostname.endsWith(`.${baseDomain}`)
+          );
         return allowed ? origin : "";
       } catch {
         return "";

@@ -39,7 +39,8 @@ export function esFacebookPermitidoEnOrigen(origin: string) {
       url.hostname === "semillas.pages.dev" ||
       url.hostname.endsWith(".semillas.pages.dev") ||
       url.hostname === "semillas.org" ||
-      (hostConfigurado !== null && url.hostname === hostConfigurado);
+      (hostConfigurado !== null &&
+        (url.hostname === hostConfigurado || url.hostname.endsWith(`.${hostConfigurado}`)));
 
     return origenPermitido && import.meta.env.VITE_AUTH_FACEBOOK_ENABLED !== "false";
   } catch {

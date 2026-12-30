@@ -11,18 +11,40 @@ import { crearUsuarioRepository } from "./usuario.repository";
 import { crearCasoObtenerPerfil } from "./casos-uso/obtener-perfil";
 import { crearCasoActualizarPerfil } from "./casos-uso/actualizar-perfil";
 import { crearCasoVincularCuenta } from "./casos-uso/vincular-cuenta";
+import {
+  esApodoSincronizable,
+  sincronizarDisplayNameSupabase,
+  type ClienteAuthAdminSupabase,
+} from "./sync-display-name";
+import { createSupabaseAdmin } from "../../db/client";
 import type { ModuloDependencias } from "../../shared/types/modulo";
+
+type DependenciasUsuarios = ModuloDependencias & {
+  sincronizarDisplayName?: typeof sincronizarDisplayNameSupabase;
+};
 
 export function crearModuloUsuarios({
   db,
-  authMiddleware: middlewareAutenticacion = authMiddleware
-}: ModuloDependencias = {}) {
+  authMiddleware: middlewareAutenticacion = authMiddleware,
+  sincronizarDisplayName = sincronizarDisplayNameSupabase
+}: DependenciasUsuarios = {}) {
   const usersRoutes = new Hono<AppBindings>();
 
   function obtenerRepositorio(c: Context<AppBindings>) {
     const cliente = db ?? c.get("drizzle");
     if (!cliente) throw new Error("Cliente Drizzle no disponible");
     return crearUsuarioRepository(cliente);
+  }
+
+  function obtenerSupabaseAdminOpcional(c: Context<AppBindings>): ClienteAuthAdminSupabase | null {
+    const existente = c.get("db");
+    if (existente?.auth?.admin) {
+      return existente as unknown as ClienteAuthAdminSupabase;
+    }
+    if (c.env?.SUPABASE_URL && c.env?.SUPABASE_SERVICE_ROLE_KEY) {
+      return createSupabaseAdmin(c.env) as unknown as ClienteAuthAdminSupabase;
+    }
+    return null;
   }
 
   usersRoutes.use("*", middlewareAutenticacion);
@@ -66,6 +88,15 @@ export function crearModuloUsuarios({
       const actualizarPerfil = crearCasoActualizarPerfil({ usuarios });
       const data = await actualizarPerfil(user.id, body);
 
+      const authSessionUser = c.get("authSessionUser");
+      if (body.apodo && user.provider !== "invitado" && authSessionUser?.id) {
+        await sincronizarDisplayName({
+          supabaseAdmin: obtenerSupabaseAdminOpcional(c),
+          idExterno: authSessionUser.id,
+          apodo: data.apodo
+        });
+      }
+
       return responderExito(
         serializarPerfil({
           id: data.id,
@@ -87,6 +118,14 @@ export function crearModuloUsuarios({
     const usuarios = obtenerRepositorio(c);
     const vincularCuenta = crearCasoVincularCuenta({ usuarios });
     const resultado = await vincularCuenta(user, authSessionUser);
+
+    if (authSessionUser?.id && esApodoSincronizable(resultado.perfil?.apodo)) {
+      await sincronizarDisplayName({
+        supabaseAdmin: obtenerSupabaseAdminOpcional(c),
+        idExterno: authSessionUser.id,
+        apodo: resultado.perfil.apodo
+      });
+    }
 
     return responderExito({
       vinculada: true,

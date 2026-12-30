@@ -91,6 +91,8 @@ export function useAppLayout() {
           sessionStorageApi.clearAccessToken();
           sessionStorageApi.clearAuthUserId();
           sessionStorageApi.clearGuestSession();
+          sessionStorageApi.clearOnboardingDraft();
+          queryClient.removeQueries({ queryKey: ["me"] });
         },
         navegarLogin: () =>
           navigate({

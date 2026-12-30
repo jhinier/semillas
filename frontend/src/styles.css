@@ -593,14 +593,28 @@ html[data-semillas-text-size="grande"] { font-size: clamp(16px, 1.45vw + 11px, 1
 }
 
 .onboarding-age-card:focus-within {
-  outline: 3px solid color-mix(in srgb, var(--age-accent) 28%, transparent);
-  outline-offset: 3px;
+  outline: none;
+}
+
+.onboarding-age-card:has(.onboarding-age-card__radio:focus-visible) {
+  border-color: var(--age-border);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--age-accent) 24%, transparent),
+    0 14px 28px rgba(15, 23, 42, 0.08);
 }
 
 .onboarding-age-card.is-selected {
   border-color: var(--age-border);
   background: var(--age-soft);
-  box-shadow: 0 18px 38px color-mix(in srgb, var(--age-accent) 18%, transparent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--age-accent) 16%, transparent),
+    0 16px 32px color-mix(in srgb, var(--age-accent) 18%, transparent);
+}
+
+.onboarding-age-card.is-selected:has(.onboarding-age-card__radio:focus-visible) {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--age-accent) 26%, transparent),
+    0 16px 32px color-mix(in srgb, var(--age-accent) 18%, transparent);
 }
 
 .onboarding-age-card__radio {

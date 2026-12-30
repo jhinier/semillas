@@ -51,4 +51,36 @@ describe("app", () => {
       }
     });
   });
+
+  it("permite múltiples dominios base separados por coma en CORS_BASE_DOMAIN", async () => {
+    const prodEnv: AppBindings["Bindings"] = {
+      ...env,
+      APP_ENV: "production",
+      CORS_BASE_DOMAIN: "semillas.pages.dev,semillas-demo.pages.dev"
+    };
+
+    const resProd = await app.fetch(
+      new Request("http://localhost/health", {
+        headers: { Origin: "https://semillas.pages.dev" }
+      }),
+      prodEnv
+    );
+    expect(resProd.headers.get("access-control-allow-origin")).toBe("https://semillas.pages.dev");
+
+    const resDemo = await app.fetch(
+      new Request("http://localhost/health", {
+        headers: { Origin: "https://semillas-demo.pages.dev" }
+      }),
+      prodEnv
+    );
+    expect(resDemo.headers.get("access-control-allow-origin")).toBe("https://semillas-demo.pages.dev");
+
+    const resBloqueado = await app.fetch(
+      new Request("http://localhost/health", {
+        headers: { Origin: "https://malicioso.example.com" }
+      }),
+      prodEnv
+    );
+    expect(resBloqueado.headers.get("access-control-allow-origin")).toBeNull();
+  });
 });

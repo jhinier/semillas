@@ -43,4 +43,35 @@ describe("ejecutarCierreSesionSeguro (logout sin 401 ni redirección OAuth)", ()
       false,
     );
   });
+
+  it("limpia todas las claves de borrador de onboarding para evitar contaminación entre cuentas", async () => {
+    const { sessionStorageApi } = await import("@/shared/api/session");
+    const storage = new Map<string, string>([
+      ["onboarding_grupo_edad_id", "grupo-1"],
+      ["onboarding_grupo_edad_codigo", "exploradores"],
+      ["semillas_google_nombre_sugerido", "Nombre Anterior"],
+      ["otra_clave_no_relacionada", "conservar"],
+    ]);
+
+    Object.defineProperty(globalThis, "localStorage", {
+      value: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          storage.set(key, value);
+        },
+        removeItem: (key: string) => {
+          storage.delete(key);
+        },
+        clear: () => storage.clear(),
+      },
+      configurable: true,
+    });
+
+    sessionStorageApi.clearOnboardingDraft();
+
+    expect(storage.has("onboarding_grupo_edad_id")).toBe(false);
+    expect(storage.has("onboarding_grupo_edad_codigo")).toBe(false);
+    expect(storage.has("semillas_google_nombre_sugerido")).toBe(false);
+    expect(storage.get("otra_clave_no_relacionada")).toBe("conservar");
+  });
 });

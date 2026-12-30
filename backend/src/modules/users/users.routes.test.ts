@@ -117,4 +117,80 @@ describe("users.routes", () => {
       tokenInvitadoHash: null
     });
   });
+
+  it("actualiza el perfil y sincroniza Display name en Supabase Auth sin bloquear el guardado si falla Admin API", async () => {
+    const syncCalls: Array<{ idExterno: string | null | undefined; apodo: string | null | undefined }> = [];
+
+    const dbMock = {
+      update() {
+        return {
+          set() {
+            return {
+              where() {
+                return {
+                  returning: async () => [
+                    {
+                      id: "perfil-2",
+                      usuarioId: "usuario-correo",
+                      apodo: "Huguin",
+                      grupoEdadId: "4a69e67c-4fd3-4263-8f30-58416f323870",
+                      urlAvatar: null,
+                      claveAvatar: "4",
+                      prefiereAudio: true,
+                      tamanoTextoPreferido: "mediano"
+                    }
+                  ]
+                };
+              }
+            };
+          }
+        };
+      }
+    } as unknown as DbClient;
+
+    const authMiddlewareStub = createMiddleware<AppBindings>(async (c, next) => {
+      c.set("user", {
+        id: "usuario-correo",
+        role: "usuario",
+        displayName: "vargassebas214@gmail.com",
+        email: "vargassebas214@gmail.com",
+        provider: "correo"
+      });
+      c.set("authSessionUser", {
+        id: "auth-correo-1",
+        displayName: "vargassebas214@gmail.com",
+        email: "vargassebas214@gmail.com",
+        provider: "correo"
+      });
+      await next();
+    });
+
+    const app = crearModuloUsuarios({
+      db: dbMock,
+      authMiddleware: authMiddlewareStub,
+      sincronizarDisplayName: async (params) => {
+        syncCalls.push({ idExterno: params.idExterno, apodo: params.apodo });
+        return { sincronizado: false, motivo: "error" };
+      }
+    });
+
+    const response = await app.fetch(
+      new Request("http://localhost/actualizar", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          apodo: "Huguin",
+          clave_avatar: "4",
+          url_avatar: null,
+          grupo_edad_id: "4a69e67c-4fd3-4263-8f30-58416f323870"
+        })
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { exito: true; datos: { apodo: string; clave_avatar: string } };
+    expect(body.datos.apodo).toBe("Huguin");
+    expect(body.datos.clave_avatar).toBe("4");
+    expect(syncCalls).toEqual([{ idExterno: "auth-correo-1", apodo: "Huguin" }]);
+  });
 });
