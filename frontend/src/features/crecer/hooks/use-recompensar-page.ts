@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { obtenerTema, obtenerPasos, obtenerActividades, obtenerUrlPortadaTema } from "@/features/themes/themes.api";
+import { obtenerMiPerfil } from "@/features/perfil/profile.api";
 import { playSound } from "@/lib/audio";
 import { registrarEventosCrecer } from "../services/crecer-progress";
 import { completarTema as registrarTemaCompletado } from "../services/recompensar-progress";
@@ -10,6 +11,12 @@ interface UseRecompensarPageOptions {
 
 export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
   const queryClient = useQueryClient();
+
+  const meQuery = useQuery({
+    queryKey: ["me"],
+    queryFn: obtenerMiPerfil,
+  });
+  const grupoEdadId = meQuery.data?.perfil?.grupo_edad_id ?? undefined;
 
   const themeQuery = useQuery({
     queryKey: ["theme", themeId],
@@ -26,14 +33,14 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
   });
 
   const stepsQuery = useQuery({
-    queryKey: ["theme", temaDbId, "steps"],
-    queryFn: () => obtenerPasos(temaDbId!),
+    queryKey: ["theme", temaDbId, "steps", grupoEdadId],
+    queryFn: () => obtenerPasos(temaDbId!, grupoEdadId),
     enabled: !!temaDbId,
   });
 
   const activitiesQuery = useQuery({
-    queryKey: ["theme", temaDbId, "activities"],
-    queryFn: () => obtenerActividades(temaDbId!),
+    queryKey: ["theme", temaDbId, "activities", grupoEdadId],
+    queryFn: () => obtenerActividades(temaDbId!, grupoEdadId),
     enabled: !!temaDbId,
   });
 
@@ -50,10 +57,14 @@ export function useRecompensarPage({ themeId }: UseRecompensarPageOptions) {
 
   const eventMutation = useMutation({
     mutationFn: registrarEventosCrecer,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["progress"] });
-      queryClient.invalidateQueries({ queryKey: ["gamificacion"] });
-      queryClient.invalidateQueries({ queryKey: ["sync"] });
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["progress"] }),
+        queryClient.invalidateQueries({ queryKey: ["gamification"] }),
+        queryClient.invalidateQueries({ queryKey: ["gamificacion"] }),
+        queryClient.invalidateQueries({ queryKey: ["temas"] }),
+        queryClient.invalidateQueries({ queryKey: ["sync"] }),
+      ]);
     },
   });
 

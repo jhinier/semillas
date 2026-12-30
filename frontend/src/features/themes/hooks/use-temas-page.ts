@@ -45,14 +45,15 @@ export function useTemasPage({ searchSenda }: UseTemasPageOptions = {}) {
     if (!temasApi) return [];
     return temasApi.map((t) => {
       const progresoActual = progressApi?.progresos_tema?.find((p) => p.tema_id === t.id);
-      const porcentaje = progresoActual ? progresoActual.porcentaje : 0;
+      const porcentaje = progresoActual ? Number(progresoActual.porcentaje ?? 0) : 0;
+      const mapeado = mapearTema(t, porcentaje, progresoActual?.estado ?? null);
       return {
-        ...mapearTema(t, porcentaje),
+        ...mapeado,
         favorito: favoritosLocales[t.slug] ?? false,
         progresoTema: progresoActual
           ? {
               estado: progresoActual.estado,
-              porcentaje: progresoActual.porcentaje,
+              porcentaje: mapeado.progreso,
               ultimoPasoId: progresoActual.ultimo_paso_id,
             }
           : null,

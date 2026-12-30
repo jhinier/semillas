@@ -331,6 +331,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
 
     async aplicarRespuestaActividad(usuarioId, actividadId, temaId, correcta) {
       const ahora = new Date();
+      const ahoraIso = ahora.toISOString();
       await db
         .insert(schema.progresoActividadUsuario)
         .values({
@@ -349,7 +350,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
             mejorPuntaje: sql`greatest(${schema.progresoActividadUsuario.mejorPuntaje}, ${correcta ? 100 : 0})`,
             completado: sql`${schema.progresoActividadUsuario.completado} or ${correcta}`,
             completadoEn: correcta
-              ? sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahora})`
+              ? sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahoraIso}::timestamptz)`
               : sql`${schema.progresoActividadUsuario.completadoEn}`,
             actualizadoEn: ahora,
           },
@@ -393,6 +394,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
 
     async aplicarActividadCompletada(usuarioId, actividadId, temaId) {
       const ahora = new Date();
+      const ahoraIso = ahora.toISOString();
       await db
         .insert(schema.progresoActividadUsuario)
         .values({
@@ -410,7 +412,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
             intentos: sql`${schema.progresoActividadUsuario.intentos} + 1`,
             mejorPuntaje: sql`greatest(${schema.progresoActividadUsuario.mejorPuntaje}, 100)`,
             completado: true,
-            completadoEn: sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahora})`,
+            completadoEn: sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahoraIso}::timestamptz)`,
             actualizadoEn: ahora,
           },
         });
@@ -479,7 +481,20 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
         .limit(1);
       if (!tema) return null;
 
-      const [conteos] = await db
+      const [perfilUsuario] = await db
+        .select({ grupoEdadId: schema.perfil.grupoEdadId })
+        .from(schema.perfil)
+        .where(eq(schema.perfil.usuarioId, usuarioId))
+        .limit(1);
+
+      const filtroActividades = perfilUsuario?.grupoEdadId
+        ? and(
+            eq(schema.actividad.temaId, temaId),
+            eq(schema.actividad.grupoEdadId, perfilUsuario.grupoEdadId),
+          )
+        : eq(schema.actividad.temaId, temaId);
+
+      let [conteos] = await db
         .select({
           total: sql<number>`count(${schema.actividad.id})::int`,
           completadas: sql<number>`count(${schema.progresoActividadUsuario.actividadId}) filter (where ${schema.progresoActividadUsuario.completado} = true)::int`,
@@ -492,7 +507,26 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
             eq(schema.progresoActividadUsuario.usuarioId, usuarioId),
           ),
         )
-        .where(eq(schema.actividad.temaId, temaId));
+        .where(filtroActividades);
+
+      // Si el tema no tiene actividades específicas para la franja del usuario,
+      // evaluamos el conjunto general del tema como fallback.
+      if (perfilUsuario?.grupoEdadId && Number(conteos?.total ?? 0) === 0) {
+        [conteos] = await db
+          .select({
+            total: sql<number>`count(${schema.actividad.id})::int`,
+            completadas: sql<number>`count(${schema.progresoActividadUsuario.actividadId}) filter (where ${schema.progresoActividadUsuario.completado} = true)::int`,
+          })
+          .from(schema.actividad)
+          .leftJoin(
+            schema.progresoActividadUsuario,
+            and(
+              eq(schema.progresoActividadUsuario.actividadId, schema.actividad.id),
+              eq(schema.progresoActividadUsuario.usuarioId, usuarioId),
+            ),
+          )
+          .where(eq(schema.actividad.temaId, temaId));
+      }
 
       const total = Number(conteos?.total ?? 0);
       const completadas = Number(conteos?.completadas ?? 0);
@@ -503,6 +537,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
 
     async marcarTemaCompletado(usuarioId, temaId) {
       const ahora = new Date();
+      const ahoraIso = ahora.toISOString();
       await db
         .insert(schema.progresoTemaUsuario)
         .values({
@@ -519,7 +554,7 @@ export function crearSyncRepository({ db }: Dependencias): SyncRepository {
           set: {
             estado: "completado",
             porcentaje: 100,
-            completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`,
+            completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahoraIso}::timestamptz)`,
             actualizadoEn: ahora,
           },
         });

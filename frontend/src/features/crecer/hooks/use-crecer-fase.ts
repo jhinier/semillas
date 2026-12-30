@@ -22,6 +22,7 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
     queryKey: ["me"],
     queryFn: obtenerMiPerfil,
   });
+  const grupoEdadId = meQuery.data?.perfil?.grupo_edad_id ?? undefined;
 
   const themeQuery = useQuery({
     queryKey: ["theme", themeId],
@@ -30,14 +31,14 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
   const temaDbId = themeQuery.data?.id;
 
   const stepsQuery = useQuery({
-    queryKey: ["theme", temaDbId, "steps"],
-    queryFn: () => obtenerPasos(temaDbId!),
+    queryKey: ["theme", temaDbId, "steps", grupoEdadId],
+    queryFn: () => obtenerPasos(temaDbId!, grupoEdadId),
     enabled: !!temaDbId && meQuery.isSuccess,
   });
 
   const activitiesQuery = useQuery({
-    queryKey: ["theme", temaDbId, "activities"],
-    queryFn: () => obtenerActividades(temaDbId!),
+    queryKey: ["theme", temaDbId, "activities", grupoEdadId],
+    queryFn: () => obtenerActividades(temaDbId!, grupoEdadId),
     enabled: !!temaDbId && meQuery.isSuccess,
   });
 
@@ -65,9 +66,13 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
   const isError =
     meQuery.isError || themeQuery.isError || stepsQuery.isError || activitiesQuery.isError;
 
-  const invalidarProgreso = () => {
-    queryClient.invalidateQueries({ queryKey: ["progress"] });
-    queryClient.invalidateQueries({ queryKey: ["sync"] });
+  const invalidarProgreso = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["progress"] }),
+      queryClient.invalidateQueries({ queryKey: ["gamification"] }),
+      queryClient.invalidateQueries({ queryKey: ["temas"] }),
+      queryClient.invalidateQueries({ queryKey: ["sync"] }),
+    ]);
   };
 
   const inicioMutation = useMutation({
@@ -85,9 +90,12 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
       isLoading ||
       isError ||
       !temaDbId ||
-      !pasoActual?.id ||
       eventSentRef.current
     ) {
+      return;
+    }
+
+    if (!pasoActual?.id && pasoCodigo !== "conectar") {
       return;
     }
 
@@ -104,14 +112,20 @@ export function useCrecerFase({ themeId, pasoCodigo }: UseCrecerFaseOptions) {
             },
           ]
         : []),
-      {
-        evento_id_cliente: crypto.randomUUID(),
-        tipo_evento: "bloque_iniciado",
-        tema_id: temaDbId,
-        paso_id: pasoActual.id,
-        ocurrido_en_cliente: ocurridoEn,
-      },
+      ...(pasoActual?.id
+        ? [
+            {
+              evento_id_cliente: crypto.randomUUID(),
+              tipo_evento: "bloque_iniciado" as const,
+              tema_id: temaDbId,
+              paso_id: pasoActual.id,
+              ocurrido_en_cliente: ocurridoEn,
+            },
+          ]
+        : []),
     ];
+
+    if (eventos.length === 0) return;
 
     // El inicio de fase no debe bloquear la acción de continuar.
     inicioMutation.mutate(eventos);

@@ -60,7 +60,7 @@ export function serializarProgresoTemaSincronizacion(fila: FilaProgresoTemaSincr
     usuario_id: fila.usuarioId,
     tema_id: fila.temaId,
     estado: fila.estado,
-    porcentaje: fila.porcentaje,
+    porcentaje: Number(fila.porcentaje ?? 0),
     iniciado_en: fila.iniciadoEn ? fila.iniciadoEn.toISOString() : null,
     completado_en: fila.completadoEn ? fila.completadoEn.toISOString() : null,
     ultimo_paso_id: fila.ultimoPasoId,
@@ -72,9 +72,9 @@ export function serializarProgresoActividadSincronizacion(fila: FilaProgresoActi
   return {
     usuario_id: fila.usuarioId,
     actividad_id: fila.actividadId,
-    intentos: fila.intentos,
-    mejor_puntaje: fila.mejorPuntaje,
-    completado: fila.completado,
+    intentos: Number(fila.intentos ?? 0),
+    mejor_puntaje: Number(fila.mejorPuntaje ?? 0),
+    completado: Boolean(fila.completado),
     completado_en: fila.completadoEn ? fila.completadoEn.toISOString() : null,
     actualizado_en: fila.actualizadoEn.toISOString()
   };

@@ -31,7 +31,7 @@ export function serializarProgresoTema(fila: FilaProgresoTema) {
     usuario_id: fila.usuario_id,
     tema_id: fila.tema_id,
     estado: fila.estado,
-    porcentaje: fila.porcentaje,
+    porcentaje: Number(fila.porcentaje ?? 0),
     iniciado_en: fila.iniciado_en,
     completado_en: fila.completado_en,
     ultimo_paso_id: fila.ultimo_paso_id,
@@ -43,9 +43,9 @@ export function serializarProgresoActividad(fila: FilaProgresoActividad) {
   return {
     usuario_id: fila.usuario_id,
     actividad_id: fila.actividad_id,
-    intentos: fila.intentos,
-    mejor_puntaje: fila.mejor_puntaje,
-    completado: fila.completado,
+    intentos: Number(fila.intentos ?? 0),
+    mejor_puntaje: Number(fila.mejor_puntaje ?? 0),
+    completado: Boolean(fila.completado),
     completado_en: fila.completado_en,
     actualizado_en: fila.actualizado_en
   };

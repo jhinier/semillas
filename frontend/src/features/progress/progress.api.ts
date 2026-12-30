@@ -28,7 +28,7 @@ export type ProgresoResumen = {
  */
 export async function enviarEventosProgreso(eventos: EventoProgreso[]) {
   let procesados = 0;
-  let ultimoError: string | undefined;
+  let primerError: Error | null = null;
   const logrosGanados: Array<{
     id: string;
     nombre: string;
@@ -64,13 +64,21 @@ export async function enviarEventosProgreso(eventos: EventoProgreso[]) {
           logrosGanados.push(...resp.logros_ganados);
         }
       }
-    } catch (err: any) {
-      console.error("[Frontend] Error enviando evento de progreso:", err);
-      ultimoError = err.message;
+    } catch (err: unknown) {
+      if (import.meta.env.DEV) {
+        console.error("[Frontend] Error enviando evento de progreso:", err);
+      }
+      if (!primerError) {
+        primerError = err instanceof Error ? err : new Error("No se pudo registrar el progreso.");
+      }
     }
   }
 
-  return { procesados, error: ultimoError, logros_ganados: logrosGanados };
+  if (primerError) {
+    throw primerError;
+  }
+
+  return { procesados, error: undefined, logros_ganados: logrosGanados };
 }
 
 export type RegistrarEventoProgresoBody = {
@@ -127,19 +135,23 @@ export async function obtenerMiProgreso(): Promise<ProgresoResumen> {
 
 export function normalizarProgresoResumen(respuesta: Awaited<ReturnType<typeof obtenerMiProgresoConFallbackOffline>>): ProgresoResumen {
   return {
-    progresos_tema: respuesta.progresos_tema.map((progreso) => ({
-      tema_id: progreso.tema_id,
-      estado: progreso.estado === "completado" ? "completado" : "en_progreso",
-      porcentaje: progreso.porcentaje,
-      iniciado_en: progreso.iniciado_en,
-      completado_en: progreso.completado_en,
-      ultimo_paso_id: progreso.ultimo_paso_id,
-    })),
+    progresos_tema: respuesta.progresos_tema.map((progreso) => {
+      const completado = progreso.estado === "completado";
+      const porcentajeNumerico = Number(progreso.porcentaje ?? 0);
+      return {
+        tema_id: progreso.tema_id,
+        estado: completado ? "completado" : "en_progreso",
+        porcentaje: completado ? 100 : Number.isFinite(porcentajeNumerico) ? porcentajeNumerico : 0,
+        iniciado_en: progreso.iniciado_en,
+        completado_en: progreso.completado_en,
+        ultimo_paso_id: progreso.ultimo_paso_id,
+      };
+    }),
     progresos_actividad: respuesta.progresos_actividad.map((progreso) => ({
       actividad_id: progreso.actividad_id,
-      intentos: progreso.intentos,
-      mejor_puntaje: progreso.mejor_puntaje,
-      completado: progreso.completado,
+      intentos: Number(progreso.intentos ?? 0),
+      mejor_puntaje: Number(progreso.mejor_puntaje ?? 0),
+      completado: Boolean(progreso.completado),
     })),
   };
 }

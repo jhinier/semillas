@@ -207,3 +207,57 @@ Para que las redirecciones funcionen sin bloqueos en local y producción, asegú
 3. **Meta for Developers (`app_semillas`):** agregar en *Roles de la app → Evaluadores* a los testers que probarán Facebook Login mientras la app siga en modo Desarrollo (o completar verificación comercial si el responsable del proyecto desea pasarla a modo Público/Live).
 4. **Decisión de diseño (`Sec. 9`):** definir con el equipo si se unifican los acentos morados (`#6c3aed` / `#7e57c2`) de `onboarding` y `/app/perfil` hacia la paleta oficial del PDF (Verde Brote `#2E9E5B`, Dorado Semilla `#F4B740`, Verde Profundo `#123B2C`, Crema `#F7F4EC`).
 5. **Dato histórico opcional (coordinar con DBA / responsable de `Semilla`):** si se desea normalizar la cuenta legacy `evelinparra663@gmail.com` creada en oct 2026 (`proveedor = 'google'`, `rol = 'invitado'`), el responsable puede actualizar su `rol` a `'usuario'` cuando considere oportuno (no modificado por esta auditoría).
+
+---
+
+## 6. Diagnóstico y corrección de completitud de temas (`83%` y `0%`) y errores CSP en `semillas-demo.pages.dev` (30 dic 2026)
+
+### 6.1 Causa raíz exacta (verificada con `SELECT` y `EXPLAIN` de solo lectura en `Semilla`)
+
+1. **Bug crítico en Drizzle `sql\`...\`` con objetos `Date` crudos (`ERR_INVALID_ARG_TYPE` → HTTP 500 en `tema_completado` y `/sync/push`):**
+   - En `backend/src/modules/progress/progress.repository.ts` (líneas 25 y 179) y `backend/src/modules/sync/sync.repository.ts` (líneas 352, 413 y 522), se interpolaba un `Date` de JavaScript (`${ahora}`) dentro de plantillas `sql\`coalesce(..., ${ahora})\``.
+   - Drizzle solo convierte `Date` a string ISO en columnas tipadas de `.values()`/`.set()`, **no** dentro de `sql\`...\``. Al llegar el objeto `Date` crudo a `postgres.js`, PostgreSQL/driver abortaba siempre con:
+     `TypeError [ERR_INVALID_ARG_TYPE]: The "string" argument must be of type string or an instance of Buffer or ArrayBuffer. Received an instance of Date`.
+   - **Por qué *"El Amor de Dios"* quedó atascado en `83%` (`Michael`, invitado):** los pasos 1–5 (`bloque_completado`, 5/6 = `83%`) no ejecutaban la rama `porcentaje >= 100`. Al llegar al paso 6 (**Recompensar**), `POST /progreso/eventos` (`tema_completado`) insertaba en `evento_progreso` (+150 XP) y luego **fallaba con HTTP 500** dentro de `actualizarProgresoTema100()`, congelando `progreso_tema_usuario` en `estado = 'en_progreso'`, `porcentaje = 83.00`, `completado_en = null` y abortando la evaluación de insignias.
+   - **Por qué *"Jesús enseña con parábolas"* quedó en `0%`:**
+     - Diagnóstico de datos en `Semilla` (solo lectura): de los 7 temas publicados, **2 temas tienen `0` filas en `paso_tema`** (*"Jesús enseña con parábolas"* `fc54e07e-...` y *"Los frutos del Espíritu"* `94744a93-...`), con sus 4 actividades sin `paso_id` (`null`).
+     - En consecuencia, los pasos 1–5 no generaban eventos `bloque_completado`, los eventos `actividad_completada` no creaban filas en `progreso_actividad_usuario`/`progreso_tema_usuario`, y al finalizar en Recompensar (`tema_completado`), `actualizarProgresoTema100()` fallaba con el mismo HTTP 500, dejando **cero filas** en `progreso_tema_usuario` (`0%`).
+2. **Error silencioso en frontend (`frontend/src/features/progress/progress.api.ts`):**
+   - `enviarEventosProgreso()` capturaba cualquier excepción HTTP 500 en un `catch` y devolvía `{ procesados: 0, error: ... }` sin relanzar el error. Eso impedía el fallback a IndexedDB/Dexie y hacía que `useRecompensarPage` marcara `isSuccess: true` ("Progreso guardado") aun cuando el backend devolvía 500.
+3. **Invalidación incorrecta de caché y falta de filtro por franja en fases CRECER:**
+   - `use-recompensar-page.ts` invalidaba `["gamificacion"]` en lugar de `["gamification"]` (usado por `app.tsx` y `app.perfil.tsx`), no esperaba la invalidación ni invalidaba `["temas"]`.
+   - `use-crecer-fase.ts` no enviaba `grupo_edad_id` a `obtenerPasos()` / `obtenerActividades()`, mezclando actividades de las 3 franjas, y omitía `tema_iniciado` cuando un tema no tenía filas en `paso_tema`.
+   - En `/sync/push` (`sync.repository.ts`), `validarTemaCompletable()` contaba las actividades de **todas** las franjas (ej. 7 en *El Amor de Dios*) en lugar de filtrar por el `grupo_edad_id` del usuario.
+4. **Errores CSP en `semillas-demo.pages.dev`:**
+   - **`script-src 'self'` bloqueando `eval` en `index-*.js`:** en `frontend/src/main.tsx`, `z.config({ jitless: true })` estaba después de los `import` estáticos (hoisted). Al importarse rutas y esquemas Zod (`z.object(...)`) antes de ejecutar la línea 18, Zod v4 disparaba su chequeo JIT `Function("")`.
+   - **`script-src-elem` inline (`sandbox eval code:1059:689`):** `frontend/dist/index.html` no contiene ningún `<script>` inline; ese aviso proviene de una extensión instalada en el navegador Firefox (se mantiene `script-src 'self'` estricto sin abrir `'unsafe-inline'` ni `'unsafe-eval'`).
+   - **Hallazgo adicional en `_headers`:** faltaba `media-src` explícito (heredando `default-src 'self'`), lo que podía bloquear audios/videos firmados de Supabase Storage; se agregó `media-src 'self' data: blob: https:;`.
+
+### 6.2 Correcciones aplicadas
+
+- **`backend/src/modules/progress/progress.repository.ts` y `backend/src/modules/sync/sync.repository.ts`:** sustituidos todos los `${ahora}` en `sql\`coalesce(..., ...)\`` por `${ahoraIso}::timestamptz` (verificado con `EXPLAIN` real sobre Postgres), añadido upsert de `progreso_actividad_usuario` y `progreso_tema_usuario` en `actividad_completada` y `tema_iniciado`, recuperación automática de `100%` + logros al reintentar `tema_completado` idempotente, y filtrado por `grupo_edad_id` del usuario en `validarTemaCompletable()`.
+- **`backend/src/shared/serializers/progreso.serializer.ts` y `backend/src/modules/sync/sync.serializer.ts`:** coerción numérica explícita (`Number(fila.porcentaje)`, `Number(fila.mejor_puntaje)`) para campos `numeric` de PostgreSQL.
+- **`frontend/src/shared/config/zod-init.ts` y `frontend/src/main.tsx`:** `z.config({ jitless: true })` importado como línea 1 antes de cualquier esquema Zod, eliminando el bloqueo CSP de `Function("")` en producción.
+- **`frontend/public/_headers`:** añadido `media-src 'self' data: blob: https:;` manteniendo `script-src 'self'` estricto y `connect-src` habilitado para `api-semillas-demo`, `api.semillas.org` y `*.supabase.co`.
+- **`frontend/src/features/progress/progress.api.ts`, `use-recompensar-page.ts`, `use-crecer-fase.ts`, `use-temas-page.ts`, `temas-favorites.utils.ts`:** propagación real de errores HTTP en `enviarEventosProgreso()`, normalización numérica de porcentajes y estado `"completado"` → `100%` (`"completada"`), invalidación completa (`["progress"]`, `["gamification"]`, `["temas"]`, `["sync"]`), envío de `grupo_edad_id` en fases CRECER y emisión de `tema_iniciado` incluso en temas sin filas en `paso_tema`.
+
+### 6.3 Hallazgos reportados fuera del alcance de edición (solo diagnóstico)
+
+- **Datos en BD `PRODUCTION` (M6 CMS / contenido):** los temas publicados *"Jesús enseña con parábolas"* (`fc54e07e-...`) y *"Los frutos del Espíritu"* (`94744a93-...`) tienen `0` registros en `paso_tema` y sus actividades tienen `paso_id = null`. Con el fix actual ya pueden completarse al `100%` y sumar XP, pero conviene cargar sus 6 pasos CRECER desde el CMS para que muestren textos/versículos en cada fase.
+- **M10 Social/Clubes (`backend/src/modules/clubs/clubs.repository.ts`, líneas 468–469):** `calcularProgresoReto` interpola `reto.fechaInicio` y `reto.fechaFin` dentro de `sql\`...\``; si llegan como instancias `Date`, pueden disparar el mismo `ERR_INVALID_ARG_TYPE` (no modificado aquí por pertenecer a M10; reportar al grupo de Clubes).
+
+### 6.4 Comandos exactos para redesplegar Demo en Cloudflare (Worker + Pages)
+
+```bash
+# 1. Redesplegar Worker API demo (CORS_BASE_DOMAIN = semillas-demo.pages.dev)
+bunx wrangler deploy -c backend/.tmp/wrangler.demo.toml
+
+# 2. Compilar Frontend apuntando al Worker demo (sin alterar frontend/.env local)
+VITE_API_URL=https://api-semillas-demo.antonyjaviersolorzano.workers.dev \
+VITE_PUBLIC_SITE_URL=https://semillas-demo.pages.dev \
+bun run --cwd frontend build
+
+# 3. Publicar al dominio principal https://semillas-demo.pages.dev
+# (la rama de producción configurada del proyecto semillas-demo es Rama_Anthony)
+bunx wrangler pages deploy frontend/dist --project-name=semillas-demo --branch=Rama_Anthony
+```

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import "./shared/config/zod-init";
 import "./prism-global";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -13,9 +13,6 @@ import "@fontsource/nunito/latin-900.css";
 import "./styles.css";
 import "./shared/i18n/i18n";
 import type { EventoAntesDeInstalar } from "./shared/utils/pwa";
-
-// Evita que Zod v4 intente compilar esquemas con new Function() bajo CSP estricta (script-src 'self').
-z.config({ jitless: true });
 
 window.semillasDeferredPrompt = null;
 

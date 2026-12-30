@@ -4,8 +4,14 @@ import { schema } from "../../db/client";
 import { calcularRachaDiaria } from "../gamification/racha.service";
 
 /** Actualiza (o inserta) el registro de progreso de un tema al 100% completado de forma atómica */
-async function actualizarProgresoTema100(db: DbClient, usuarioId: string, temaId: string) {
+async function actualizarProgresoTema100(
+  db: DbClient,
+  usuarioId: string,
+  temaId: string,
+  pasoId?: string | null
+) {
   const ahora = new Date();
+  const ahoraIso = ahora.toISOString();
   await db
     .insert(schema.progresoTemaUsuario)
     .values({
@@ -13,6 +19,7 @@ async function actualizarProgresoTema100(db: DbClient, usuarioId: string, temaId
       temaId,
       porcentaje: 100,
       estado: "completado",
+      ultimoPasoId: pasoId ?? null,
       iniciadoEn: ahora,
       completadoEn: ahora,
       actualizadoEn: ahora,
@@ -22,7 +29,71 @@ async function actualizarProgresoTema100(db: DbClient, usuarioId: string, temaId
       set: {
         porcentaje: 100,
         estado: "completado",
-        completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`,
+        ultimoPasoId: pasoId ?? sql`${schema.progresoTemaUsuario.ultimoPasoId}`,
+        completadoEn: sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahoraIso}::timestamptz)`,
+        actualizadoEn: ahora,
+      },
+    });
+}
+
+/** Asegura una fila de progreso de tema en progreso sin degradar jamás un tema completado */
+async function asegurarProgresoTemaEnProgreso(
+  db: DbClient,
+  usuarioId: string,
+  temaId: string,
+  pasoId?: string | null
+) {
+  const ahora = new Date();
+  await db
+    .insert(schema.progresoTemaUsuario)
+    .values({
+      usuarioId,
+      temaId,
+      porcentaje: 0,
+      estado: "en_progreso",
+      ultimoPasoId: pasoId ?? null,
+      iniciadoEn: ahora,
+      completadoEn: null,
+      actualizadoEn: ahora,
+    })
+    .onConflictDoUpdate({
+      target: [schema.progresoTemaUsuario.usuarioId, schema.progresoTemaUsuario.temaId],
+      set: {
+        estado: sql`case when ${schema.progresoTemaUsuario.estado} = 'completado' then 'completado' else 'en_progreso' end`,
+        ultimoPasoId: pasoId ?? sql`${schema.progresoTemaUsuario.ultimoPasoId}`,
+        actualizadoEn: ahora,
+      },
+    });
+}
+
+/** Marca (o actualiza) una actividad como completada en progreso_actividad_usuario de forma atómica */
+async function registrarActividadCompletada(
+  db: DbClient,
+  usuarioId: string,
+  actividadId: string,
+  puntaje: number
+) {
+  const ahora = new Date();
+  const ahoraIso = ahora.toISOString();
+  const puntajeFinal = Math.max(0, Math.min(100, Math.round(puntaje)));
+  await db
+    .insert(schema.progresoActividadUsuario)
+    .values({
+      usuarioId,
+      actividadId,
+      intentos: 1,
+      mejorPuntaje: puntajeFinal,
+      completado: true,
+      completadoEn: ahora,
+      actualizadoEn: ahora,
+    })
+    .onConflictDoUpdate({
+      target: [schema.progresoActividadUsuario.usuarioId, schema.progresoActividadUsuario.actividadId],
+      set: {
+        intentos: sql`${schema.progresoActividadUsuario.intentos} + 1`,
+        mejorPuntaje: sql`greatest(${schema.progresoActividadUsuario.mejorPuntaje}, ${puntajeFinal})`,
+        completado: true,
+        completadoEn: sql`coalesce(${schema.progresoActividadUsuario.completadoEn}, ${ahoraIso}::timestamptz)`,
         actualizadoEn: ahora,
       },
     });
@@ -86,8 +157,9 @@ export function crearProgressRepository(db: DbClient) {
             .limit(1);
           
           if (exists) {
-            // Ya ganó XP, pero igual aseguramos el 100% de progreso por si quedó incompleto
-            await actualizarProgresoTema100(db, usuarioId, body.tema_id!);
+            // Ya ganó XP, pero igual aseguramos el 100% de progreso y logros por si un intento previo quedó incompleto
+            await actualizarProgresoTema100(db, usuarioId, body.tema_id!, body.paso_id);
+            await verificarYOtorgarLogros(db, usuarioId, "tema_completado");
             return null;
           }
         }
@@ -104,7 +176,13 @@ export function crearProgressRepository(db: DbClient) {
             )
             .limit(1);
           
-          if (exists) return null; // Ya ganó XP por esta actividad
+          if (exists) {
+            await registrarActividadCompletada(db, usuarioId, body.actividad_id, body.puntaje ?? 100);
+            if (body.tema_id) {
+              await asegurarProgresoTemaEnProgreso(db, usuarioId, body.tema_id, body.paso_id);
+            }
+            return null; // Ya ganó XP por esta actividad
+          }
         }
       }
 
@@ -115,8 +193,8 @@ export function crearProgressRepository(db: DbClient) {
         temaId: body.tema_id ?? null,
         pasoId: body.paso_id ?? null,
         actividadId: body.actividad_id ?? null,
-        correcta: null,
-        puntaje: null,
+        correcta: body.correcta ?? null,
+        puntaje: body.puntaje ?? null,
         xpOtorgada: xpOtorga,
         datos: body.datos ?? {},
         ocurridoEnCliente: body.ocurrido_en_cliente ? new Date(body.ocurrido_en_cliente) : new Date(),
@@ -152,9 +230,10 @@ export function crearProgressRepository(db: DbClient) {
             ));
           
           const completados = Number(resultCompletados[0]?.count ?? 0);
-          const porcentaje = Math.floor((completados / total) * 100);
+          const porcentaje = Math.min(100, Math.floor((completados / total) * 100));
 
           const ahora = new Date();
+          const ahoraIso = ahora.toISOString();
           await db
             .insert(schema.progresoTemaUsuario)
             .values({
@@ -176,14 +255,21 @@ export function crearProgressRepository(db: DbClient) {
                 actualizadoEn: ahora,
                 completadoEn:
                   porcentaje >= 100
-                    ? sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahora})`
+                    ? sql`coalesce(${schema.progresoTemaUsuario.completadoEn}, ${ahoraIso}::timestamptz)`
                     : sql`${schema.progresoTemaUsuario.completadoEn}`,
               },
             });
         }
       } else if (data && data.tipoEvento === "tema_completado" && data.temaId) {
-        // Fallback/Fail-safe: forzar el 100% cuando se recibe el evento de tema completado
-        await actualizarProgresoTema100(db, usuarioId, data.temaId);
+        // Garantizar 100% completado de forma atómica al finalizar Recompensar
+        await actualizarProgresoTema100(db, usuarioId, data.temaId, data.pasoId);
+      } else if (data && data.tipoEvento === "actividad_completada" && data.actividadId) {
+        await registrarActividadCompletada(db, usuarioId, data.actividadId, body.puntaje ?? 100);
+        if (data.temaId) {
+          await asegurarProgresoTemaEnProgreso(db, usuarioId, data.temaId, data.pasoId);
+        }
+      } else if (data && data.tipoEvento === "tema_iniciado" && data.temaId) {
+        await asegurarProgresoTemaEnProgreso(db, usuarioId, data.temaId, data.pasoId);
       }
 
       // ────────────────────────────────────────────────────────

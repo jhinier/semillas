@@ -15,9 +15,19 @@ export function guardarFavoritos(favs: Record<string, boolean>) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(favs));
 }
 
-export function mapearTema(t: Tema, porcentajeReal: number): TemaUI {
+export function mapearTema(
+  t: Tema,
+  porcentajeReal: number,
+  estadoServidor?: "en_progreso" | "completado" | null,
+): TemaUI {
+  const porcentajeNormalizado =
+    estadoServidor === "completado" ? 100 : Math.max(0, Math.min(100, Number(porcentajeReal) || 0));
   const estado: EstadoTema =
-    porcentajeReal >= 100 ? "completada" : porcentajeReal > 0 ? "enProgreso" : "porDefecto";
+    estadoServidor === "completado" || porcentajeNormalizado >= 100
+      ? "completada"
+      : estadoServidor === "en_progreso" || porcentajeNormalizado > 0
+        ? "enProgreso"
+        : "porDefecto";
 
   return {
     id: t.id,
@@ -26,7 +36,7 @@ export function mapearTema(t: Tema, porcentajeReal: number): TemaUI {
     senda: t.senda?.nombre ?? "Senda de Aprendizaje",
     duracion: `${t.minutos_estimados ?? 10} min`,
     xp: t.xp_recompensa ?? 100,
-    progreso: porcentajeReal,
+    progreso: porcentajeNormalizado,
     favorito: false,
     imagenUrl: null,
     estado,
